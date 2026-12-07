@@ -41,21 +41,26 @@ export function buildNPCManager(scene, classrooms, interactables) {
     new THREE.Vector3(32, 0, 16)
   ];
 
-  const bridgeRoute1 = [
-    new THREE.Vector3(38, 0, -3),
-    new THREE.Vector3(38, 0.52, -19),
-    new THREE.Vector3(38, 0, -29),
-    new THREE.Vector3(38, 0.52, -19),
-    new THREE.Vector3(38, 0, -3)
-  ];
+  function makeArchBridgeRoute(bx) {
+    return [
+      new THREE.Vector3(bx, 0, -4.5),
+      new THREE.Vector3(bx, 0.08, -11.7),
+      new THREE.Vector3(bx, 1.12, -15.4),
+      new THREE.Vector3(bx, 1.46, -19.0),
+      new THREE.Vector3(bx, 1.12, -22.6),
+      new THREE.Vector3(bx, 0.08, -26.3),
+      new THREE.Vector3(bx, 0, -28.5),
+      new THREE.Vector3(bx, 0.08, -26.3),
+      new THREE.Vector3(bx, 1.12, -22.6),
+      new THREE.Vector3(bx, 1.46, -19.0),
+      new THREE.Vector3(bx, 1.12, -15.4),
+      new THREE.Vector3(bx, 0.08, -11.7),
+      new THREE.Vector3(bx, 0, -4.5)
+    ];
+  }
 
-  const bridgeRoute2 = [
-    new THREE.Vector3(82, 0, -3),
-    new THREE.Vector3(82, 0.52, -19),
-    new THREE.Vector3(82, 0, -29),
-    new THREE.Vector3(82, 0.52, -19),
-    new THREE.Vector3(82, 0, -3)
-  ];
+  const bridgeRoute1 = makeArchBridgeRoute(38);
+  const bridgeRoute2 = makeArchBridgeRoute(82);
 
   const outdoorChat = [
     '早八C语言冲鸭！',
@@ -69,7 +74,7 @@ export function buildNPCManager(scene, classrooms, interactables) {
 
   const walkers = [];
 
-  function spawnRouteWalker(route, idx, nameTag, speedBase, loop = true) {
+  function spawnRouteWalker(route, idx, nameTag, speedBase, laneScale = 1.0) {
     const mesh = createPersonMesh({
       coatColor: coatPalette[idx % coatPalette.length],
       scarfColor: scarfPalette[idx % scarfPalette.length],
@@ -100,9 +105,8 @@ export function buildNPCManager(scene, classrooms, interactables) {
       segIdx,
       progress: t,
       speed: speedBase + (idx % 3) * 0.35,
-      laneOffset: (idx % 2 === 0 ? -1 : 1) * (0.7 + (idx % 3) * 0.25),
+      laneOffset: (idx % 2 === 0 ? -1 : 1) * (0.7 + (idx % 3) * 0.25) * laneScale,
       phase: idx * 1.1,
-      loop,
       waveTimer: 0
     };
     walkers.push(npcRecord);
@@ -117,22 +121,21 @@ export function buildNPCManager(scene, classrooms, interactables) {
   }
 
   const dormHallRoute = [
-    new THREE.Vector3(-31.5, 0, 104.7),
-    new THREE.Vector3(-12.5, 0, 104.7),
-    new THREE.Vector3(-9.5, 0, 103.2),
-    new THREE.Vector3(-12.5, 0, 105.3),
-    new THREE.Vector3(-31.5, 0, 105.3)
+    new THREE.Vector3(-31.5, 0, 104.75),
+    new THREE.Vector3(-9.0, 0, 104.75),
+    new THREE.Vector3(-9.0, 0, 105.25),
+    new THREE.Vector3(-31.5, 0, 105.25)
   ];
 
   // 12 forward commuters + 6 reverse walkers + 5 playground runners + 3 bridge sightseers + 2 dorm hallway roommates!
   for (let i = 0; i < 12; i++) spawnRouteWalker(mainRoute, i, `山大校友 同学${i + 1}`, 2.4);
   for (let i = 0; i < 6; i++) spawnRouteWalker(reverseRoute, i + 12, `山大学长/学姐 ${i + 1}`, 2.2);
-  for (let i = 0; i < 5; i++) spawnRouteWalker(trackRoute, i + 18, `晨练校友 ${i + 1}`, 4.1);
-  spawnRouteWalker(bridgeRoute1, 23, '赏雪同学 小林', 1.5);
-  spawnRouteWalker(bridgeRoute2, 24, '摄影社 学姐', 1.5);
-  spawnRouteWalker(bridgeRoute1, 25, '散步校友 阿杰', 1.7);
-  spawnRouteWalker(dormHallRoute, 26, '103寝室 舍友阿泽', 1.4);
-  spawnRouteWalker(dormHallRoute, 27, '106寝室 卷王小陈', 1.5);
+  for (let i = 0; i < 5; i++) spawnRouteWalker(trackRoute, i + 18, `晨练校友 ${i + 1}`, 4.1, 0.5);
+  spawnRouteWalker(bridgeRoute1, 23, '赏雪同学 小林', 1.5, 0.35);
+  spawnRouteWalker(bridgeRoute2, 24, '摄影社 学姐', 1.5, 0.35);
+  spawnRouteWalker(bridgeRoute1, 25, '散步校友 阿杰', 1.7, 0.35);
+  spawnRouteWalker(dormHallRoute, 26, '103寝室 舍友阿泽', 1.4, 0.0);
+  spawnRouteWalker(dormHallRoute, 27, '106寝室 卷王小陈', 1.5, 0.0);
 
   // ==================== 2. CLASSROOM NPCs: EARLY SEATED + POST-PLAYER ARRIVING ====================
   const earlyRoster = [

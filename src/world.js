@@ -111,20 +111,17 @@ export function buildCampusWorld(scene) {
   ground.receiveShadow = true;
   scene.add(ground);
 
-  // Sculpted Rolling Winter Snow Hills & Roadside Organic Snowdrifts (no flat horizon!)
+  // Sculpted Rolling Winter Snow Hills strictly outside campus perimeter + safe lawn snowdrifts!
   const snowHillSpecs = [
-    [-75, 45, 55, 14, 75],
-    [-65, -45, 52, 16, 65],
-    [60, -75, 95, 18, 42],
-    [215, -35, 45, 19, 90],
-    [70, 95, 72, 14, 38],
-    // Gentle organic snowdrifts beside campus lawns & riverbanks
-    [-9.5, 12, 4.2, 0.65, 5.5],
-    [10.5, 10, 4.5, 0.7, 4.8],
-    [24, -31, 9.0, 1.1, 5.0],
-    [60, -32, 12.0, 1.35, 5.5],
-    [98, -31, 9.5, 1.1, 5.0],
-    [118, -22, 5.5, 0.85, 8.5]
+    [-115, 45, 52, 16, 80], // West ridge (max x = -63, well outside Dorm 1 at -35.5)
+    [-105, -55, 48, 17, 65], // North-West ridge (max x = -57, well outside Canteen at -34)
+    [65, -145, 110, 20, 42], // North ridge (max z = -103, well north of Science Building at -82.5)
+    [232, -35, 44, 19, 95], // East ridge (min x = 188, well east of Science Building at 170)
+    [65, 178, 95, 16, 40], // South ridge (min z = 138, well south of Dorm 7 at 119)
+    // Gentle organic snowdrifts on open north riverbank lawn (clear of bridges x=38, 82)
+    [23, -31.5, 7.2, 0.85, 3.8],
+    [60, -31.8, 9.5, 1.05, 4.0],
+    [98, -31.5, 7.2, 0.85, 3.8]
   ];
   const hillGeo = new THREE.SphereGeometry(1, 20, 14, 0, Math.PI * 2, 0, Math.PI * 0.55);
   snowHillSpecs.forEach(([hx, hz, sx, sy, sz]) => {
@@ -315,7 +312,7 @@ export function buildCampusWorld(scene) {
   buildBunkBed(-34.1, 102.6, 0x3b82f6, 0x0ea5e9);
   buildBunkBed(-31.3, 102.6, 0x10b981, 0x6366f1);
 
-  function buildLoftBed(cx, cz, quiltColor) {
+  function buildLoftBed(cx, cz, quiltColor, ladderSide = 1) {
     [[-1.08, -0.5], [1.08, -0.5], [-1.08, 0.5], [1.08, 0.5]].forEach(([dx, dz]) => {
       const post = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.042, 2.58, 12), mats.bedFrame);
       post.position.set(cx + dx, 1.29, cz + dz);
@@ -332,22 +329,22 @@ export function buildCampusWorld(scene) {
     scene.add(qMesh, pMesh);
 
     const railCurve = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(cx - 1.0, 1.98, cz + 0.52),
-      new THREE.Vector3(cx - 0.9, 2.26, cz + 0.52),
-      new THREE.Vector3(cx + 0.5, 2.26, cz + 0.52),
-      new THREE.Vector3(cx + 0.6, 1.98, cz + 0.52)
+      new THREE.Vector3(cx - 0.75 * ladderSide, 1.98, cz + 0.52),
+      new THREE.Vector3(cx - 0.65 * ladderSide, 2.26, cz + 0.52),
+      new THREE.Vector3(cx + 0.35 * ladderSide, 2.26, cz + 0.52),
+      new THREE.Vector3(cx + 0.45 * ladderSide, 1.98, cz + 0.52)
     ]);
     scene.add(new THREE.Mesh(new THREE.TubeGeometry(railCurve, 18, 0.024, 8, false), mats.bedFrame));
     for (let r = 0; r < 5; r++) {
       const rung = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.36, 8), mats.bedFrame);
       rung.rotation.z = Math.PI / 2;
-      rung.position.set(cx + 0.84, 0.48 + r * 0.36, cz + 0.54);
+      rung.position.set(cx + 0.84 * ladderSide, 0.85 + r * 0.27, cz + 0.54);
       scene.add(rung);
     }
   }
 
-  buildLoftBed(-33.9, 96.45, 0xf59e0b);
-  buildLoftBed(-31.1, 96.45, 0xec4899);
+  buildLoftBed(-33.9, 96.45, 0xf59e0b, 1);
+  buildLoftBed(-31.1, 96.45, 0xec4899, -1);
 
   // Rounded-edge 3-Seat Study Desk + Gooseneck Curved Desk Lamp + 3 Ergonomic Curved Chairs!
   const deskTop = new THREE.Mesh(new RoundedBoxGeometry(5.2, 0.08, 0.84, 3, 0.03), mats.woodFurniture);
@@ -746,15 +743,15 @@ export function buildCampusWorld(scene) {
     const body = addBox(12.5, 16.6, 9.5, wallMat, d.x, 8.3, d.z, scene, true);
     body.castShadow = true;
 
-    // Swept Bezier Curved Pitched Snow Roof on every dorm building!
+    // Swept Bezier Curved Pitched Snow Roof sitting cleanly at top y = 16.6!
     const pitchedRoof = createCurvedPitchedRoof({
-      width: 10.2,
-      length: 12.8,
-      height: 2.3,
+      width: 9.8,
+      length: 12.6,
+      height: 2.2,
       roofColor: idx % 2 === 0 ? 0x1e3a8a : 0x7c2d12
     });
     pitchedRoof.rotation.y = Math.PI / 2;
-    pitchedRoof.position.set(d.x, 16.75, d.z);
+    pitchedRoof.position.set(d.x, 16.6, d.z);
     scene.add(pitchedRoof);
 
     const faceX = d.x < 0 ? d.x + 6.3 : d.x - 6.3;
@@ -762,53 +759,47 @@ export function buildCampusWorld(scene) {
 
     // Cylindrical Entrance Portico Pillars & Vaulted Arch Canopy
     [-1.4, 1.4].forEach((pz) => {
-      const col = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.22, 3.1, 12), mats.stone);
-      col.position.set(faceX + dirSign * 0.85, 1.55, d.z + pz);
+      const col = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.22, 3.0, 12), mats.stone);
+      col.position.set(faceX + dirSign * 0.85, 1.5, d.z + pz);
       col.castShadow = true;
       scene.add(col);
     });
     const archAwning = new THREE.Mesh(
-      new THREE.CylinderGeometry(1.5, 1.5, 1.3, 16, 1, false, 0, Math.PI),
+      new THREE.CylinderGeometry(1.45, 1.45, 1.2, 16, 1, false, 0, Math.PI),
       mats.dormTrim
     );
     archAwning.rotation.z = Math.PI / 2;
     archAwning.rotation.y = d.x < 0 ? 0 : Math.PI;
-    archAwning.position.set(faceX + dirSign * 0.55, 3.05, d.z);
+    archAwning.position.set(faceX + dirSign * 0.55, 3.0, d.z);
     scene.add(archAwning);
 
     for (let floor = 0; floor < 5; floor++) {
       for (let col = -1; col <= 1; col++) {
-        if (floor === 0 && col === 0) continue;
+        if ((floor === 0 || floor === 1) && col === 0) continue;
         const winMat = (floor + col + idx) % 3 === 0 ? mats.warmWindow : mats.darkWindow;
         addBox(0.08, 1.3, 1.6, winMat, faceX, 2.3 + floor * 3.1, d.z + col * 2.7);
       }
     }
     const sign = createSignMesh({ text: `宿舍 ${d.num}栋`, width: 2.6, height: 0.78, bgColor: '#1e3a8a' });
-    sign.position.set(faceX + dirSign * 1.25, 3.65, d.z);
+    sign.position.set(faceX + dirSign * 0.12, 5.15, d.z);
     sign.rotation.y = d.x < 0 ? Math.PI / 2 : -Math.PI / 2;
     scene.add(sign);
   });
 
   // ==================== 5. VEHICLE PARKING AREA (CURVED BARREL-VAULT CANOPY & SLEEK SCOOTERS) ====================
   addBox(6.5, 0.08, 8.5, mats.curb, 9.5, 0.04, 102);
-  // Translucent Curved Barrel-Arch Snow Canopy instead of flat box!
   const barrelVault = new THREE.Mesh(
     new THREE.CylinderGeometry(3.45, 3.45, 8.8, 22, 1, false, 0, Math.PI),
     mats.glass
   );
-  barrelVault.rotation.x = Math.PI / 2;
-  barrelVault.rotation.z = 0;
-  // Orient half-cylinder arch curving upward (+Y) along Z length
-  barrelVault.rotation.set(Math.PI / 2, 0, 0);
-  // Actually cylinder axis is Y; rotating X by PI/2 puts axis along Z, and theta [0..PI] faces +X, so rotate Z by PI/2 to face +Y!
   barrelVault.rotation.set(Math.PI / 2, Math.PI / 2, 0);
   barrelVault.scale.set(0.38, 1, 1);
   barrelVault.position.set(9.5, 2.65, 102);
   scene.add(barrelVault);
 
   [[-2.9, -3.9], [2.9, -3.9], [-2.9, 3.9], [2.9, 3.9]].forEach(([px, pz]) => {
-    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.11, 2.75, 12), mats.metal);
-    post.position.set(9.5 + px, 1.38, 102 + pz);
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.11, 2.62, 12), mats.metal);
+    post.position.set(9.5 + px, 1.31, 102 + pz);
     scene.add(post);
   });
   const parkingSign = createSignMesh({
@@ -853,14 +844,15 @@ export function buildCampusWorld(scene) {
   // Interior bounds: x in [-34.0, -10.0], z in [-14.0, +8.0], ceiling y = 7.6
   addBox(24.2, 0.08, 22.2, mats.canteenTile, -22.0, 0.02, -3.0); // Warm dining floor
   addBox(24.4, 0.4, 22.4, mats.canteenWall, -22.0, 7.6, -3.0); // Solid ceiling
-  // Sweeping Curved Double-Eave Chinese/Collegiate Crimson Roof on 至单餐厅!
+  // Sweeping Curved Double-Eave Crimson Roof sitting cleanly ON TOP of y = 7.8 ceiling slab!
   const canteenPitchedRoof = createCurvedPitchedRoof({
-    width: 23.2,
-    length: 25.0,
-    height: 3.2,
+    width: 22.4,
+    length: 24.4,
+    height: 3.0,
     roofColor: 0x991b1b
   });
-  canteenPitchedRoof.position.set(-22.0, 8.2, -3.0);
+  canteenPitchedRoof.rotation.y = Math.PI / 2;
+  canteenPitchedRoof.position.set(-22.0, 7.8, -3.0);
   scene.add(canteenPitchedRoof);
 
   // Colonnade of Crimson Cylindrical Pillars along East Facade of Canteen
@@ -987,16 +979,33 @@ export function buildCampusWorld(scene) {
     });
   });
 
-  // Canteen Dining Tables & Seated Diners
+  // Canteen Dining Tables (hollow underneath with 4 legs so seated diners' legs never clip!)
   const diningCoords = [
     [-16.5, -8.5], [-16.5, 3.0],
     [-22.5, -8.5], [-22.5, -2.5], [-22.5, 3.5]
   ];
   diningCoords.forEach(([tx, tz], idx) => {
-    addBox(2.4, 0.76, 1.15, mats.woodLight, tx, 0.38, tz, scene, true);
-    addBox(2.2, 0.44, 0.42, mats.dormTrim, tx, 0.22, tz - 0.88, scene, true);
-    addBox(2.2, 0.44, 0.42, mats.dormTrim, tx, 0.22, tz + 0.88, scene, true);
-    // Add seated diner NPCs at tables
+    const tTop = new THREE.Mesh(new RoundedBoxGeometry(2.4, 0.08, 1.1, 3, 0.03), mats.woodLight);
+    tTop.position.set(tx, 0.74, tz);
+    scene.add(tTop);
+    addCollider(tx - 1.2, tx + 1.2, tz - 0.55, tz + 0.55, 0, 0.8);
+    [[-1.05, -0.45], [1.05, -0.45], [-1.05, 0.45], [1.05, 0.45]].forEach(([lx, lz]) => {
+      const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.72, 8), mats.metal);
+      leg.position.set(tx + lx, 0.36, tz + lz);
+      scene.add(leg);
+    });
+    const b1 = new THREE.Mesh(new RoundedBoxGeometry(2.1, 0.08, 0.38, 2, 0.03), mats.dormTrim);
+    b1.position.set(tx, 0.43, tz - 0.88);
+    const b2 = b1.clone();
+    b2.position.set(tx, 0.43, tz + 0.88);
+    scene.add(b1, b2);
+    [[-0.85, -0.88], [0.85, -0.88], [-0.85, 0.88], [0.85, 0.88]].forEach(([lx, lz]) => {
+      const bLeg = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.42, 8), mats.metal);
+      bLeg.position.set(tx + lx, 0.21, tz + lz);
+      scene.add(bLeg);
+    });
+    addCollider(tx - 1.1, tx + 1.1, tz - 1.08, tz + 1.08, 0, 0.8);
+
     const diner = createPersonMesh({
       coatColor: [0x2563eb, 0xbe123c, 0x0f766e, 0x7c3aed, 0xb45309][idx % 5],
       scarfColor: 0xfacc15,
@@ -1005,7 +1014,7 @@ export function buildCampusWorld(scene) {
       isSeated: true
     });
     diner.position.set(tx - 0.4, 0, tz - 0.88);
-    diner.rotation.y = 0; // Facing +Z toward table
+    diner.rotation.y = 0;
     scene.add(diner);
   });
 
@@ -1227,13 +1236,13 @@ export function buildCampusWorld(scene) {
     addCollider(139.05, 139.95, cz - 0.42, cz + 0.42, 0, 8.2);
   });
   const porticoRoof = createCurvedPitchedRoof({
-    width: 8.2,
-    length: 4.2,
-    height: 1.85,
+    width: 7.8,
+    length: 2.9,
+    height: 1.75,
     roofColor: 0x1e3a8a
   });
   porticoRoof.rotation.y = Math.PI / 2;
-  porticoRoof.position.set(140.5, 8.35, -44.1);
+  porticoRoof.position.set(140.55, 8.2, -44.1);
   scene.add(porticoRoof);
 
   const sciMainSign = createSignMesh({
@@ -1278,19 +1287,19 @@ export function buildCampusWorld(scene) {
     sLight.position.set(149, baseY + 3.2, -45);
     scene.add(sLight);
 
-    // Floor Plaque on Landing
+    // Floor Plaque mounted flush on wide North Stairwell Wall (z = -39.02) so it never protrudes into stairs!
     const dirInfo = floorDirectoryTitles[f];
     const floorSign = createSignMesh({
       text: dirInfo.title,
       subtext: dirInfo.desc,
       width: 3.6,
-      height: 1.0,
+      height: 0.95,
       bgColor: floorNum === 5 ? '#15803d' : '#1e3a8a',
       borderColor: floorNum === 5 ? '#86efac' : '#93c5fd',
       fontSize: 42
     });
-    floorSign.position.set(152.7, baseY + 2.1, -43.85);
-    floorSign.rotation.y = -Math.PI / 2;
+    floorSign.position.set(147.6, baseY + 2.35, -39.02);
+    floorSign.rotation.y = 0;
     scene.add(floorSign);
 
     // Open Corridor Archway Header at z = -48.7 (x: 142.4..150.0 is WIDE OPEN on all 5 floors!)
@@ -1391,9 +1400,22 @@ export function buildCampusWorld(scene) {
           maxDist: 3.8
         });
 
-        // Study tables & studying NPCs inside 101
+        // Study tables (4-legged open underneath so studying NPCs' legs never clip!)
         [[-56, 156], [-56, 163], [-66, 156], [-66, 163], [-75, 159]].forEach(([sz, sx], idx) => {
-          addBox(2.8, 0.76, 1.3, mats.woodLight, sx, baseY + 0.38, sz, scene, true);
+          const sTop = new THREE.Mesh(new RoundedBoxGeometry(2.8, 0.08, 1.25, 3, 0.03), mats.woodLight);
+          sTop.position.set(sx, baseY + 0.74, sz);
+          scene.add(sTop);
+          addCollider(sx - 1.4, sx + 1.4, sz - 0.65, sz + 0.65, baseY, baseY + 0.8);
+          [[-1.25, -0.5], [1.25, -0.5], [-1.25, 0.5], [1.25, 0.5]].forEach(([lx, lz]) => {
+            const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.72, 8), mats.metal);
+            leg.position.set(sx + lx, baseY + 0.36, sz + lz);
+            scene.add(leg);
+          });
+          const sChair = createCurvedChairMesh(0x475569);
+          sChair.rotation.y = Math.PI;
+          sChair.position.set(sx, baseY, sz - 0.9);
+          scene.add(sChair);
+
           const stu = createPersonMesh({
             coatColor: [0x334155, 0x2563eb, 0x0f766e][idx % 3],
             scarfColor: 0x38bdf8,
@@ -1497,13 +1519,13 @@ export function buildCampusWorld(scene) {
     const doorSign = createSignMesh({
       text: roomTitle,
       subtext: courseHint,
-      width: 3.1,
-      height: 0.9,
+      width: 2.8,
+      height: 0.85,
       bgColor: roomId === '501' ? '#1e3a8a' : '#0f766e',
       borderColor: '#fde047',
       fontSize: 42
     });
-    doorSign.position.set(149.82, Y5 + 2.2, doorZ - 2.2);
+    doorSign.position.set(149.82, Y5 + 2.2, doorZ - 3.0);
     doorSign.rotation.y = -Math.PI / 2;
     scene.add(doorSign);
 
@@ -1655,9 +1677,9 @@ export function buildCampusWorld(scene) {
 
   // ==================== 12. WINTER PINE TREES ====================
   const treeCoords = [
-    [-7.5, 96], [-7.5, 79], [-7.5, 63], [-7.5, 47], [-7.5, 31], [-7.5, 14],
+    [-7.5, 92.8], [-7.5, 79], [-7.5, 63], [-7.5, 47], [-7.5, 31], [-7.5, 14],
     [7.5, 91], [7.5, 79], [7.5, 63], [7.5, 47], [7.5, 31], [7.5, 14],
-    [-8, -11], [16, -9], [28, -9], [52, -9], [68, -9], [96, -9], [116, -9],
+    [-6.5, -16.8], [16, -9], [28, -9], [52, -9], [68, -9], [96, -9], [116, -9],
     [14, 8], [30, 7.5], [112, 8], [122, 8],
     [121, -15], [121, -30], [121, -45], [121, -60], [121, -75],
     [138, -15], [138, -28]
@@ -1670,7 +1692,7 @@ export function buildCampusWorld(scene) {
 
   // Swan-Neck Curved Campus Streetlamps lining Dorm Avenue, Riverbank & Science Avenue!
   const lampSpecs = [
-    [-5.6, 98, Math.PI / 2],
+    [-5.6, 93.2, Math.PI / 2],
     [5.6, 82, -Math.PI / 2],
     [-5.6, 62, Math.PI / 2],
     [5.6, 42, -Math.PI / 2],
@@ -1736,9 +1758,9 @@ export function buildCampusWorld(scene) {
 
     // Cambered Stone Arch River Bridges smooth parabolic elevation!
     if (z <= -11.7 && z >= -26.3) {
-      if (Math.abs(x - 38) < 2.6 || Math.abs(x - 82) < 2.6) {
+      if (Math.abs(x - 38) < 2.5 || Math.abs(x - 82) < 2.5) {
         const u = THREE.MathUtils.clamp((z - -19.0) / 7.3, -1, 1);
-        return 0.12 + (1 - u * u) * 0.96;
+        return 0.08 + (1 - u * u) * 1.38;
       }
     }
 

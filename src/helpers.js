@@ -200,7 +200,14 @@ export function createCurvedPitchedRoof({
   };
 
   const roofGeo = new THREE.ExtrudeGeometry(roofShape, extrudeSettings);
-  roofGeo.center();
+  // Center X and Z only, keeping roof base at y = 0 so it never sinks through indoor ceilings!
+  roofGeo.computeBoundingBox();
+  const rBox = roofGeo.boundingBox;
+  roofGeo.translate(
+    -(rBox.min.x + rBox.max.x) / 2,
+    0,
+    -(rBox.min.z + rBox.max.z) / 2
+  );
   const roofMat = new THREE.MeshStandardMaterial({
     color: roofColor,
     roughness: 0.65,
@@ -215,8 +222,8 @@ export function createCurvedPitchedRoof({
     const snowGeo = roofGeo.clone();
     const snowMat = new THREE.MeshStandardMaterial({ color: 0xf8fbff, roughness: 0.85 });
     const snowCap = new THREE.Mesh(snowGeo, snowMat);
-    snowCap.scale.set(1.015, 0.88, 1.015);
-    snowCap.position.y = 0.22;
+    snowCap.scale.set(1.01, 0.92, 1.01);
+    snowCap.position.y = 0.16;
     group.add(snowCap);
   }
 
@@ -224,53 +231,59 @@ export function createCurvedPitchedRoof({
 }
 
 /**
- * Genuine Semi-Circular Stone Arch Bridge with Carved Lathe Balusters & Red Winter Lanterns!
+ * Genuine Non-Intersecting Stone Arch Bridge with Carved Lathe Balusters & Red Winter Lanterns!
  */
 export function createArchBridgeGroup({ name = '听雪桥' } = {}) {
   const group = new THREE.Group();
 
-  // Bridge span along Z: [-7.4 .. +7.4] (14.8m long), width along X: 5.4m
-  // Build side profile in XY plane, extrude by bridge width (5.4m), then rotate Y by PI/2 so span aligns with Z!
+  // Span along local X: [-7.3 .. +7.3], extruded along local Z (width 5.0m), rotated Y by PI/2 so span aligns with world Z!
+  // Exact deck top parabola: y_top(x) = 0.06 + (1 - (x / 7.3)^2) * 1.38  (0.06 at ends, 1.44 at crown!)
+  // Arch opening underneath: x in [-3.4 .. +3.4], peak at y = 0.78 (leaving 0.66m solid stone keystone!)
   const spanHalf = 7.3;
   const bridgeShape = new THREE.Shape();
-  bridgeShape.moveTo(-spanHalf, 0);
-  // Gently cambered arched stone deck top curve!
-  bridgeShape.quadraticCurveTo(0, 1.55, spanHalf, 0);
-  bridgeShape.lineTo(spanHalf, -0.35);
-  // Flat abutment -> Semi-circular arch vault cutout in the middle!
-  bridgeShape.lineTo(3.8, -0.35);
-  bridgeShape.absarc(0, -0.35, 3.8, 0, Math.PI, false);
-  bridgeShape.lineTo(-spanHalf, -0.35);
+  bridgeShape.moveTo(-spanHalf, 0.06);
+  bridgeShape.quadraticCurveTo(0, 2.82, spanHalf, 0.06);
+  bridgeShape.lineTo(spanHalf, -0.28);
+  bridgeShape.lineTo(3.4, -0.28);
+  bridgeShape.quadraticCurveTo(0, 1.84, -3.4, -0.28);
+  bridgeShape.lineTo(-spanHalf, -0.28);
   bridgeShape.closePath();
 
   const bridgeGeo = new THREE.ExtrudeGeometry(bridgeShape, {
-    depth: 5.2,
+    depth: 5.0,
     bevelEnabled: true,
-    bevelSegments: 3,
+    bevelSegments: 2,
     steps: 1,
-    bevelSize: 0.1,
-    bevelThickness: 0.1
+    bevelSize: 0.06,
+    bevelThickness: 0.06
   });
-  bridgeGeo.center();
+  // Center X and Z only, keeping y = 0 aligned with ground level!
+  bridgeGeo.computeBoundingBox();
+  const bBox = bridgeGeo.boundingBox;
+  bridgeGeo.translate(
+    -(bBox.min.x + bBox.max.x) / 2,
+    0,
+    -(bBox.min.z + bBox.max.z) / 2
+  );
 
   const stoneMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.8 });
   const snowMat = new THREE.MeshStandardMaterial({ color: 0xf8fbff, roughness: 0.9 });
 
   const archMesh = new THREE.Mesh(bridgeGeo, stoneMat);
   archMesh.rotation.y = Math.PI / 2;
-  archMesh.position.y = 0.45;
   archMesh.castShadow = true;
   archMesh.receiveShadow = true;
   group.add(archMesh);
 
-  // Curved Snow Carpet along cambered bridge deck
-  const deckCurve = new THREE.CatmullRomCurve3([
-    new THREE.Vector3(0, 0.12, -spanHalf),
-    new THREE.Vector3(0, 0.82, -spanHalf * 0.5),
-    new THREE.Vector3(0, 1.06, 0),
-    new THREE.Vector3(0, 0.82, spanHalf * 0.5),
-    new THREE.Vector3(0, 0.12, spanHalf)
-  ]);
+  // Sample exact deck parabola y(z) = 0.08 + (1 - (z / 7.3)^2) * 1.38
+  const deckPts = [];
+  for (let i = 0; i <= 16; i++) {
+    const u = -1 + (i / 16) * 2;
+    const pz = u * spanHalf;
+    const py = 0.08 + (1 - u * u) * 1.38;
+    deckPts.push(new THREE.Vector3(0, py, pz));
+  }
+  const deckCurve = new THREE.CatmullRomCurve3(deckPts);
 
   // Flowing Curved Stone Handrails (TubeGeometry) & Carved Lathe Balusters on Left & Right!
   const balusterPoints = [
