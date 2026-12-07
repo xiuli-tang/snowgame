@@ -48,6 +48,10 @@ const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.05;
 container.appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
@@ -207,13 +211,13 @@ function updateQuestUI() {
   tasks.forEach((t) => {
     const li = document.createElement('li');
     let cls = 'quest-item';
-    let icon = '⬜';
+    let icon = '○';
     if (t.done) {
       cls += ' done';
-      icon = '✅';
+      icon = '✦';
     } else if (!foundCurrent) {
       cls += ' current';
-      icon = '👉';
+      icon = '◈';
       foundCurrent = true;
     }
     li.className = cls;
@@ -1231,6 +1235,14 @@ function updateWorldAnimations(dt) {
   }
   posAttr.needsUpdate = true;
 
+  // Animate 3D Flowing Wind-Snow Ribbons & Flowing River Streamlines!
+  if (world.windRibbons) {
+    world.windRibbons.update(dt, state.elapsed);
+  }
+  if (world.textures && world.textures.riverFlowTex) {
+    world.textures.riverFlowTex.offset.x -= dt * 0.16;
+  }
+
   world.animatedLabProps.forEach((p) => {
     if (p.type === 'spin') {
       p.mesh.rotation.y += dt * 1.1;
@@ -1339,80 +1351,133 @@ function updateTimeSystem(dt) {
   }
 }
 
-// ==================== MINIMAP RENDERER ====================
+// ==================== CIRCULAR ICE-CRYSTAL COMPASS RENDERER ====================
 function renderMinimap() {
   const ctx = minimapCtx;
   const W = minimapCanvas.width;
   const H = minimapCanvas.height;
+  const cx = W / 2;
+  const cy = H / 2;
+  const rad = W / 2 - 2;
 
-  ctx.fillStyle = '#0f172a';
+  ctx.clearRect(0, 0, W, H);
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(cx, cy, rad, 0, Math.PI * 2);
+  ctx.clip();
+
+  // Deep translucent aurora radar radial gradient
+  const bgGrad = ctx.createRadialGradient(cx, cy, 10, cx, cy, rad);
+  bgGrad.addColorStop(0, 'rgba(15, 32, 64, 0.82)');
+  bgGrad.addColorStop(1, 'rgba(10, 18, 36, 0.92)');
+  ctx.fillStyle = bgGrad;
   ctx.fillRect(0, 0, W, H);
 
+  // Subtle concentric radar rings
+  ctx.strokeStyle = 'rgba(125, 211, 252, 0.14)';
+  ctx.lineWidth = 1;
+  [rad * 0.36, rad * 0.68].forEach((r) => {
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, 0, Math.PI * 2);
+    ctx.stroke();
+  });
+
   function toMap(wx, wz) {
-    const mx = ((wx + 38) / 217) * (W - 16) + 8;
-    const my = ((wz + 92) / 214) * (H - 16) + 8;
+    const mx = ((wx + 38) / 217) * (W - 28) + 14;
+    const my = ((wz + 92) / 214) * (H - 28) + 14;
     return [mx, my];
   }
 
-  ctx.strokeStyle = '#475569';
-  ctx.lineWidth = 7;
+  // Smooth Rounded-Curve Campus Roads (no sharp 90° boxy corners!)
+  ctx.strokeStyle = 'rgba(148, 163, 184, 0.55)';
+  ctx.lineWidth = 6;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
   ctx.beginPath();
   const [x0, y0] = toMap(0, 112);
   const [x1, y1] = toMap(0, 0);
   const [x2, y2] = toMap(130, 0);
   const [x3, y3] = toMap(130, -85);
   ctx.moveTo(x0, y0);
-  ctx.lineTo(x1, y1);
-  ctx.lineTo(x2, y2);
+  ctx.lineTo(x1, y1 + 8);
+  ctx.quadraticCurveTo(x1, y1, x1 + 8, y1);
+  ctx.lineTo(x2 - 8, y2);
+  ctx.quadraticCurveTo(x2, y2, x2, y2 - 8);
   ctx.lineTo(x3, y3);
   ctx.stroke();
 
+  // Flowing River Wave Curve
   const [rx1, ry1] = toMap(10, -19);
   const [rx2, ry2] = toMap(112, -19);
   ctx.strokeStyle = '#38bdf8';
-  ctx.lineWidth = 6;
+  ctx.lineWidth = 4.5;
   ctx.beginPath();
   ctx.moveTo(rx1, ry1);
-  ctx.lineTo(rx2, ry2);
+  ctx.bezierCurveTo(
+    (rx1 + rx2) * 0.35,
+    ry1 - 4,
+    (rx1 + rx2) * 0.65,
+    ry1 + 4,
+    rx2,
+    ry2
+  );
   ctx.stroke();
 
+  // Arched Bridges dots
   [38, 82].forEach((bx) => {
     const [bmx, bmy] = toMap(bx, -19);
-    ctx.fillStyle = '#e2e8f0';
-    ctx.fillRect(bmx - 2, bmy - 5, 4, 10);
+    ctx.fillStyle = '#f8fafc';
+    ctx.beginPath();
+    ctx.arc(bmx, bmy, 3.2, 0, Math.PI * 2);
+    ctx.fill();
   });
 
-  function drawLandmark(wx, wz, w, h, color, label, offY = -3, offX = 0) {
+  // Glowing Organic Circular Pearl Nodes instead of rectangular blocks!
+  function drawNode(wx, wz, r, color, label, offY = -7) {
     const [lx, ly] = toMap(wx, wz);
     ctx.fillStyle = color;
-    ctx.fillRect(lx - w / 2, ly - h / 2, w, h);
-    ctx.fillStyle = '#f8fafc';
-    ctx.font = '10px "PingFang SC", sans-serif';
+    ctx.beginPath();
+    ctx.arc(lx, ly, r, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,0.65)';
+    ctx.lineWidth = 1.2;
+    ctx.stroke();
+
+    ctx.fillStyle = '#e0f2fe';
+    ctx.font = '600 9.5px "PingFang SC", sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText(label, lx + offX, ly - h / 2 + offY);
+    ctx.fillText(label, lx, ly + offY);
   }
 
-  drawLandmark(-20, 103, 18, 9, '#3b82f6', '1栋长廊', -3, 0);
-  drawLandmark(10, 102, 7, 6, '#14b8a6', '载具', 15, 6);
-  drawLandmark(-22, -3, 13, 11, '#ef4444', '至单餐厅');
-  drawLandmark(62, 30, 36, 16, '#15803d', '操场/球场');
-  drawLandmark(138, 0, 6, 8, '#eab308', '施工');
-  drawLandmark(156, -60, 18, 28, '#22c55e', '理科楼1-5F');
+  drawNode(-20, 103, 5.5, '#3b82f6', '1栋', -8);
+  drawNode(-22, -3, 5.5, '#ef4444', '至单餐厅', -8);
+  drawNode(62, 30, 6.5, '#10b981', '操场', 15);
+  drawNode(156, -60, 7.0, '#22c55e', '理科楼', -10);
 
+  // Player Vision Light Cone & Glowing Core
   const [px, py] = toMap(player.pos.x, player.pos.z);
   ctx.save();
   ctx.translate(px, py);
   const fx = -Math.sin(player.yaw);
   const fz = -Math.cos(player.yaw);
   ctx.rotate(Math.atan2(fz, fx));
-  ctx.fillStyle = '#fde047';
+
+  const coneGrad = ctx.createRadialGradient(0, 0, 1, 0, 0, 22);
+  coneGrad.addColorStop(0, 'rgba(253, 224, 71, 0.55)');
+  coneGrad.addColorStop(1, 'rgba(253, 224, 71, 0)');
+  ctx.fillStyle = coneGrad;
   ctx.beginPath();
-  ctx.moveTo(7, 0);
-  ctx.lineTo(-5, -4.5);
-  ctx.lineTo(-3, 0);
-  ctx.lineTo(-5, 4.5);
+  ctx.moveTo(0, 0);
+  ctx.arc(0, 0, 22, -0.45, 0.45);
   ctx.closePath();
   ctx.fill();
+
+  ctx.fillStyle = '#fde047';
+  ctx.beginPath();
+  ctx.arc(0, 0, 3.8, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+
   ctx.restore();
 }
 

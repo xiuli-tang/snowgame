@@ -1,6 +1,13 @@
 import * as THREE from 'three';
 import {
+  RoundedBoxGeometry,
+  createProceduralTextures,
   createSignMesh,
+  createCurvedPitchedRoof,
+  createArchBridgeGroup,
+  createCampusStreetLamp,
+  createWindRibbonsSystem,
+  createCurvedChairMesh,
   createSnowPineTree,
   createPersonMesh,
   createDetailedBookMesh,
@@ -11,6 +18,7 @@ import {
 export function buildCampusWorld(scene) {
   const interactables = [];
   const colliders = [];
+  const textures = createProceduralTextures();
 
   function addCollider(minX, maxX, minZ, maxZ, minY = -1, maxY = 30, extra = {}) {
     const c = { minX, maxX, minZ, maxZ, minY, maxY, enabled: true, ...extra };
@@ -29,57 +37,106 @@ export function buildCampusWorld(scene) {
     return mesh;
   }
 
-  // Materials
+  // PBR Materials with Procedural Surface Textures
   const mats = {
-    snowGround: new THREE.MeshLambertMaterial({ color: 0xf1f6fc }),
-    snowPure: new THREE.MeshLambertMaterial({ color: 0xffffff }),
-    road: new THREE.MeshLambertMaterial({ color: 0x475569 }),
-    curb: new THREE.MeshLambertMaterial({ color: 0x94a3b8 }),
-    dormWallA: new THREE.MeshLambertMaterial({ color: 0xe2e8f0 }),
-    dormWallB: new THREE.MeshLambertMaterial({ color: 0xfed7aa }),
-    dormTrim: new THREE.MeshLambertMaterial({ color: 0x3b82f6 }),
-    woodFloor: new THREE.MeshLambertMaterial({ color: 0xc9a074 }),
-    canteenTile: new THREE.MeshLambertMaterial({ color: 0xfef9c3 }),
-    roomWall: new THREE.MeshLambertMaterial({ color: 0xf8fafc }),
-    woodFurniture: new THREE.MeshLambertMaterial({ color: 0x8b5a2b }),
-    woodLight: new THREE.MeshLambertMaterial({ color: 0xd4a373 }),
-    woodDark: new THREE.MeshLambertMaterial({ color: 0x5c3a21 }),
-    bedFrame: new THREE.MeshLambertMaterial({ color: 0x475569 }),
-    glass: new THREE.MeshLambertMaterial({ color: 0x93c5fd, transparent: true, opacity: 0.45 }),
+    snowGround: new THREE.MeshStandardMaterial({ color: 0xf2f7fd, roughness: 0.88, metalness: 0.02 }),
+    snowPure: new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.82, metalness: 0.04 }),
+    road: new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.85 }),
+    curb: new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.75 }),
+    dormWallA: new THREE.MeshStandardMaterial({ map: textures.stoneFacadeTex, color: 0xeef2f7, roughness: 0.78 }),
+    dormWallB: new THREE.MeshStandardMaterial({ map: textures.stoneFacadeTex, color: 0xffedd5, roughness: 0.78 }),
+    dormTrim: new THREE.MeshStandardMaterial({ color: 0x2563eb, roughness: 0.5, metalness: 0.15 }),
+    woodFloor: new THREE.MeshStandardMaterial({ map: textures.woodTex, roughness: 0.62 }),
+    canteenTile: new THREE.MeshStandardMaterial({ color: 0xfef9c3, roughness: 0.45 }),
+    roomWall: new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.85 }),
+    woodFurniture: new THREE.MeshStandardMaterial({ map: textures.woodTex, color: 0xb07d4f, roughness: 0.52 }),
+    woodLight: new THREE.MeshStandardMaterial({ map: textures.woodTex, color: 0xe2b788, roughness: 0.55 }),
+    woodDark: new THREE.MeshStandardMaterial({ color: 0x5c3a21, roughness: 0.58 }),
+    bedFrame: new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.6, roughness: 0.35 }),
+    glass: new THREE.MeshStandardMaterial({
+      color: 0x93c5fd,
+      transparent: true,
+      opacity: 0.48,
+      roughness: 0.15,
+      metalness: 0.25
+    }),
     warmWindow: new THREE.MeshBasicMaterial({ color: 0xfef08a }),
-    darkWindow: new THREE.MeshLambertMaterial({ color: 0x334155 }),
-    canteenWall: new THREE.MeshLambertMaterial({ color: 0xfef3c7 }),
-    canteenRoof: new THREE.MeshLambertMaterial({ color: 0xb91c1c }),
-    stone: new THREE.MeshLambertMaterial({ color: 0x9ca3af }),
-    riverWater: new THREE.MeshLambertMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.85 }),
-    trackRed: new THREE.MeshLambertMaterial({ color: 0xc2410c }),
-    courtBlue: new THREE.MeshLambertMaterial({ color: 0x1d4ed8 }),
-    turfGreen: new THREE.MeshLambertMaterial({ color: 0x15803d }),
-    scienceWall: new THREE.MeshLambertMaterial({ color: 0xdbeafe }),
-    sciencePillar: new THREE.MeshLambertMaterial({ color: 0x1e40af }),
-    stairFloor: new THREE.MeshLambertMaterial({ color: 0xcbd5e1 }),
-    stairStep: new THREE.MeshLambertMaterial({ color: 0x94a3b8 }),
-    metal: new THREE.MeshLambertMaterial({ color: 0x64748b }),
-    serverBlack: new THREE.MeshLambertMaterial({ color: 0x111827 }),
+    darkWindow: new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.3, metalness: 0.4 }),
+    canteenWall: new THREE.MeshStandardMaterial({ map: textures.stoneFacadeTex, color: 0xfef3c7, roughness: 0.75 }),
+    canteenRoof: new THREE.MeshStandardMaterial({ color: 0x991b1b, roughness: 0.55 }),
+    stone: new THREE.MeshStandardMaterial({ color: 0x9ca3af, roughness: 0.8 }),
+    riverWater: new THREE.MeshStandardMaterial({
+      map: textures.riverFlowTex,
+      transparent: true,
+      opacity: 0.9,
+      roughness: 0.14,
+      metalness: 0.18
+    }),
+    trackRed: new THREE.MeshStandardMaterial({ color: 0xc2410c, roughness: 0.82 }),
+    courtBlue: new THREE.MeshStandardMaterial({ color: 0x1d4ed8, roughness: 0.75 }),
+    turfGreen: new THREE.MeshStandardMaterial({ color: 0x15803d, roughness: 0.85 }),
+    scienceWall: new THREE.MeshStandardMaterial({ map: textures.stoneFacadeTex, color: 0xdbeafe, roughness: 0.72 }),
+    sciencePillar: new THREE.MeshStandardMaterial({ color: 0x1e3a8a, roughness: 0.5, metalness: 0.15 }),
+    stairFloor: new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.65 }),
+    stairStep: new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.65 }),
+    metal: new THREE.MeshStandardMaterial({ color: 0x64748b, metalness: 0.65, roughness: 0.32 }),
+    serverBlack: new THREE.MeshStandardMaterial({ color: 0x111827, metalness: 0.5, roughness: 0.35 }),
     ledGreen: new THREE.MeshBasicMaterial({ color: 0x22c55e }),
     ledCyan: new THREE.MeshBasicMaterial({ color: 0x38bdf8 }),
-    hazardYellow: new THREE.MeshLambertMaterial({ color: 0xfacc15 }),
-    hazardOrange: new THREE.MeshLambertMaterial({ color: 0xf97316 })
+    hazardYellow: new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.5 }),
+    hazardOrange: new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.5 })
   };
 
-  // ==================== 1. SKY, LIGHTING & SNOW (NO INDOOR SNOW!) ====================
+  // ==================== 1. SKY, REAL-TIME SHADOWS, ORGANIC SNOW HILLS & 3D WIND RIBBONS ====================
   scene.background = new THREE.Color(0xd6e6f7);
-  scene.fog = new THREE.FogExp2(0xd8e8f8, 0.0046);
+  scene.fog = new THREE.FogExp2(0xd8e8f8, 0.0042);
 
-  scene.add(new THREE.HemisphereLight(0xf0f7ff, 0x8fa6c2, 1.08));
-  const dirLight = new THREE.DirectionalLight(0xfffbeb, 1.08);
-  dirLight.position.set(65, 115, 55);
+  scene.add(new THREE.HemisphereLight(0xf0f7ff, 0x8fa6c2, 1.05));
+  const dirLight = new THREE.DirectionalLight(0xfff8e7, 1.35);
+  dirLight.position.set(85, 130, 70);
+  dirLight.castShadow = true;
+  dirLight.shadow.mapSize.set(2048, 2048);
+  dirLight.shadow.camera.near = 10;
+  dirLight.shadow.camera.far = 340;
+  dirLight.shadow.camera.left = -135;
+  dirLight.shadow.camera.right = 175;
+  dirLight.shadow.camera.top = 145;
+  dirLight.shadow.camera.bottom = -145;
+  dirLight.shadow.bias = -0.0006;
   scene.add(dirLight);
 
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(540, 540), mats.snowGround);
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(560, 560), mats.snowGround);
   ground.rotation.x = -Math.PI / 2;
   ground.position.set(60, -0.02, 10);
+  ground.receiveShadow = true;
   scene.add(ground);
+
+  // Sculpted Rolling Winter Snow Hills & Roadside Organic Snowdrifts (no flat horizon!)
+  const snowHillSpecs = [
+    [-75, 45, 55, 14, 75],
+    [-65, -45, 52, 16, 65],
+    [60, -75, 95, 18, 42],
+    [215, -35, 45, 19, 90],
+    [70, 95, 72, 14, 38],
+    // Gentle organic snowdrifts beside campus lawns & riverbanks
+    [-9.5, 12, 4.2, 0.65, 5.5],
+    [10.5, 10, 4.5, 0.7, 4.8],
+    [24, -31, 9.0, 1.1, 5.0],
+    [60, -32, 12.0, 1.35, 5.5],
+    [98, -31, 9.5, 1.1, 5.0],
+    [118, -22, 5.5, 0.85, 8.5]
+  ];
+  const hillGeo = new THREE.SphereGeometry(1, 20, 14, 0, Math.PI * 2, 0, Math.PI * 0.55);
+  snowHillSpecs.forEach(([hx, hz, sx, sy, sz]) => {
+    const hill = new THREE.Mesh(hillGeo, mats.snowPure);
+    hill.position.set(hx, -0.08, hz);
+    hill.scale.set(sx, sy, sz);
+    hill.receiveShadow = true;
+    scene.add(hill);
+  });
+
+  // 3D Flowing Wind-Snow Ribbons gliding gracefully across the winter campus!
+  const windRibbons = createWindRibbonsSystem(scene);
 
   /**
    * Returns roof height if (x, z) is inside any covered indoor building so snow NEVER enters indoors!
@@ -205,56 +262,116 @@ export function buildCampusWorld(scene) {
   roomLight.position.set(-31.2, 3.3, 99.6);
   scene.add(roomLight);
 
-  // Helper: Bunk Bed (上下铺 = 2 berths)
+  // Helper: Sculpted Tubular Bunk Bed (圆管床架 + 弧形床头 + 圆角软垫与抱枕!)
   function buildBunkBed(cx, cz, quiltColorLow, quiltColorHigh) {
     addCollider(cx - 1.05, cx + 1.05, cz - 0.56, cz + 0.56, 0, 2.6);
     [[-0.98, -0.48], [0.98, -0.48], [-0.98, 0.48], [0.98, 0.48]].forEach(([dx, dz]) => {
-      addBox(0.08, 2.55, 0.08, mats.bedFrame, cx + dx, 1.28, cz + dz);
+      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.042, 2.55, 12), mats.bedFrame);
+      post.position.set(cx + dx, 1.28, cz + dz);
+      scene.add(post);
     });
-    addBox(2.02, 0.1, 1.04, mats.woodLight, cx, 0.42, cz);
-    addBox(1.94, 0.12, 0.96, new THREE.MeshLambertMaterial({ color: quiltColorLow }), cx, 0.53, cz);
-    addBox(0.38, 0.1, 0.62, mats.snowPure, cx - 0.72, 0.63, cz);
+    // Curved Torus Headboard Arches
+    [-0.98, 0.98].forEach((dx) => {
+      const arch = new THREE.Mesh(new THREE.TorusGeometry(0.46, 0.032, 8, 18, Math.PI), mats.bedFrame);
+      arch.rotation.y = Math.PI / 2;
+      arch.position.set(cx + dx, 2.25, cz);
+      scene.add(arch);
+    });
 
-    addBox(2.02, 0.1, 1.04, mats.woodLight, cx, 1.82, cz);
-    addBox(1.94, 0.12, 0.96, new THREE.MeshLambertMaterial({ color: quiltColorHigh }), cx, 1.93, cz);
-    addBox(0.38, 0.1, 0.62, mats.snowPure, cx - 0.72, 2.03, cz);
-    addBox(1.5, 0.32, 0.05, mats.bedFrame, cx - 0.2, 2.08, cz - 0.51);
+    const lowMat = new THREE.MeshStandardMaterial({ color: quiltColorLow, roughness: 0.72 });
+    const highMat = new THREE.MeshStandardMaterial({ color: quiltColorHigh, roughness: 0.72 });
+
+    addBox(2.02, 0.08, 1.04, mats.woodLight, cx, 0.42, cz);
+    const qLow = new THREE.Mesh(new RoundedBoxGeometry(1.94, 0.14, 0.96, 3, 0.05), lowMat);
+    qLow.position.set(cx, 0.53, cz);
+    const pLow = new THREE.Mesh(new RoundedBoxGeometry(0.38, 0.11, 0.62, 3, 0.045), mats.snowPure);
+    pLow.position.set(cx - 0.72, 0.64, cz);
+    scene.add(qLow, pLow);
+
+    addBox(2.02, 0.08, 1.04, mats.woodLight, cx, 1.82, cz);
+    const qHigh = new THREE.Mesh(new RoundedBoxGeometry(1.94, 0.14, 0.96, 3, 0.05), highMat);
+    qHigh.position.set(cx, 1.93, cz);
+    const pHigh = new THREE.Mesh(new RoundedBoxGeometry(0.38, 0.11, 0.62, 3, 0.045), mats.snowPure);
+    pHigh.position.set(cx - 0.72, 2.04, cz);
+    scene.add(qHigh, pHigh);
+
+    // Curved safety rail tube
+    const railCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(cx - 0.92, 1.9, cz - 0.5),
+      new THREE.Vector3(cx - 0.85, 2.18, cz - 0.5),
+      new THREE.Vector3(cx + 0.45, 2.18, cz - 0.5),
+      new THREE.Vector3(cx + 0.52, 1.9, cz - 0.5)
+    ]);
+    scene.add(new THREE.Mesh(new THREE.TubeGeometry(railCurve, 18, 0.024, 8, false), mats.bedFrame));
+
     for (let r = 0; r < 5; r++) {
-      addBox(0.36, 0.04, 0.05, mats.bedFrame, cx + 0.76, 0.45 + r * 0.34, cz - 0.53);
+      const rung = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.36, 8), mats.bedFrame);
+      rung.rotation.z = Math.PI / 2;
+      rung.position.set(cx + 0.76, 0.45 + r * 0.34, cz - 0.53);
+      scene.add(rung);
     }
   }
 
-  // South-West Wall of 101: 2个上下铺 (4 berths, leaving doorway at x=-28.4 completely clear!)
   buildBunkBed(-34.1, 102.6, 0x3b82f6, 0x0ea5e9);
   buildBunkBed(-31.3, 102.6, 0x10b981, 0x6366f1);
 
-  // Helper: Loft Bed (上床下桌 = 1 upper berth)
   function buildLoftBed(cx, cz, quiltColor) {
     [[-1.08, -0.5], [1.08, -0.5], [-1.08, 0.5], [1.08, 0.5]].forEach(([dx, dz]) => {
-      addBox(0.08, 2.58, 0.08, mats.bedFrame, cx + dx, 1.29, cz + dz);
+      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.042, 2.58, 12), mats.bedFrame);
+      post.position.set(cx + dx, 1.29, cz + dz);
+      scene.add(post);
     });
-    addBox(2.22, 0.1, 1.06, mats.woodLight, cx, 1.92, cz);
-    addBox(2.12, 0.12, 0.98, new THREE.MeshLambertMaterial({ color: quiltColor }), cx, 2.03, cz);
-    addBox(0.38, 0.1, 0.62, mats.snowPure, cx - 0.8, 2.13, cz);
-    addBox(1.65, 0.32, 0.05, mats.bedFrame, cx - 0.22, 2.18, cz + 0.52);
+    addBox(2.22, 0.08, 1.06, mats.woodLight, cx, 1.92, cz);
+    const qMesh = new THREE.Mesh(
+      new RoundedBoxGeometry(2.12, 0.14, 0.98, 3, 0.05),
+      new THREE.MeshStandardMaterial({ color: quiltColor, roughness: 0.72 })
+    );
+    qMesh.position.set(cx, 2.03, cz);
+    const pMesh = new THREE.Mesh(new RoundedBoxGeometry(0.38, 0.11, 0.62, 3, 0.045), mats.snowPure);
+    pMesh.position.set(cx - 0.8, 2.14, cz);
+    scene.add(qMesh, pMesh);
+
+    const railCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(cx - 1.0, 1.98, cz + 0.52),
+      new THREE.Vector3(cx - 0.9, 2.26, cz + 0.52),
+      new THREE.Vector3(cx + 0.5, 2.26, cz + 0.52),
+      new THREE.Vector3(cx + 0.6, 1.98, cz + 0.52)
+    ]);
+    scene.add(new THREE.Mesh(new THREE.TubeGeometry(railCurve, 18, 0.024, 8, false), mats.bedFrame));
     for (let r = 0; r < 5; r++) {
-      addBox(0.36, 0.04, 0.05, mats.bedFrame, cx + 0.84, 0.48 + r * 0.36, cz + 0.54);
+      const rung = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.36, 8), mats.bedFrame);
+      rung.rotation.z = Math.PI / 2;
+      rung.position.set(cx + 0.84, 0.48 + r * 0.36, cz + 0.54);
+      scene.add(rung);
     }
   }
 
-  // North Wall of 101: 2个上床下桌 (2 berths -> 4 + 2 = 6人宿舍!)
   buildLoftBed(-33.9, 96.45, 0xf59e0b);
   buildLoftBed(-31.1, 96.45, 0xec4899);
 
-  // Long Study Desk underneath with 3 Seats (桌子有三个座位: x in [-35.0, -29.8], z = 96.45)
-  addBox(5.2, 0.08, 0.84, mats.woodFurniture, -32.4, 0.78, 96.45, scene, true);
+  // Rounded-edge 3-Seat Study Desk + Gooseneck Curved Desk Lamp + 3 Ergonomic Curved Chairs!
+  const deskTop = new THREE.Mesh(new RoundedBoxGeometry(5.2, 0.08, 0.84, 3, 0.03), mats.woodFurniture);
+  deskTop.position.set(-32.4, 0.78, 96.45);
+  scene.add(deskTop);
+  addCollider(-35.0, -29.8, 96.03, 96.87, 0, 0.85);
   [-34.95, -33.25, -31.55, -29.85].forEach((lx) => {
     addBox(0.08, 0.78, 0.8, mats.woodDark, lx, 0.39, 96.45);
   });
 
-  [-34.1, -32.4, -30.7].forEach((sx) => {
-    addBox(0.48, 0.44, 0.46, mats.woodDark, sx, 0.22, 97.26, scene, true);
-    addBox(0.48, 0.46, 0.08, mats.woodDark, sx, 0.65, 97.48);
+  // Gooseneck curved study lamp on desk
+  const lampCurve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(-34.45, 0.82, 96.25),
+    new THREE.Vector3(-34.45, 1.16, 96.22),
+    new THREE.Vector3(-34.3, 1.32, 96.42),
+    new THREE.Vector3(-34.18, 1.24, 96.52)
+  ]);
+  scene.add(new THREE.Mesh(new THREE.TubeGeometry(lampCurve, 16, 0.018, 8, false), mats.metal));
+
+  [-34.1, -32.4, -30.7].forEach((sx, cIdx) => {
+    const chair = createCurvedChairMesh([0x2563eb, 0x0f766e, 0x4f46e5][cIdx]);
+    chair.position.set(sx, 0, 97.26);
+    scene.add(chair);
+    addCollider(sx - 0.24, sx + 0.24, 97.03, 97.49, 0, 0.85);
   });
 
   // Desk Item 1: Smartphone (点击手机查看课表) on Left-Center bay
@@ -613,35 +730,92 @@ export function buildCampusWorld(scene) {
     { num: 12, x: 14.5, z: 23 }
   ];
 
+  // Add Swept Curved Pitched Roof onto Dorm 1!
+  const dorm1Roof = createCurvedPitchedRoof({
+    width: 15.2,
+    length: 31.2,
+    height: 2.6,
+    roofColor: 0x1e3a8a
+  });
+  dorm1Roof.rotation.y = Math.PI / 2;
+  dorm1Roof.position.set(-20.4, 18.2, 103.2);
+  scene.add(dorm1Roof);
+
   dormSpecs.forEach((d, idx) => {
     const wallMat = idx % 2 === 0 ? mats.dormWallA : mats.dormWallB;
-    addBox(12.5, 17.0, 9.5, wallMat, d.x, 8.5, d.z, scene, true);
-    addBox(13.0, 0.45, 10.0, mats.snowPure, d.x, 17.2, d.z);
+    const body = addBox(12.5, 16.6, 9.5, wallMat, d.x, 8.3, d.z, scene, true);
+    body.castShadow = true;
+
+    // Swept Bezier Curved Pitched Snow Roof on every dorm building!
+    const pitchedRoof = createCurvedPitchedRoof({
+      width: 10.2,
+      length: 12.8,
+      height: 2.3,
+      roofColor: idx % 2 === 0 ? 0x1e3a8a : 0x7c2d12
+    });
+    pitchedRoof.rotation.y = Math.PI / 2;
+    pitchedRoof.position.set(d.x, 16.75, d.z);
+    scene.add(pitchedRoof);
+
     const faceX = d.x < 0 ? d.x + 6.3 : d.x - 6.3;
+    const dirSign = d.x < 0 ? 1 : -1;
+
+    // Cylindrical Entrance Portico Pillars & Vaulted Arch Canopy
+    [-1.4, 1.4].forEach((pz) => {
+      const col = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.22, 3.1, 12), mats.stone);
+      col.position.set(faceX + dirSign * 0.85, 1.55, d.z + pz);
+      col.castShadow = true;
+      scene.add(col);
+    });
+    const archAwning = new THREE.Mesh(
+      new THREE.CylinderGeometry(1.5, 1.5, 1.3, 16, 1, false, 0, Math.PI),
+      mats.dormTrim
+    );
+    archAwning.rotation.z = Math.PI / 2;
+    archAwning.rotation.y = d.x < 0 ? 0 : Math.PI;
+    archAwning.position.set(faceX + dirSign * 0.55, 3.05, d.z);
+    scene.add(archAwning);
+
     for (let floor = 0; floor < 5; floor++) {
       for (let col = -1; col <= 1; col++) {
+        if (floor === 0 && col === 0) continue;
         const winMat = (floor + col + idx) % 3 === 0 ? mats.warmWindow : mats.darkWindow;
-        addBox(0.08, 1.3, 1.7, winMat, faceX, 2.3 + floor * 3.1, d.z + col * 2.7);
+        addBox(0.08, 1.3, 1.6, winMat, faceX, 2.3 + floor * 3.1, d.z + col * 2.7);
       }
     }
-    const sign = createSignMesh({ text: `宿舍 ${d.num}栋`, width: 2.8, height: 0.85, bgColor: '#1e3a8a' });
-    sign.position.set(faceX + (d.x < 0 ? 0.08 : -0.08), 3.2, d.z);
+    const sign = createSignMesh({ text: `宿舍 ${d.num}栋`, width: 2.6, height: 0.78, bgColor: '#1e3a8a' });
+    sign.position.set(faceX + dirSign * 1.25, 3.65, d.z);
     sign.rotation.y = d.x < 0 ? Math.PI / 2 : -Math.PI / 2;
     scene.add(sign);
   });
 
-  // ==================== 5. VEHICLE PARKING AREA ====================
+  // ==================== 5. VEHICLE PARKING AREA (CURVED BARREL-VAULT CANOPY & SLEEK SCOOTERS) ====================
   addBox(6.5, 0.08, 8.5, mats.curb, 9.5, 0.04, 102);
-  addBox(6.8, 0.18, 8.8, mats.dormTrim, 9.5, 2.85, 102);
-  addBox(6.9, 0.22, 8.9, mats.snowPure, 9.5, 3.02, 102);
+  // Translucent Curved Barrel-Arch Snow Canopy instead of flat box!
+  const barrelVault = new THREE.Mesh(
+    new THREE.CylinderGeometry(3.45, 3.45, 8.8, 22, 1, false, 0, Math.PI),
+    mats.glass
+  );
+  barrelVault.rotation.x = Math.PI / 2;
+  barrelVault.rotation.z = 0;
+  // Orient half-cylinder arch curving upward (+Y) along Z length
+  barrelVault.rotation.set(Math.PI / 2, 0, 0);
+  // Actually cylinder axis is Y; rotating X by PI/2 puts axis along Z, and theta [0..PI] faces +X, so rotate Z by PI/2 to face +Y!
+  barrelVault.rotation.set(Math.PI / 2, Math.PI / 2, 0);
+  barrelVault.scale.set(0.38, 1, 1);
+  barrelVault.position.set(9.5, 2.65, 102);
+  scene.add(barrelVault);
+
   [[-2.9, -3.9], [2.9, -3.9], [-2.9, 3.9], [2.9, 3.9]].forEach(([px, pz]) => {
-    addBox(0.18, 2.85, 0.18, mats.metal, 9.5 + px, 1.42, 102 + pz);
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.11, 2.75, 12), mats.metal);
+    post.position.set(9.5 + px, 1.38, 102 + pz);
+    scene.add(post);
   });
   const parkingSign = createSignMesh({
     text: '🚲 载具停放区',
     subtext: '单车 / 小电驴 / 雪板',
-    width: 3.6,
-    height: 1.0,
+    width: 3.4,
+    height: 0.92,
     bgColor: '#0f766e',
     borderColor: '#5eead4'
   });
@@ -651,18 +825,27 @@ export function buildCampusWorld(scene) {
 
   for (let i = 0; i < 4; i++) {
     const vz = 99.3 + i * 1.75;
-    const scooterBody = addBox(
-      1.35,
-      0.65,
-      0.45,
-      new THREE.MeshLambertMaterial({ color: [0x3b82f6, 0xf59e0b, 0x10b981, 0xef4444][i] }),
-      9.4,
-      0.55,
-      vz,
-      scene,
-      true
-    );
-    addBox(0.12, 0.55, 0.65, mats.metal, 8.85, 0.95, vz);
+    const sMat = new THREE.MeshStandardMaterial({
+      color: [0x3b82f6, 0xf59e0b, 0x10b981, 0xef4444][i],
+      roughness: 0.35,
+      metalness: 0.3
+    });
+    const scooterBody = new THREE.Mesh(new THREE.CapsuleGeometry(0.22, 0.85, 8, 14), sMat);
+    scooterBody.rotation.z = Math.PI / 2;
+    scooterBody.position.set(9.4, 0.48, vz);
+    scene.add(scooterBody);
+    addCollider(8.7, 10.1, vz - 0.32, vz + 0.32, 0, 1.1);
+
+    // Round wheels + curved handlebar
+    [-0.48, 0.48].forEach((wx) => {
+      const wheel = new THREE.Mesh(new THREE.TorusGeometry(0.19, 0.055, 8, 16), mats.serverBlack);
+      wheel.position.set(9.4 + wx, 0.24, vz);
+      scene.add(wheel);
+    });
+    const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.65, 8), mats.metal);
+    stem.position.set(8.92, 0.82, vz);
+    stem.rotation.z = -0.22;
+    scene.add(stem);
     interactables.push({ id: 'vehicle', mesh: scooterBody, label: '🛵 选择载具', maxDist: 4.2 });
   }
 
@@ -670,8 +853,23 @@ export function buildCampusWorld(scene) {
   // Interior bounds: x in [-34.0, -10.0], z in [-14.0, +8.0], ceiling y = 7.6
   addBox(24.2, 0.08, 22.2, mats.canteenTile, -22.0, 0.02, -3.0); // Warm dining floor
   addBox(24.4, 0.4, 22.4, mats.canteenWall, -22.0, 7.6, -3.0); // Solid ceiling
-  addBox(25.4, 0.65, 23.4, mats.canteenRoof, -22.0, 8.15, -3.0);
-  addBox(25.6, 0.35, 23.6, mats.snowPure, -22.0, 8.65, -3.0);
+  // Sweeping Curved Double-Eave Chinese/Collegiate Crimson Roof on 至单餐厅!
+  const canteenPitchedRoof = createCurvedPitchedRoof({
+    width: 23.2,
+    length: 25.0,
+    height: 3.2,
+    roofColor: 0x991b1b
+  });
+  canteenPitchedRoof.position.set(-22.0, 8.2, -3.0);
+  scene.add(canteenPitchedRoof);
+
+  // Colonnade of Crimson Cylindrical Pillars along East Facade of Canteen
+  [-12.5, -6.5, -4.5, 0.5, 2.5, 6.8].forEach((cz) => {
+    const col = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.28, 7.5, 14), mats.canteenRoof);
+    col.position.set(-9.55, 3.75, cz);
+    col.castShadow = true;
+    scene.add(col);
+  });
 
   // Canteen Outer Walls (East wall at x = -10.0 has WIDE OPEN entrance z in [-4.2, +0.2]!)
   addBox(0.3, 7.6, 22.2, mats.canteenWall, -34.0, 3.8, -3.0, scene, true); // West back wall
@@ -824,31 +1022,38 @@ export function buildCampusWorld(scene) {
   cornerDirSign.position.set(4, 2.85, -6.2);
   scene.add(cornerDirSign);
 
-  // ==================== 7. LEFT RIVER & TWO BRIDGES ====================
-  addBox(106, 0.1, 12, mats.riverWater, 61, 0.06, -19);
-  for (let ix = 14; ix < 108; ix += 9) {
-    addBox(2.2, 0.06, 1.5, mats.snowPure, ix, 0.11, -17 - (ix % 5));
+  // ==================== 7. FLOWING WINTER RIVER & TWO CARVED STONE ARCH BRIDGES ====================
+  const riverMesh = new THREE.Mesh(new THREE.PlaneGeometry(108, 12.6), mats.riverWater);
+  riverMesh.rotation.x = -Math.PI / 2;
+  riverMesh.position.set(61, 0.08, -19);
+  scene.add(riverMesh);
+
+  // Rounded drift-ice floes on river
+  for (let ix = 14; ix < 108; ix += 11) {
+    if (Math.abs(ix - 38) < 5 || Math.abs(ix - 82) < 5) continue;
+    const floe = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.25, 0.07, 10), mats.snowPure);
+    floe.scale.set(1.3, 1, 0.8);
+    floe.position.set(ix, 0.11, -17.5 - (ix % 4));
+    scene.add(floe);
   }
-  addBox(26.5, 0.75, 0.7, mats.stone, 21.25, 0.38, -12.6, scene, true);
-  addBox(37.0, 0.75, 0.7, mats.stone, 60.0, 0.38, -12.6, scene, true);
-  addBox(28.5, 0.75, 0.7, mats.stone, 99.75, 0.38, -12.6, scene, true);
-  addBox(0.7, 0.75, 13.0, mats.stone, 8.0, 0.38, -19.0, scene, true);
-  addBox(0.7, 0.75, 13.0, mats.stone, 114.0, 0.38, -19.0, scene, true);
+  // Sculpted river parapet embankments (leaving openings at the 2 arch bridges x = 38 and x = 82)
+  addBox(26.5, 0.72, 0.7, mats.stone, 21.25, 0.36, -12.6, scene, true);
+  addBox(37.0, 0.72, 0.7, mats.stone, 60.0, 0.36, -12.6, scene, true);
+  addBox(28.5, 0.72, 0.7, mats.stone, 99.75, 0.36, -12.6, scene, true);
+  addBox(0.7, 0.72, 13.0, mats.stone, 8.0, 0.36, -19.0, scene, true);
+  addBox(0.7, 0.72, 13.0, mats.stone, 114.0, 0.36, -19.0, scene, true);
 
   function buildBridge(bx, name) {
-    addBox(5.2, 0.05, 8.0, mats.road, bx, 0.01, -8.8);
-    addBox(5.4, 0.35, 14.4, mats.stone, bx, 0.32, -19.0);
-    addBox(5.0, 0.05, 14.0, mats.snowGround, bx, 0.51, -19.0);
-    addBox(0.35, 1.05, 14.4, mats.stone, bx - 2.55, 0.85, -19.0, scene, true);
-    addBox(0.35, 1.05, 14.4, mats.stone, bx + 2.55, 0.85, -19.0, scene, true);
-    addBox(0.42, 0.15, 14.5, mats.snowPure, bx - 2.55, 1.42, -19.0);
-    addBox(0.42, 0.15, 14.5, mats.snowPure, bx + 2.55, 1.42, -19.0);
-    const bSign = createSignMesh({ text: name, width: 2.2, height: 0.65, bgColor: '#334155', borderColor: '#bae6fd' });
-    bSign.position.set(bx - 2.55, 1.75, -12.2);
-    scene.add(bSign);
+    addBox(5.2, 0.05, 7.6, mats.road, bx, 0.01, -8.8);
+    const archBridge = createArchBridgeGroup({ name });
+    archBridge.position.set(bx, 0, -19.0);
+    scene.add(archBridge);
+    // Invisible safety rail colliders along left & right bridge parapets
+    addCollider(bx - 2.75, bx - 2.25, -26.3, -11.7, 0, 2.5);
+    addCollider(bx + 2.25, bx + 2.75, -26.3, -11.7, 0, 2.5);
   }
-  buildBridge(38, '一号桥 · 听雪桥');
-  buildBridge(82, '二号桥 · 凌波桥');
+  buildBridge(38, '一号桥 · 听雪拱桥');
+  buildBridge(82, '二号桥 · 凌波拱桥');
 
   // ==================== 8. FULLY DEVELOPED PLAYGROUND (田径操场 · 足球射门 · 篮球投篮 · 晨跑打卡) ====================
   // Open Entrance Gate at (x = 62, z = 9.5) — no gate collider blocking entry!
@@ -980,9 +1185,19 @@ export function buildCampusWorld(scene) {
   // ==================== 10. 理科楼 (ALL FLOORS 1F-5F OPEN & DEVELOPED + NO CLIPPING!) ====================
   const FLOOR_H = 4.0;
 
-  // Roof + Snow
+  // Roof + Classical Observatory Spherical Dome & Curved Gable Pediment crowning 理科楼!
   addBox(28.4, 0.4, 45.4, mats.sciencePillar, 156.0, 20.2, -60.5);
   addBox(28.8, 0.35, 45.8, mats.snowPure, 156.0, 20.55, -60.5);
+  const domeDrum = new THREE.Mesh(new THREE.CylinderGeometry(4.6, 4.8, 2.2, 24), mats.scienceWall);
+  domeDrum.position.set(155.5, 21.6, -60.5);
+  const domeCupola = new THREE.Mesh(
+    new THREE.SphereGeometry(4.65, 24, 16, 0, Math.PI * 2, 0, Math.PI * 0.52),
+    mats.sciencePillar
+  );
+  domeCupola.position.set(155.5, 22.65, -60.5);
+  const domeSpire = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.18, 2.4, 10), mats.metal);
+  domeSpire.position.set(155.5, 28.1, -60.5);
+  scene.add(domeDrum, domeCupola, domeSpire);
 
   // Outer Perimeter Walls (tight, leak-free colliders)
   addBox(28.0, 20.2, 0.35, mats.scienceWall, 156.0, 10.1, -38.8, scene, true); // North wall
@@ -1003,19 +1218,34 @@ export function buildCampusWorld(scene) {
     addBox(0.45, 0.25, 44.1, mats.sciencePillar, 142.2, (f + 1) * FLOOR_H, -60.5);
   }
 
-  // Entrance Canopy & Main Sign
-  addBox(3.2, 0.35, 7.2, mats.sciencePillar, 140.6, 3.85, -44.0);
-  addBox(3.3, 0.2, 7.3, mats.snowPure, 140.6, 4.1, -44.0);
+  // Grand Classical Roman Cylindrical Colonnade Portico & Curved Pediment at Science Building Entrance!
+  [-47.2, -41.0].forEach((cz) => {
+    const col = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.4, 8.2, 16), mats.roomWall);
+    col.position.set(139.5, 4.1, cz);
+    col.castShadow = true;
+    scene.add(col);
+    addCollider(139.05, 139.95, cz - 0.42, cz + 0.42, 0, 8.2);
+  });
+  const porticoRoof = createCurvedPitchedRoof({
+    width: 8.2,
+    length: 4.2,
+    height: 1.85,
+    roofColor: 0x1e3a8a
+  });
+  porticoRoof.rotation.y = Math.PI / 2;
+  porticoRoof.position.set(140.5, 8.35, -44.1);
+  scene.add(porticoRoof);
+
   const sciMainSign = createSignMesh({
     text: '理 科 楼 (1F-5F全面开放)',
     subtext: '1F自习室 · 2F物理 · 3F机器人 · 4F算力机房 · 5F C语言/Python',
     width: 6.8,
-    height: 1.65,
+    height: 1.6,
     bgColor: '#1e3a8a',
     borderColor: '#93c5fd',
-    fontSize: 48
+    fontSize: 46
   });
-  sciMainSign.position.set(141.9, 5.4, -44.0);
+  sciMainSign.position.set(139.2, 6.2, -44.1);
   sciMainSign.rotation.y = -Math.PI / 2;
   scene.add(sciMainSign);
 
@@ -1104,6 +1334,16 @@ export function buildCampusWorld(scene) {
           -46.5
         );
       }
+
+      // Flowing Continuous Tubular Staircase Handrail (TubeGeometry sweeping Flight A -> Half Landing -> Flight B!)
+      const handrailCurve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(153.0, baseY + 0.95, -43.25),
+        new THREE.Vector3(160.1, baseY + 2.95, -43.25),
+        new THREE.Vector3(160.6, baseY + 2.95, -43.85),
+        new THREE.Vector3(160.1, baseY + 2.95, -44.45),
+        new THREE.Vector3(153.0, baseY + 4.95, -44.45)
+      ]);
+      scene.add(new THREE.Mesh(new THREE.TubeGeometry(handrailCurve, 28, 0.042, 8, false), mats.metal));
     }
 
     // Build Floors 1F - 4F Themed Rooms & Labs (x: 150.0..169.6, z: -49.0..-82.2)
@@ -1323,14 +1563,29 @@ export function buildCampusWorld(scene) {
     rowXs.forEach((rx, rIdx) => {
       colOffsets.forEach((cz, cIdx) => {
         const sz = zCenter + cz;
-        addBox(0.75, 0.76, 1.5, mats.woodFurniture, rx + 0.42, Y5 + 0.38, sz, scene, true);
-        addBox(0.5, 0.45, 0.54, mats.woodDark, rx - 0.25, Y5 + 0.225, sz);
-        addBox(0.1, 0.52, 0.54, mats.woodDark, rx - 0.48, Y5 + 0.68, sz);
+        // Rounded Beveled Classroom Desk + Tubular Metal Legs + Ergonomic Curved Chair!
+        const deskBoard = new THREE.Mesh(
+          new RoundedBoxGeometry(0.75, 0.06, 1.5, 3, 0.025),
+          mats.woodFurniture
+        );
+        deskBoard.position.set(rx + 0.42, Y5 + 0.74, sz);
+        scene.add(deskBoard);
+        [-0.62, 0.62].forEach((dzLeg) => {
+          const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.74, 8), mats.metal);
+          leg.position.set(rx + 0.42, Y5 + 0.37, sz + dzLeg);
+          scene.add(leg);
+        });
+        addCollider(rx + 0.04, rx + 0.8, sz - 0.75, sz + 0.75, Y5, Y5 + 0.78);
+
+        const cChair = createCurvedChairMesh(0x475569);
+        cChair.rotation.y = -Math.PI / 2; // Backrest at -X, facing +X podium
+        cChair.position.set(rx - 0.25, Y5, sz);
+        scene.add(cChair);
 
         if (playerIndices.has(idx)) {
           const cushion = new THREE.Mesh(
-            new THREE.BoxGeometry(0.46, 0.08, 0.5),
-            new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.78 })
+            new THREE.CylinderGeometry(0.24, 0.24, 0.06, 20),
+            new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.82 })
           );
           cushion.position.set(rx - 0.25, Y5 + 0.49, sz);
           scene.add(cushion);
@@ -1413,6 +1668,26 @@ export function buildCampusWorld(scene) {
     scene.add(tree);
   });
 
+  // Swan-Neck Curved Campus Streetlamps lining Dorm Avenue, Riverbank & Science Avenue!
+  const lampSpecs = [
+    [-5.6, 98, Math.PI / 2],
+    [5.6, 82, -Math.PI / 2],
+    [-5.6, 62, Math.PI / 2],
+    [5.6, 42, -Math.PI / 2],
+    [-5.6, 20, Math.PI / 2],
+    [22, -5.6, 0],
+    [54, -5.6, 0],
+    [96, -5.6, 0],
+    [124.5, -18, Math.PI / 2],
+    [124.5, -44, Math.PI / 2]
+  ];
+  lampSpecs.forEach(([lx, lz, rotY]) => {
+    const lamp = createCampusStreetLamp();
+    lamp.position.set(lx, 0, lz);
+    lamp.rotation.y = rotY;
+    scene.add(lamp);
+  });
+
   // ==================== 13. FLOOR ELEVATION & LOCATION RESOLVER ====================
   function resolveFloorY(x, z, currentY) {
     if (x >= 141.8 && x <= 170.0 && z >= -82.8 && z <= -38.7) {
@@ -1459,10 +1734,11 @@ export function buildCampusWorld(scene) {
       if (minDiff < 999) return bestY;
     }
 
-    // River Bridges
-    if (z <= -11.8 && z >= -26.2) {
+    // Cambered Stone Arch River Bridges smooth parabolic elevation!
+    if (z <= -11.7 && z >= -26.3) {
       if (Math.abs(x - 38) < 2.6 || Math.abs(x - 82) < 2.6) {
-        return 0.52;
+        const u = THREE.MathUtils.clamp((z - -19.0) / 7.3, -1, 1);
+        return 0.12 + (1 - u * u) * 0.96;
       }
     }
 
@@ -1523,6 +1799,8 @@ export function buildCampusWorld(scene) {
     interactables,
     colliders,
     snowParticles,
+    windRibbons,
+    textures,
     getIndoorRoofY,
     animatedLabProps,
     classrooms,

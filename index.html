@@ -10,189 +10,142 @@
   <!-- 3D WebGL Canvas -->
   <div id="canvas-container"></div>
 
-  <!-- Minimalist Artistic SDU Winter Campus Landing Screen -->
+  <!-- Minimalist Artistic SDU Winter Campus Landing Screen with Flowing Wind Lines -->
   <div id="title-screen" class="landing-screen">
-    <!-- Illustrated Winter Campus SVG Backdrop -->
     <svg class="campus-art-bg" viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
       <defs>
         <linearGradient id="skyGrad" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stop-color="#0f1e3a" />
-          <stop offset="48%" stop-color="#244476" />
-          <stop offset="82%" stop-color="#7ca4d4" />
-          <stop offset="100%" stop-color="#dbeafe" />
+          <stop offset="0%" stop-color="#0b172e" />
+          <stop offset="48%" stop-color="#1e3c6e" />
+          <stop offset="82%" stop-color="#76a1d4" />
+          <stop offset="100%" stop-color="#dcebfb" />
+        </linearGradient>
+        <linearGradient id="auroraLine" x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0%" stop-color="#38bdf8" stop-opacity="0" />
+          <stop offset="35%" stop-color="#7dd3fc" stop-opacity="0.75" />
+          <stop offset="70%" stop-color="#fef08a" stop-opacity="0.65" />
+          <stop offset="100%" stop-color="#ffffff" stop-opacity="0" />
         </linearGradient>
         <radialGradient id="lampGlow" cx="50%" cy="50%" r="50%">
-          <stop offset="0%" stop-color="#fef08a" stop-opacity="0.75" />
+          <stop offset="0%" stop-color="#fef08a" stop-opacity="0.78" />
           <stop offset="100%" stop-color="#fef08a" stop-opacity="0" />
         </radialGradient>
         <radialGradient id="moonGlow" cx="50%" cy="50%" r="50%">
-          <stop offset="0%" stop-color="#fffbeb" stop-opacity="0.9" />
+          <stop offset="0%" stop-color="#fffbeb" stop-opacity="0.92" />
           <stop offset="45%" stop-color="#bae6fd" stop-opacity="0.3" />
           <stop offset="100%" stop-color="#bae6fd" stop-opacity="0" />
         </radialGradient>
       </defs>
 
-      <!-- Winter Dawn Sky -->
       <rect width="1440" height="900" fill="url(#skyGrad)" />
 
-      <!-- Soft Morning Moon & Stars -->
+      <!-- Animated Flowing Aurora & Winter Wind Silk Lines -->
+      <path class="wind-flow-path path-1" d="M-80 240 C 280 120, 620 340, 1020 190 S 1360 110, 1520 220" fill="none" stroke="url(#auroraLine)" stroke-width="3" />
+      <path class="wind-flow-path path-2" d="M-60 350 C 340 240, 710 430, 1120 290 S 1390 240, 1520 330" fill="none" stroke="url(#auroraLine)" stroke-width="2" />
+      <path class="wind-flow-path path-3" d="M120 150 C 480 60, 860 220, 1340 120" fill="none" stroke="url(#auroraLine)" stroke-width="1.6" />
+
       <circle cx="1140" cy="170" r="95" fill="url(#moonGlow)" />
       <circle cx="1140" cy="170" r="32" fill="#fffbeb" opacity="0.92" />
-      <g fill="#ffffff" opacity="0.75">
-        <circle cx="210" cy="110" r="2" />
-        <circle cx="380" cy="85" r="2.6" />
-        <circle cx="540" cy="140" r="1.8" />
-        <circle cx="760" cy="95" r="2.4" />
-        <circle cx="940" cy="125" r="2" />
-        <circle cx="1290" cy="110" r="2.2" />
-      </g>
 
-      <!-- Distant Snow Hills -->
-      <path d="M0 640 Q320 535 720 610 T1440 580 L1440 900 L0 900 Z" fill="#bfd5ee" opacity="0.7" />
+      <!-- Rolling Curved Snow Mountains -->
+      <path d="M0 625 Q320 510 720 595 T1440 555 L1440 900 L0 900 Z" fill="#bfd5ee" opacity="0.72" />
 
-      <!-- Iconic Campus Clock-Tower Library Silhouette -->
-      <g transform="translate(880, 330)">
-        <rect x="30" y="130" width="240" height="170" rx="4" fill="#2c3e5a" />
-        <rect x="115" y="38" width="70" height="262" rx="3" fill="#364c6e" />
-        <polygon points="108,40 150,0 192,40" fill="#991b1b" />
-        <!-- Snow on library roofs -->
-        <path d="M106 42 Q150 34 194 42 L188 48 L112 48 Z" fill="#f8fafc" />
-        <rect x="26" y="125" width="248" height="10" rx="5" fill="#f8fafc" />
-        <!-- Clock face & warm lit study windows -->
-        <circle cx="150" cy="82" r="16" fill="#fef9c3" />
-        <path d="M150 82 L150 72 M150 82 L158 82" stroke="#1e293b" stroke-width="2.5" stroke-linecap="round" />
-        <g fill="#fde68a" opacity="0.85">
-          <rect x="52" y="158" width="22" height="32" rx="3" />
-          <rect x="86" y="158" width="22" height="32" rx="3" />
-          <rect x="192" y="158" width="22" height="32" rx="3" />
-          <rect x="226" y="158" width="22" height="32" rx="3" />
-          <rect x="52" y="208" width="22" height="32" rx="3" />
-          <rect x="86" y="208" width="22" height="32" rx="3" />
-          <rect x="139" y="158" width="22" height="32" rx="3" />
-          <rect x="192" y="208" width="22" height="32" rx="3" />
-          <rect x="226" y="208" width="22" height="32" rx="3" />
+      <!-- Curved Dome Campus Library & Clock Tower Silhouette -->
+      <g transform="translate(880, 320)">
+        <path d="M30 140 Q150 118 270 140 L270 300 L30 300 Z" fill="#2c3e5a" />
+        <rect x="115" y="54" width="70" height="246" rx="12" fill="#364c6e" />
+        <!-- Classical Dome Cupola instead of sharp box -->
+        <path d="M112 58 Q150 -4 188 58 Z" fill="#991b1b" />
+        <path d="M110 58 Q150 48 190 58" fill="none" stroke="#f8fafc" stroke-width="7" stroke-linecap="round" />
+        <circle cx="150" cy="92" r="16" fill="#fef9c3" />
+        <path d="M150 92 L150 82 M150 92 L158 92" stroke="#1e293b" stroke-width="2.5" stroke-linecap="round" />
+        <!-- Arched Cathedral Windows -->
+        <g fill="#fde68a" opacity="0.86">
+          <rect x="56" y="165" width="22" height="36" rx="11" />
+          <rect x="92" y="165" width="22" height="36" rx="11" />
+          <rect x="186" y="165" width="22" height="36" rx="11" />
+          <rect x="222" y="165" width="22" height="36" rx="11" />
         </g>
       </g>
 
-      <!-- Iconic University Campus Archway Gate (山大校门意象) -->
-      <g transform="translate(210, 415)">
-        <!-- Archway pillars -->
-        <rect x="0" y="75" width="38" height="155" fill="#e2e8f0" />
-        <rect x="82" y="45" width="46" height="185" fill="#f1f5f9" />
-        <rect x="232" y="45" width="46" height="185" fill="#f1f5f9" />
-        <rect x="322" y="75" width="38" height="155" fill="#e2e8f0" />
-        <!-- Top beam with snow -->
-        <rect x="70" y="34" width="220" height="28" rx="4" fill="#cbd5e1" />
-        <rect x="66" y="26" width="228" height="11" rx="5" fill="#ffffff" />
-        <rect x="-6" y="68" width="94" height="10" rx="5" fill="#ffffff" />
-        <rect x="272" y="68" width="94" height="10" rx="5" fill="#ffffff" />
-        <!-- University Calligraphy Plaque -->
-        <rect x="132" y="38" width="96" height="22" rx="3" fill="#991b1b" />
-        <text x="180" y="54" fill="#fef08a" font-size="13" font-weight="800" text-anchor="middle" letter-spacing="3">山东大学</text>
+      <!-- Sweeping Curved-Eave SDU Campus Archway -->
+      <g transform="translate(205, 415)">
+        <rect x="82" y="48" width="38" height="182" rx="12" fill="#f1f5f9" />
+        <rect x="240" y="48" width="38" height="182" rx="12" fill="#f1f5f9" />
+        <!-- Sweeping upturned Bezier Arch Beam -->
+        <path d="M46 32 Q180 62 314 32 Q296 58 180 64 Q64 58 46 32 Z" fill="#cbd5e1" />
+        <path d="M42 27 Q180 56 318 27" fill="none" stroke="#ffffff" stroke-width="9" stroke-linecap="round" />
+        <rect x="130" y="42" width="100" height="24" rx="12" fill="#991b1b" />
+        <text x="180" y="58" fill="#fef08a" font-size="13" font-weight="800" text-anchor="middle" letter-spacing="3">山东大学</text>
       </g>
 
-      <!-- Foreground Snowy Campus Lawn & Path -->
-      <path d="M0 650 Q460 595 920 645 T1440 630 L1440 900 L0 900 Z" fill="#eef6ff" />
-      <path d="M590 635 Q680 740 520 900 L860 900 Q775 735 725 638 Z" fill="#cbd5e1" opacity="0.55" />
+      <!-- Sinuous S-Curve Snowy Campus Path -->
+      <path d="M0 645 Q460 585 920 640 T1440 620 L1440 900 L0 900 Z" fill="#eef6ff" />
+      <path d="M620 632 C 740 700, 490 790, 560 900 L850 900 C 760 785, 860 695, 730 636 Z" fill="#cbd5e1" opacity="0.5" />
 
-      <!-- Snowy Pine Trees & Warm Campus Streetlamp -->
-      <g transform="translate(130, 520)">
-        <rect x="36" y="95" width="12" height="40" fill="#5c4033" />
-        <polygon points="42,10 5,72 79,72" fill="#1e563c" />
-        <polygon points="42,42 0,108 84,108" fill="#184731" />
-        <polygon points="42,10 18,48 66,48" fill="#ffffff" />
-        <polygon points="42,42 15,76 69,76" fill="#f8fafc" />
-      </g>
-      <g transform="translate(1235, 500) scale(1.15)">
-        <rect x="36" y="95" width="12" height="40" fill="#5c4033" />
-        <polygon points="42,10 5,72 79,72" fill="#1e563c" />
-        <polygon points="42,42 0,108 84,108" fill="#184731" />
-        <polygon points="42,10 18,48 66,48" fill="#ffffff" />
-      </g>
-
-      <!-- Warm Golden Streetlamp -->
-      <g transform="translate(615, 470)">
-        <rect x="28" y="38" width="6" height="175" fill="#334155" />
-        <circle cx="31" cy="36" r="56" fill="url(#lampGlow)" />
-        <circle cx="31" cy="36" r="11" fill="#fef9c3" />
+      <!-- Swan-Neck Curved Streetlamp -->
+      <g transform="translate(615, 465)">
+        <path d="M20 210 L20 65 Q20 18 56 26" fill="none" stroke="#334155" stroke-width="5.5" stroke-linecap="round" />
+        <circle cx="58" cy="32" r="56" fill="url(#lampGlow)" />
+        <circle cx="58" cy="32" r="10" fill="#fef9c3" />
       </g>
     </svg>
 
-    <!-- Gentle CSS Snowflakes on Title Screen -->
     <div class="landing-snow" aria-hidden="true"></div>
 
-    <!-- Clean Minimalist Center Content -->
     <div class="landing-center">
-      <div class="campus-crest">❄️ SHANDONG UNIVERSITY · WINTER SIMULATION</div>
+      <div class="campus-crest">❄️ SHANDONG UNIVERSITY · WINTER FLOW</div>
       <h1 class="landing-title">山大 · 冬日的一天</h1>
-      <p class="landing-poetic">晨雪落满枝头，钟声掠过林荫，开启属于你的校园清晨</p>
+      <p class="landing-poetic">风雪化作流线，钟声掠过林荫，开启属于你的校园清晨</p>
 
-      <!-- Cute Campus Cat + Speech Bubble Interactive Scene -->
       <div class="cat-dialog-stage">
-        <!-- Hand-crafted Cute Winter Campus Kitty SVG -->
         <div class="campus-cat-wrap" title="摸摸山大校园小猫~">
           <svg class="campus-cat-svg" viewBox="0 0 220 220">
-            <!-- Snow cushion beneath cat -->
             <ellipse cx="110" cy="194" rx="74" ry="16" fill="#dbeafe" />
-            <!-- Wagging Fluffy Tail -->
             <path class="cat-tail" d="M154 172 Q196 158 190 124 Q186 108 172 118 Q174 142 148 156" fill="#f59e0b" />
-            <!-- Chubby Orange-and-White Body -->
             <ellipse cx="110" cy="152" rx="48" ry="42" fill="#fb923c" />
             <ellipse cx="110" cy="158" rx="30" ry="30" fill="#ffffff" />
-            <!-- Cute Front Paws -->
             <ellipse cx="92" cy="188" rx="13" ry="9" fill="#ffffff" />
             <ellipse cx="128" cy="188" rx="13" ry="9" fill="#ffffff" />
-            <!-- Cat Head -->
             <g class="cat-head-group">
-              <!-- Pointy Ears -->
               <polygon points="68,78 58,34 96,58" fill="#fb923c" />
               <polygon points="71,72 64,43 90,59" fill="#fda4af" />
               <polygon points="152,78 162,34 124,58" fill="#fb923c" />
               <polygon points="149,72 156,43 130,59" fill="#fda4af" />
-              <!-- Round Face -->
               <ellipse cx="110" cy="92" rx="48" ry="41" fill="#fb923c" />
-              <!-- Forehead Tabby Stripes -->
               <path d="M110 54 L110 68 M98 56 L101 67 M122 56 L119 67" stroke="#c2410c" stroke-width="4" stroke-linecap="round" />
-              <!-- White Muzzle Patch -->
               <ellipse cx="110" cy="105" rx="32" ry="22" fill="#ffffff" />
-              <!-- Blinking Big Sparkly Eyes -->
               <g class="cat-eyes">
                 <circle cx="89" cy="89" r="8.5" fill="#1e293b" />
                 <circle cx="86" cy="86" r="3" fill="#ffffff" />
                 <circle cx="131" cy="89" r="8.5" fill="#1e293b" />
                 <circle cx="128" cy="86" r="3" fill="#ffffff" />
               </g>
-              <!-- Rosy Cheeks -->
               <ellipse cx="74" cy="101" rx="8" ry="4.5" fill="#fda4af" opacity="0.75" />
               <ellipse cx="146" cy="101" rx="8" ry="4.5" fill="#fda4af" opacity="0.75" />
-              <!-- Pink Nose & Cute 'w' Mouth -->
               <polygon points="106,99 114,99 110,104" fill="#fb7185" />
               <path d="M101 108 Q106 114 110 107 Q114 114 119 108" fill="none" stroke="#475569" stroke-width="2.4" stroke-linecap="round" />
-              <!-- Whiskers -->
               <path d="M52 96 L74 99 M50 105 L73 105 M168 96 L146 99 M170 105 L147 105" stroke="#94a3b8" stroke-width="1.8" stroke-linecap="round" />
             </g>
-            <!-- Cozy SDU Red Winter Scarf -->
             <path d="M72 122 Q110 138 148 122 Q152 134 144 139 Q110 151 76 139 Z" fill="#b91c1c" />
             <path d="M124 134 L136 168 L120 170 L114 137 Z" fill="#dc2626" />
           </svg>
         </div>
 
-        <!-- Cat's Speech Bubble -->
-        <div class="cat-speech-bubble">
+        <!-- Organic Cloud-Wave Bubble (No rigid square box!) -->
+        <div class="cat-speech-cloud">
           <div class="cat-bubble-text" id="cat-bubble-msg">
             喵~ 选择你想体验的<strong>山大人的一天</strong>吧！目前开放了超充实的 <strong>CS专业</strong> 哦~
           </div>
 
-          <!-- Clean Lightweight Major Selector Pills -->
           <div class="major-pill-row">
             <button type="button" class="major-pill selected" data-major="cs">💻 CS专业</button>
             <button type="button" class="major-pill locked-pill" data-major="lit">📖 文学院</button>
             <button type="button" class="major-pill locked-pill" data-major="med">🩺 临床医学</button>
           </div>
 
-          <!-- Single Clean Primary CTA Button -->
           <button id="btn-become-cs" class="become-cs-btn">
-            ✨ Become CS人
+            <span>✨ Become CS人</span>
           </button>
         </div>
       </div>
@@ -210,75 +163,87 @@
     <div id="cosmic-flash" class="cosmic-flash"></div>
   </div>
 
-  <!-- In-Game HUD -->
+  <!-- Frameless Flowing-Line In-Game HUD (Zero Boxy Panels!) -->
   <div id="hud" class="hidden">
     <div class="hud-top">
-      <div class="clock-panel">
-        <div class="clock-day">📅 周一 · ❄️ -3°C · 🪪 山大CS 1号</div>
+      <!-- Top-Left Frameless Aurora Ribbon Clock -->
+      <div class="fluid-clock-wing">
+        <div class="clock-day">周一 · ❄️ -3°C · 山大CS 1号</div>
         <div class="clock-time" id="hud-clock">07:00</div>
+        <svg class="clock-wave-svg" viewBox="0 0 260 18" preserveAspectRatio="none">
+          <path class="wave-stroke-1" d="M0 9 Q 65 1, 130 9 T 260 7" fill="none" stroke="#38bdf8" stroke-width="2.2" />
+          <path class="wave-stroke-2" d="M0 13 Q 75 20, 150 11 T 240 12" fill="none" stroke="#fde047" stroke-width="1.2" opacity="0.7" />
+        </svg>
         <div class="clock-phase" id="hud-phase">清晨出发中（08:00 去 501 上 C语言）</div>
       </div>
 
-      <div class="center-badges">
-        <div class="location-banner" id="hud-location">📍 山大宿舍 1栋 · 101六人间寝室</div>
-        <div class="card-balance-badge" id="hud-card-balance">💳 校园账户：¥100.00</div>
+      <!-- Top-Center Feathered Mist Location & Account Stream -->
+      <div class="center-stream">
+        <div class="fluid-location" id="hud-location">📍 山大宿舍 1栋 · 101六人间寝室</div>
+        <div class="fluid-balance" id="hud-card-balance">💳 校园账户 ¥100.00</div>
       </div>
 
-      <div class="top-actions">
-        <button id="btn-wash-quick" class="hud-btn highlight-btn">🪥 一键洗漱</button>
-        <button id="btn-view-schedule" class="hud-btn">📱 手机课表</button>
-        <button id="btn-open-notes" class="hud-btn notes-btn">📘 课堂笔记/小测</button>
-        <button id="btn-toggle-view" class="hud-btn">👁️ 第一人称</button>
-        <button id="btn-stand-up" class="hud-btn hidden">🚶 站起活动/换教室</button>
+      <!-- Top-Right Seamless Flowing Glass Capsule Dock -->
+      <div class="fluid-capsule-dock">
+        <button id="btn-wash-quick" class="dock-item highlight-item">🪥 洗漱</button>
+        <button id="btn-view-schedule" class="dock-item">📱 课表</button>
+        <button id="btn-open-notes" class="dock-item">📘 笔记/自测</button>
+        <button id="btn-toggle-view" class="dock-item">👁️ 第一人称</button>
+        <button id="btn-stand-up" class="dock-item hidden">🚶 站起</button>
       </div>
     </div>
 
-    <!-- Classroom Time Speed Bar -->
+    <!-- Classroom Time Speed Stream -->
     <div id="class-time-controls" class="class-controls hidden">
-      <span class="ctrl-label">⏱️ 课堂倍速：</span>
-      <button data-speed="1" class="speed-btn active">1x 沉浸学代码</button>
-      <button data-speed="2.5" class="speed-btn">2.5x 倍速</button>
-      <button id="btn-skip-node" class="speed-btn skip-btn">⏭ 跳到下一节点</button>
+      <span class="ctrl-label">⏱️ 课堂流速</span>
+      <button data-speed="1" class="speed-btn active">1x 沉浸</button>
+      <button data-speed="2.5" class="speed-btn">2.5x</button>
+      <button id="btn-skip-node" class="speed-btn skip-btn">⏭ 下一节点</button>
     </div>
 
-    <!-- Roll Call Interactive Popup -->
+    <!-- Roll Call Interactive Wave Pill -->
     <div id="rollcall-banner" class="rollcall-banner hidden">
       <div class="rollcall-title" id="rollcall-title">📋 老师正在点名：「1号同学！1号到了吗？」</div>
-      <button id="btn-answer-rollcall" class="rollcall-btn">🙋‍♂️ 1号 到！（点击或按 Space 答到）</button>
+      <button id="btn-answer-rollcall" class="rollcall-btn">🙋‍♂️ 1号 到！(Space)</button>
     </div>
 
-    <!-- Left Task Checklist -->
-    <div class="quest-panel" id="quest-panel">
-      <div class="quest-title">🎯 山大CS人周一日程</div>
-      <ul id="quest-list" class="quest-list"></ul>
+    <!-- Left Frameless Flowing Vine Timeline (No white box!) -->
+    <div class="fluid-quest-stream" id="quest-panel">
+      <svg class="quest-vine-svg" viewBox="0 0 24 320" preserveAspectRatio="none" aria-hidden="true">
+        <path d="M12 0 C 22 80, 2 160, 14 240 S 6 295, 12 320" fill="none" stroke="rgba(125, 211, 252, 0.55)" stroke-width="2" />
+      </svg>
+      <ul id="quest-list" class="fluid-quest-list"></ul>
     </div>
 
-    <!-- Right Mini-map -->
-    <div class="minimap-panel">
-      <div class="minimap-header">🗺️ 冬日校园全图</div>
-      <canvas id="minimap-canvas" width="180" height="180"></canvas>
-      <div class="minimap-legend">101宿舍 → 走廊/刷脸机 → 至单餐厅 → 操场 → 理科楼1-5F</div>
+    <!-- Right Circular Rotating Ice-Crystal Compass (Replaces square minimap box!) -->
+    <div class="circular-compass-wrap">
+      <svg class="compass-orbit-ring" viewBox="0 0 210 210" aria-hidden="true">
+        <circle cx="105" cy="105" r="96" fill="none" stroke="rgba(186, 230, 253, 0.35)" stroke-width="1.5" stroke-dasharray="18 10 6 10" />
+        <circle cx="105" cy="105" r="90" fill="none" stroke="rgba(56, 189, 248, 0.55)" stroke-width="2" stroke-dasharray="65 35" />
+        <text x="105" y="13" fill="#fde047" font-size="11" font-weight="800" text-anchor="middle">N</text>
+      </svg>
+      <canvas id="minimap-canvas" width="172" height="172"></canvas>
+      <div class="compass-caption">冰晶罗盘 · 校园流线导览</div>
     </div>
 
-    <!-- Crosshair & Interaction Prompt -->
-    <div id="crosshair" class="crosshair">+</div>
+    <!-- Center Crosshair & Flowing Pill Prompt -->
+    <div id="crosshair" class="crosshair">✦</div>
     <div id="interact-prompt" class="interact-prompt hidden"></div>
 
-    <!-- Live Teacher Lecture Subtitle -->
+    <!-- Live Teacher Lecture Flowing Ribbon Subtitle -->
     <div id="lecture-subtitle" class="lecture-subtitle hidden">
       <div class="speaker-badge" id="lecture-speaker">👨‍🏫 王教授</div>
       <div class="speaker-text" id="lecture-text">同学们早上好！</div>
     </div>
 
-    <!-- Toast Notifications -->
     <div id="toast-container" class="toast-container"></div>
 
     <div class="bottom-tip">
-      点击画面锁定鼠标转视角（按 <kbd>ESC</kbd> 释放鼠标） · <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 移动（<kbd>Shift</kbd>小跑） · <kbd>E</kbd>/点击互动
+      点击画面转视角（<kbd>ESC</kbd> 释放鼠标） · <kbd>WASD</kbd> 移动（<kbd>Shift</kbd>小跑） · <kbd>E</kbd>/点击互动
     </div>
   </div>
 
-  <!-- AI Face-Recognition Food Vending Machine Modal (门禁内自动售货机刷脸买食物!) -->
+  <!-- AI Face-Recognition Food Vending Machine Modal -->
   <div id="face-vending-modal" class="modal-overlay hidden">
     <div class="modal-box vending-modal-box">
       <div class="modal-header">
@@ -290,17 +255,12 @@
           <div class="camera-frame" id="face-camera-frame">
             <div class="scan-laser"></div>
             <div class="face-avatar-icon">🧑‍💻</div>
-            <div class="corner-tl"></div>
-            <div class="corner-tr"></div>
-            <div class="corner-bl"></div>
-            <div class="corner-br"></div>
           </div>
           <div class="face-status" id="face-scan-status">
             ✅ AI面容已锁定：山大CS · 1号同学<br />
             <span>点击右侧食物即可直接【刷脸扣款取货】</span>
           </div>
         </div>
-
         <div class="vending-items-grid" id="vending-items-grid"></div>
       </div>
     </div>

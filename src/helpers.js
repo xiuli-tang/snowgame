@@ -1,7 +1,94 @@
 import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
+
+export { RoundedBoxGeometry };
 
 /**
- * Create a crisp CanvasTexture signboard mesh
+ * Generate procedural repeating textures (wood grain, collegiate stone/brick, flowing river ripples)
+ */
+export function createProceduralTextures() {
+  // 1. Warm Natural Wood Grain
+  const wCanvas = document.createElement('canvas');
+  wCanvas.width = 256;
+  wCanvas.height = 256;
+  const wctx = wCanvas.getContext('2d');
+  wctx.fillStyle = '#c89d70';
+  wctx.fillRect(0, 0, 256, 256);
+  for (let i = 0; i < 48; i++) {
+    wctx.strokeStyle = i % 2 === 0 ? 'rgba(120, 72, 32, 0.16)' : 'rgba(255, 235, 205, 0.14)';
+    wctx.lineWidth = 1 + (i % 3);
+    wctx.beginPath();
+    const y = (i / 48) * 256;
+    wctx.moveTo(0, y);
+    wctx.bezierCurveTo(85, y + Math.sin(i) * 8, 170, y - Math.cos(i) * 8, 256, y);
+    wctx.stroke();
+  }
+  const woodTex = new THREE.CanvasTexture(wCanvas);
+  woodTex.wrapS = woodTex.wrapT = THREE.RepeatWrapping;
+  woodTex.repeat.set(4, 4);
+  woodTex.colorSpace = THREE.SRGBColorSpace;
+
+  // 2. Collegiate Ashlar Stone / Brick Facade
+  const bCanvas = document.createElement('canvas');
+  bCanvas.width = 256;
+  bCanvas.height = 256;
+  const bctx = bCanvas.getContext('2d');
+  bctx.fillStyle = '#e5ecf4';
+  bctx.fillRect(0, 0, 256, 256);
+  bctx.strokeStyle = 'rgba(100, 116, 139, 0.24)';
+  bctx.lineWidth = 2;
+  const rowH = 32;
+  for (let r = 0; r < 8; r++) {
+    const y = r * rowH;
+    bctx.beginPath();
+    bctx.moveTo(0, y);
+    bctx.lineTo(256, y);
+    bctx.stroke();
+    const offset = (r % 2) * 32;
+    for (let c = 0; c < 4; c++) {
+      const x = (c * 64 + offset) % 256;
+      bctx.beginPath();
+      bctx.moveTo(x, y);
+      bctx.lineTo(x, y + rowH);
+      bctx.stroke();
+    }
+  }
+  const stoneFacadeTex = new THREE.CanvasTexture(bCanvas);
+  stoneFacadeTex.wrapS = stoneFacadeTex.wrapT = THREE.RepeatWrapping;
+  stoneFacadeTex.repeat.set(6, 5);
+  stoneFacadeTex.colorSpace = THREE.SRGBColorSpace;
+
+  // 3. Flowing Winter River Water & Ice Streamlines
+  const rCanvas = document.createElement('canvas');
+  rCanvas.width = 512;
+  rCanvas.height = 256;
+  const rctx = rCanvas.getContext('2d');
+  const rGrad = rctx.createLinearGradient(0, 0, 0, 256);
+  rGrad.addColorStop(0, '#0284c7');
+  rGrad.addColorStop(0.5, '#38bdf8');
+  rGrad.addColorStop(1, '#0369a1');
+  rctx.fillStyle = rGrad;
+  rctx.fillRect(0, 0, 512, 256);
+
+  for (let i = 0; i < 26; i++) {
+    rctx.strokeStyle = i % 3 === 0 ? 'rgba(255,255,255,0.42)' : 'rgba(186,230,253,0.28)';
+    rctx.lineWidth = 1.5 + (i % 3);
+    const y = 12 + i * 9.5;
+    rctx.beginPath();
+    rctx.moveTo(0, y);
+    rctx.bezierCurveTo(140, y + 12, 340, y - 12, 512, y);
+    rctx.stroke();
+  }
+  const riverFlowTex = new THREE.CanvasTexture(rCanvas);
+  riverFlowTex.wrapS = riverFlowTex.wrapT = THREE.RepeatWrapping;
+  riverFlowTex.repeat.set(6, 1);
+  riverFlowTex.colorSpace = THREE.SRGBColorSpace;
+
+  return { woodTex, stoneFacadeTex, riverFlowTex };
+}
+
+/**
+ * Sleek Pill / Capsule Curved Architectural Plaque Sign (No sharp rectangle box!)
  */
 export function createSignMesh({
   text,
@@ -11,68 +98,420 @@ export function createSignMesh({
   bgColor = '#1e3a8a',
   textColor = '#ffffff',
   borderColor = '#93c5fd',
-  fontSize = 54
+  fontSize = 52
 }) {
   const canvas = document.createElement('canvas');
-  canvas.width = 512;
-  canvas.height = Math.max(128, Math.round(512 * (height / width)));
+  canvas.width = 640;
+  canvas.height = Math.max(160, Math.round(640 * (height / width)));
   const ctx = canvas.getContext('2d');
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-  ctx.fillStyle = bgColor;
-  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  const pad = 10;
+  const w = canvas.width - pad * 2;
+  const h = canvas.height - pad * 2;
+  const rad = Math.min(h * 0.46, 72);
 
+  // Soft capsule background with subtle gradient
+  const grad = ctx.createLinearGradient(0, 0, canvas.width, canvas.height);
+  grad.addColorStop(0, bgColor);
+  grad.addColorStop(1, '#0f172a');
+  ctx.fillStyle = grad;
+  ctx.beginPath();
+  ctx.roundRect(pad, pad, w, h, rad);
+  ctx.fill();
+
+  // Flowing double curved accent border
   ctx.strokeStyle = borderColor;
-  ctx.lineWidth = 10;
-  ctx.strokeRect(8, 8, canvas.width - 16, canvas.height - 16);
+  ctx.lineWidth = 7;
+  ctx.stroke();
 
+  // Decorative flowing wave curve inside bottom of plaque
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.18)';
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(pad + rad * 0.6, canvas.height - 24);
+  ctx.bezierCurveTo(
+    canvas.width * 0.35,
+    canvas.height - 38,
+    canvas.width * 0.65,
+    canvas.height - 10,
+    canvas.width - pad - rad * 0.6,
+    canvas.height - 24
+  );
+  ctx.stroke();
+
+  // Typography
   ctx.fillStyle = textColor;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.font = `bold ${fontSize}px "PingFang SC", "Microsoft YaHei", sans-serif`;
 
   if (subtext) {
-    ctx.fillText(text, canvas.width / 2, canvas.height * 0.39);
-    ctx.font = `600 ${Math.round(fontSize * 0.5)}px "PingFang SC", "Microsoft YaHei", sans-serif`;
-    ctx.fillStyle = '#dbeafe';
-    ctx.fillText(subtext, canvas.width / 2, canvas.height * 0.75);
+    ctx.fillText(text, canvas.width / 2, canvas.height * 0.4);
+    ctx.font = `600 ${Math.round(fontSize * 0.48)}px "PingFang SC", "Microsoft YaHei", sans-serif`;
+    ctx.fillStyle = '#bae6fd';
+    ctx.fillText(subtext, canvas.width / 2, canvas.height * 0.73);
   } else {
     ctx.fillText(text, canvas.width / 2, canvas.height / 2);
   }
 
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
-  const mat = new THREE.MeshBasicMaterial({ map: tex });
-  const geo = new THREE.BoxGeometry(width, height, 0.1);
-  return new THREE.Mesh(geo, mat);
+  const mat = new THREE.MeshBasicMaterial({
+    map: tex,
+    transparent: true,
+    alphaTest: 0.08,
+    side: THREE.DoubleSide
+  });
+  // Thin curved-feel double-sided plane backed by a sleek rounded mount
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(width, height), mat);
+  return mesh;
 }
 
 /**
- * Build a low-poly winter pine tree with layered snow cones
+ * Build a swept Bezier Curved-Eave Pitched Roof (飞檐坡屋顶 + 圆润覆雪层)
+ */
+export function createCurvedPitchedRoof({
+  width = 13.0,
+  length = 10.0,
+  height = 2.4,
+  roofColor = 0x1e3a8a,
+  withSnow = true
+} = {}) {
+  const group = new THREE.Group();
+  const halfW = width / 2;
+
+  // Concave sweeping Chinese/Collegiate gable profile using quadratic curves!
+  const roofShape = new THREE.Shape();
+  roofShape.moveTo(-halfW - 0.45, 0);
+  roofShape.quadraticCurveTo(-halfW * 0.45, height * 0.36, 0, height);
+  roofShape.quadraticCurveTo(halfW * 0.45, height * 0.36, halfW + 0.45, 0);
+  roofShape.lineTo(halfW + 0.25, -0.22);
+  roofShape.quadraticCurveTo(0, height * 0.72, -halfW - 0.25, -0.22);
+  roofShape.closePath();
+
+  const extrudeSettings = {
+    depth: length,
+    bevelEnabled: true,
+    bevelSegments: 3,
+    steps: 1,
+    bevelSize: 0.12,
+    bevelThickness: 0.12
+  };
+
+  const roofGeo = new THREE.ExtrudeGeometry(roofShape, extrudeSettings);
+  roofGeo.center();
+  const roofMat = new THREE.MeshStandardMaterial({
+    color: roofColor,
+    roughness: 0.65,
+    metalness: 0.1
+  });
+  const roofMesh = new THREE.Mesh(roofGeo, roofMat);
+  roofMesh.castShadow = true;
+  roofMesh.receiveShadow = true;
+  group.add(roofMesh);
+
+  if (withSnow) {
+    const snowGeo = roofGeo.clone();
+    const snowMat = new THREE.MeshStandardMaterial({ color: 0xf8fbff, roughness: 0.85 });
+    const snowCap = new THREE.Mesh(snowGeo, snowMat);
+    snowCap.scale.set(1.015, 0.88, 1.015);
+    snowCap.position.y = 0.22;
+    group.add(snowCap);
+  }
+
+  return group;
+}
+
+/**
+ * Genuine Semi-Circular Stone Arch Bridge with Carved Lathe Balusters & Red Winter Lanterns!
+ */
+export function createArchBridgeGroup({ name = '听雪桥' } = {}) {
+  const group = new THREE.Group();
+
+  // Bridge span along Z: [-7.4 .. +7.4] (14.8m long), width along X: 5.4m
+  // Build side profile in XY plane, extrude by bridge width (5.4m), then rotate Y by PI/2 so span aligns with Z!
+  const spanHalf = 7.3;
+  const bridgeShape = new THREE.Shape();
+  bridgeShape.moveTo(-spanHalf, 0);
+  // Gently cambered arched stone deck top curve!
+  bridgeShape.quadraticCurveTo(0, 1.55, spanHalf, 0);
+  bridgeShape.lineTo(spanHalf, -0.35);
+  // Flat abutment -> Semi-circular arch vault cutout in the middle!
+  bridgeShape.lineTo(3.8, -0.35);
+  bridgeShape.absarc(0, -0.35, 3.8, 0, Math.PI, false);
+  bridgeShape.lineTo(-spanHalf, -0.35);
+  bridgeShape.closePath();
+
+  const bridgeGeo = new THREE.ExtrudeGeometry(bridgeShape, {
+    depth: 5.2,
+    bevelEnabled: true,
+    bevelSegments: 3,
+    steps: 1,
+    bevelSize: 0.1,
+    bevelThickness: 0.1
+  });
+  bridgeGeo.center();
+
+  const stoneMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.8 });
+  const snowMat = new THREE.MeshStandardMaterial({ color: 0xf8fbff, roughness: 0.9 });
+
+  const archMesh = new THREE.Mesh(bridgeGeo, stoneMat);
+  archMesh.rotation.y = Math.PI / 2;
+  archMesh.position.y = 0.45;
+  archMesh.castShadow = true;
+  archMesh.receiveShadow = true;
+  group.add(archMesh);
+
+  // Curved Snow Carpet along cambered bridge deck
+  const deckCurve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(0, 0.12, -spanHalf),
+    new THREE.Vector3(0, 0.82, -spanHalf * 0.5),
+    new THREE.Vector3(0, 1.06, 0),
+    new THREE.Vector3(0, 0.82, spanHalf * 0.5),
+    new THREE.Vector3(0, 0.12, spanHalf)
+  ]);
+
+  // Flowing Curved Stone Handrails (TubeGeometry) & Carved Lathe Balusters on Left & Right!
+  const balusterPoints = [
+    new THREE.Vector2(0.0, 0.0),
+    new THREE.Vector2(0.11, 0.02),
+    new THREE.Vector2(0.07, 0.18),
+    new THREE.Vector2(0.13, 0.42),
+    new THREE.Vector2(0.06, 0.68),
+    new THREE.Vector2(0.11, 0.82),
+    new THREE.Vector2(0.0, 0.84)
+  ];
+  const balusterGeo = new THREE.LatheGeometry(balusterPoints, 12);
+
+  // Red Winter Lantern Lathe Geometry
+  const lanternGeo = new THREE.SphereGeometry(0.22, 14, 12);
+  lanternGeo.scale(1, 1.25, 1);
+  const lanternMat = new THREE.MeshBasicMaterial({ color: 0xef4444 });
+  const goldMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, metalness: 0.6, roughness: 0.3 });
+
+  [-2.45, 2.45].forEach((sideX) => {
+    const railPts = deckCurve.getPoints(20).map((p) => new THREE.Vector3(sideX, p.y + 0.86, p.z));
+    const railCurve = new THREE.CatmullRomCurve3(railPts);
+    const railMesh = new THREE.Mesh(new THREE.TubeGeometry(railCurve, 24, 0.09, 10, false), snowMat);
+    railMesh.castShadow = true;
+    group.add(railMesh);
+
+    // 9 Carved Balusters along each curved parapet
+    for (let i = 0; i <= 8; i++) {
+      const t = i / 8;
+      const pt = deckCurve.getPoint(t);
+      const bal = new THREE.Mesh(balusterGeo, stoneMat);
+      bal.position.set(sideX, pt.y, pt.z);
+      bal.castShadow = true;
+      group.add(bal);
+
+      // Hang festive winter lanterns at both bridge portals!
+      if (i === 0 || i === 8) {
+        const post = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, 1.55, 10), stoneMat);
+        post.position.set(sideX, pt.y + 0.78, pt.z);
+        const lantern = new THREE.Mesh(lanternGeo, lanternMat);
+        lantern.position.set(sideX, pt.y + 1.52, pt.z);
+        const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.14, 0.08, 10), goldMat);
+        cap.position.set(sideX, pt.y + 1.78, pt.z);
+        group.add(post, lantern, cap);
+      }
+    }
+  });
+
+  const sign = createSignMesh({
+    text: name,
+    width: 2.3,
+    height: 0.68,
+    bgColor: '#1e293b',
+    borderColor: '#7dd3fc'
+  });
+  sign.position.set(-2.5, 1.95, 6.9);
+  group.add(sign);
+
+  return group;
+}
+
+/**
+ * Swan-Neck Curved Campus Streetlamp (CatmullRomCurve3 Tube + Lathe Bell Lantern)
+ */
+export function createCampusStreetLamp() {
+  const group = new THREE.Group();
+  const ironMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.65, roughness: 0.35 });
+  const glowMat = new THREE.MeshBasicMaterial({ color: 0xfef08a });
+
+  // Moulded base via LatheGeometry
+  const basePts = [
+    new THREE.Vector2(0, 0),
+    new THREE.Vector2(0.26, 0),
+    new THREE.Vector2(0.22, 0.25),
+    new THREE.Vector2(0.12, 0.65),
+    new THREE.Vector2(0.07, 0.9)
+  ];
+  const base = new THREE.Mesh(new THREE.LatheGeometry(basePts, 12), ironMat);
+  base.castShadow = true;
+  group.add(base);
+
+  // Flowing curved swan-neck pole
+  const poleCurve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(0, 0.85, 0),
+    new THREE.Vector3(0, 3.2, 0),
+    new THREE.Vector3(0, 4.35, 0.18),
+    new THREE.Vector3(0, 4.75, 0.75),
+    new THREE.Vector3(0, 4.48, 1.15)
+  ]);
+  const pole = new THREE.Mesh(new THREE.TubeGeometry(poleCurve, 22, 0.055, 10, false), ironMat);
+  pole.castShadow = true;
+  group.add(pole);
+
+  // Bell shade + glowing warm bulb
+  const shade = new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.22, 14), ironMat);
+  shade.position.set(0, 4.46, 1.15);
+  const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.14, 12, 12), glowMat);
+  bulb.position.set(0, 4.32, 1.15);
+  group.add(shade, bulb);
+
+  return group;
+}
+
+/**
+ * 3D Flowing Wind-Snow Ribbons System (Alto / Sky: Children of the Light organic wind trails!)
+ */
+export function createWindRibbonsSystem(scene) {
+  const ribbons = [];
+  const zones = [
+    { x: 0, y: 4.8, z: 75, dir: new THREE.Vector3(0.15, 0, -1) },
+    { x: -3, y: 5.5, z: 42, dir: new THREE.Vector3(-0.1, 0, -1) },
+    { x: 18, y: 4.5, z: -4, dir: new THREE.Vector3(1, 0, 0.08) },
+    { x: 46, y: 3.8, z: -18, dir: new THREE.Vector3(1, 0, -0.1) },
+    { x: 76, y: 4.6, z: -16, dir: new THREE.Vector3(1, 0, 0.12) },
+    { x: 62, y: 5.2, z: 22, dir: new THREE.Vector3(1, 0, -0.05) },
+    { x: 105, y: 5.0, z: 2, dir: new THREE.Vector3(1, 0, 0.1) },
+    { x: 129, y: 5.4, z: -24, dir: new THREE.Vector3(0.08, 0, -1) },
+    { x: 132, y: 6.2, z: -56, dir: new THREE.Vector3(-0.1, 0, -1) },
+    { x: -16, y: 5.0, z: 4, dir: new THREE.Vector3(0.8, 0, 0.4) }
+  ];
+
+  zones.forEach((zInfo, idx) => {
+    // Build a graceful sinuous S-wave 3D ribbon tube
+    const pts = [];
+    for (let s = 0; s <= 12; s++) {
+      const t = s / 12;
+      const len = 14.0;
+      pts.push(
+        new THREE.Vector3(
+          (t - 0.5) * len * zInfo.dir.x + Math.sin(t * Math.PI * 2.5) * 1.3 * -zInfo.dir.z,
+          Math.sin(t * Math.PI * 2) * 0.55,
+          (t - 0.5) * len * zInfo.dir.z + Math.sin(t * Math.PI * 2.5) * 1.3 * zInfo.dir.x
+        )
+      );
+    }
+    const curve = new THREE.CatmullRomCurve3(pts);
+    const geo = new THREE.TubeGeometry(curve, 36, 0.045, 7, false);
+    const mat = new THREE.MeshBasicMaterial({
+      color: idx % 2 === 0 ? 0xffffff : 0xbae6fd,
+      transparent: true,
+      opacity: 0.45
+    });
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.position.set(zInfo.x, zInfo.y, zInfo.z);
+    scene.add(mesh);
+
+    ribbons.push({
+      mesh,
+      mat,
+      origin: new THREE.Vector3(zInfo.x, zInfo.y, zInfo.z),
+      dir: zInfo.dir.clone().normalize(),
+      phase: idx * 0.85,
+      speed: 3.6 + (idx % 3) * 0.9
+    });
+  });
+
+  function update(dt, elapsed) {
+    ribbons.forEach((r) => {
+      const cycle = ((elapsed * r.speed * 0.12 + r.phase) % 1);
+      // Drift forward along wind vector & softly fade in/out at both ends!
+      const travel = (cycle - 0.5) * 18.0;
+      r.mesh.position.set(
+        r.origin.x + r.dir.x * travel,
+        r.origin.y + Math.sin(elapsed * 1.5 + r.phase) * 0.35,
+        r.origin.z + r.dir.z * travel
+      );
+      r.mesh.rotation.z = Math.sin(elapsed * 1.2 + r.phase) * 0.06;
+      r.mat.opacity = Math.sin(cycle * Math.PI) * 0.52;
+    });
+  }
+
+  return { update };
+}
+
+/**
+ * Ergonomic Curved Desk Chair (Tubular curved frame + rounded cushion + curved backrest)
+ */
+export function createCurvedChairMesh(seatColor = 0x3b82f6) {
+  const group = new THREE.Group();
+  const frameMat = new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.6, roughness: 0.35 });
+  const padMat = new THREE.MeshStandardMaterial({ color: seatColor, roughness: 0.65 });
+
+  // Rounded cushioned seat
+  const seat = new THREE.Mesh(new RoundedBoxGeometry(0.48, 0.07, 0.46, 3, 0.03), padMat);
+  seat.position.y = 0.44;
+  group.add(seat);
+
+  // Curved ergonomic backrest using Cylinder segment / curved rounded box
+  const back = new THREE.Mesh(new RoundedBoxGeometry(0.46, 0.32, 0.06, 3, 0.025), padMat);
+  back.position.set(0, 0.74, 0.21);
+  back.rotation.x = 0.08;
+  group.add(back);
+
+  // Sleek tubular cantilever legs
+  [-0.19, 0.19].forEach((lx) => {
+    const legCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(lx, 0.02, -0.18),
+      new THREE.Vector3(lx, 0.02, 0.2),
+      new THREE.Vector3(lx, 0.44, 0.2),
+      new THREE.Vector3(lx, 0.74, 0.22)
+    ]);
+    const tube = new THREE.Mesh(new THREE.TubeGeometry(legCurve, 16, 0.022, 8, false), frameMat);
+    group.add(tube);
+  });
+
+  return group;
+}
+
+/**
+ * Build an organic sculpted Snow Pine Tree with soft shadows
  */
 export function createSnowPineTree(scale = 1) {
   const group = new THREE.Group();
 
-  const trunkMat = new THREE.MeshLambertMaterial({ color: 0x5c4033 });
-  const pineMat = new THREE.MeshLambertMaterial({ color: 0x1f5f43 });
-  const snowMat = new THREE.MeshLambertMaterial({ color: 0xf4f8ff });
+  const trunkMat = new THREE.MeshStandardMaterial({ color: 0x5c4033, roughness: 0.9 });
+  const pineMat = new THREE.MeshStandardMaterial({ color: 0x1d5b40, roughness: 0.8 });
+  const snowMat = new THREE.MeshStandardMaterial({ color: 0xf6faff, roughness: 0.85 });
 
-  const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.32, 1.8, 8), trunkMat);
-  trunk.position.y = 0.9;
+  const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.32, 1.9, 10), trunkMat);
+  trunk.position.y = 0.95;
+  trunk.castShadow = true;
   group.add(trunk);
 
   const layers = [
-    { y: 2.1, r: 1.55, h: 1.9 },
-    { y: 3.3, r: 1.22, h: 1.7 },
-    { y: 4.35, r: 0.85, h: 1.45 }
+    { y: 2.1, r: 1.6, h: 1.95 },
+    { y: 3.25, r: 1.28, h: 1.75 },
+    { y: 4.3, r: 0.92, h: 1.5 },
+    { y: 5.15, r: 0.55, h: 1.1 }
   ];
 
-  layers.forEach((l) => {
-    const foliage = new THREE.Mesh(new THREE.ConeGeometry(l.r, l.h, 9), pineMat);
+  layers.forEach((l, idx) => {
+    const foliage = new THREE.Mesh(new THREE.ConeGeometry(l.r, l.h, 12), pineMat);
     foliage.position.y = l.y;
+    foliage.rotation.y = idx * 0.4;
+    foliage.castShadow = true;
+    foliage.receiveShadow = true;
     group.add(foliage);
 
-    const snowCap = new THREE.Mesh(new THREE.ConeGeometry(l.r * 0.92, l.h * 0.45, 9), snowMat);
-    snowCap.position.y = l.y + l.h * 0.29;
+    const snowCap = new THREE.Mesh(new THREE.ConeGeometry(l.r * 0.93, l.h * 0.46, 12), snowMat);
+    snowCap.position.y = l.y + l.h * 0.28;
+    snowCap.rotation.y = idx * 0.4;
     group.add(snowCap);
   });
 
@@ -88,7 +527,7 @@ export function createPersonMesh({
   scarfColor = 0xef4444,
   pantsColor = 0x1e293b,
   hairColor = 0x1f2937,
-  hairStyle = 0, // 0: short layered, 1: ponytail/long, 2: winter beanie
+  hairStyle = 0,
   hasBackpack = true,
   hasGlasses = false,
   isTeacher = false,
@@ -97,19 +536,18 @@ export function createPersonMesh({
 } = {}) {
   const group = new THREE.Group();
 
-  const skinMat = new THREE.MeshLambertMaterial({ color: 0xffe2c6 });
+  const skinMat = new THREE.MeshStandardMaterial({ color: 0xffe2c6, roughness: 0.7 });
   const blushMat = new THREE.MeshBasicMaterial({ color: 0xfda4af });
-  const coatMat = new THREE.MeshLambertMaterial({ color: isChef ? 0xf8fafc : coatColor });
-  const trimMat = new THREE.MeshLambertMaterial({ color: 0xf1f5f9 });
-  const scarfMat = new THREE.MeshLambertMaterial({ color: scarfColor });
-  const pantsMat = new THREE.MeshLambertMaterial({ color: pantsColor });
-  const shoeMat = new THREE.MeshLambertMaterial({ color: 0x334155 });
-  const soleMat = new THREE.MeshLambertMaterial({ color: 0xf8fafc });
-  const hairMat = new THREE.MeshLambertMaterial({ color: hairColor });
-  const bagMat = new THREE.MeshLambertMaterial({ color: 0x1e293b });
-  const bagPocketMat = new THREE.MeshLambertMaterial({ color: 0x475569 });
+  const coatMat = new THREE.MeshStandardMaterial({ color: isChef ? 0xf8fafc : coatColor, roughness: 0.65 });
+  const trimMat = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.7 });
+  const scarfMat = new THREE.MeshStandardMaterial({ color: scarfColor, roughness: 0.75 });
+  const pantsMat = new THREE.MeshStandardMaterial({ color: pantsColor, roughness: 0.8 });
+  const shoeMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.6 });
+  const soleMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.7 });
+  const hairMat = new THREE.MeshStandardMaterial({ color: hairColor, roughness: 0.75 });
+  const bagMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.65 });
+  const bagPocketMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.65 });
 
-  // Hip-pivoted Legs
   function makeLeg(xOffset) {
     const pivot = new THREE.Group();
     if (isSeated) {
@@ -123,18 +561,19 @@ export function createPersonMesh({
       calf.position.set(0, -0.2, 0.3);
       pivot.add(calf);
 
-      const shoe = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.1, 0.24), shoeMat);
+      const shoe = new THREE.Mesh(new RoundedBoxGeometry(0.15, 0.1, 0.24, 2, 0.03), shoeMat);
       shoe.position.set(0, -0.39, 0.34);
       pivot.add(shoe);
     } else {
       pivot.position.set(xOffset, 0.68, 0);
       const legCyl = new THREE.Mesh(new THREE.CapsuleGeometry(0.085, 0.42, 6, 10), pantsMat);
       legCyl.position.set(0, -0.28, 0);
+      legCyl.castShadow = true;
       pivot.add(legCyl);
 
-      const shoe = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.11, 0.26), shoeMat);
+      const shoe = new THREE.Mesh(new RoundedBoxGeometry(0.16, 0.11, 0.26, 2, 0.035), shoeMat);
       shoe.position.set(0, -0.59, 0.04);
-      const sole = new THREE.Mesh(new THREE.BoxGeometry(0.17, 0.035, 0.27), soleMat);
+      const sole = new THREE.Mesh(new RoundedBoxGeometry(0.17, 0.035, 0.27, 2, 0.01), soleMat);
       sole.position.set(0, -0.65, 0.04);
       pivot.add(shoe, sole);
     }
@@ -145,62 +584,56 @@ export function createPersonMesh({
   const rightLeg = makeLeg(0.13);
   group.add(leftLeg, rightLeg);
 
-  // Sculpted Winter Coat Torso
   const torsoY = isSeated ? 0.84 : 0.99;
-  const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.21, 0.25, 0.62, 14), coatMat);
-  torso.scale.set(1.08, 1, 0.78);
+  const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.22, 0.32, 8, 16), coatMat);
+  torso.scale.set(1.06, 1, 0.82);
   torso.position.y = torsoY;
+  torso.castShadow = true;
   group.add(torso);
 
-  // Coat zipper / placket detail on front (+Z)
-  const zipper = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.58, 0.03), trimMat);
-  zipper.position.set(0, torsoY, 0.185);
+  const zipper = new THREE.Mesh(new THREE.CapsuleGeometry(0.018, 0.5, 4, 8), trimMat);
+  zipper.position.set(0, torsoY, 0.182);
   group.add(zipper);
 
-  // Coat bottom hem ring
-  const hem = new THREE.Mesh(new THREE.CylinderGeometry(0.255, 0.255, 0.06, 14), trimMat);
-  hem.scale.set(1.08, 1, 0.79);
-  hem.position.y = torsoY - 0.29;
-  group.add(hem);
-
-  // Scarf or Teacher Tie
   if (!isTeacher && !isChef) {
-    const scarfRing = new THREE.Mesh(new THREE.TorusGeometry(0.16, 0.065, 8, 16), scarfMat);
+    const scarfRing = new THREE.Mesh(new THREE.TorusGeometry(0.16, 0.065, 10, 18), scarfMat);
     scarfRing.rotation.x = Math.PI / 2;
     scarfRing.position.set(0, torsoY + 0.31, 0.01);
     group.add(scarfRing);
 
-    const scarfTail = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.26, 0.045), scarfMat);
-    scarfTail.position.set(0.07, torsoY + 0.16, 0.2);
-    scarfTail.rotation.z = 0.12;
+    // Flowing curved scarf tail
+    const tailCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(0.06, torsoY + 0.28, 0.18),
+      new THREE.Vector3(0.09, torsoY + 0.15, 0.22),
+      new THREE.Vector3(0.07, torsoY + 0.02, 0.2)
+    ]);
+    const scarfTail = new THREE.Mesh(new THREE.TubeGeometry(tailCurve, 10, 0.042, 8, false), scarfMat);
     group.add(scarfTail);
   } else if (isTeacher) {
     const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.18, 0.08, 12), trimMat);
     collar.position.y = torsoY + 0.31;
     group.add(collar);
-    const tie = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.36, 0.035), scarfMat);
+    const tie = new THREE.Mesh(new RoundedBoxGeometry(0.07, 0.36, 0.035, 2, 0.01), scarfMat);
     tie.position.set(0, torsoY + 0.08, 0.19);
     group.add(tie);
   }
 
-  // Neck-pivoted Head Group
   const head = new THREE.Group();
   head.position.set(0, torsoY + 0.36, 0);
   group.add(head);
 
-  const skull = new THREE.Mesh(new THREE.SphereGeometry(0.205, 16, 14), skinMat);
+  const skull = new THREE.Mesh(new THREE.SphereGeometry(0.205, 18, 16), skinMat);
   skull.scale.set(1.0, 1.04, 0.96);
   skull.position.y = 0.19;
+  skull.castShadow = true;
   head.add(skull);
 
-  // Ears
   const earL = new THREE.Mesh(new THREE.SphereGeometry(0.045, 8, 8), skinMat);
   const earR = earL.clone();
   earL.position.set(-0.2, 0.18, 0);
   earR.position.set(0.2, 0.18, 0);
   head.add(earL, earR);
 
-  // Expressive Eyes with white sparkle + rosy winter cheeks
   const eyeMat = new THREE.MeshBasicMaterial({ color: 0x0f172a });
   const shineMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
   [-0.075, 0.075].forEach((ex) => {
@@ -219,7 +652,6 @@ export function createPersonMesh({
     head.add(cheek);
   });
 
-  // Eyeglasses (Teachers & select students)
   if (isTeacher || hasGlasses) {
     const frameMat = new THREE.MeshBasicMaterial({ color: 0x1e293b });
     const rimL = new THREE.Mesh(new THREE.TorusGeometry(0.048, 0.008, 6, 14), frameMat);
@@ -231,16 +663,13 @@ export function createPersonMesh({
     head.add(rimL, rimR, bridge);
   }
 
-  // Hair / Hat Variants
   if (isChef) {
-    // Tall white chef toque hat
     const band = new THREE.Mesh(new THREE.CylinderGeometry(0.21, 0.205, 0.12, 14), trimMat);
     band.position.y = 0.34;
     const puff = new THREE.Mesh(new THREE.SphereGeometry(0.24, 14, 12), soleMat);
     puff.position.y = 0.47;
     head.add(band, puff);
   } else if (hairStyle === 2 && !isTeacher) {
-    // Cute winter knit beanie with pom-pom
     const beanie = new THREE.Mesh(
       new THREE.SphereGeometry(0.218, 14, 12, 0, Math.PI * 2, 0, Math.PI * 0.58),
       scarfMat
@@ -253,22 +682,20 @@ export function createPersonMesh({
     pom.position.y = 0.44;
     head.add(beanie, cuff, pom);
   } else {
-    // Layered 3D hair dome + sculpted front bangs
     const hairCap = new THREE.Mesh(
-      new THREE.SphereGeometry(0.22, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.62),
+      new THREE.SphereGeometry(0.22, 16, 14, 0, Math.PI * 2, 0, Math.PI * 0.62),
       hairMat
     );
     hairCap.position.set(0, 0.21, -0.015);
     head.add(hairCap);
 
-    // Side locks & bangs
-    const bangs = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.085, 0.1), hairMat);
+    // Sculpted rounded bangs
+    const bangs = new THREE.Mesh(new THREE.CapsuleGeometry(0.045, 0.22, 6, 10), hairMat);
+    bangs.rotation.z = Math.PI / 2;
     bangs.position.set(0, 0.31, 0.155);
-    bangs.rotation.x = 0.22;
     head.add(bangs);
 
     if (hairStyle === 1 && !isTeacher) {
-      // Bouncy ponytail at back
       const tail = new THREE.Mesh(new THREE.CapsuleGeometry(0.06, 0.18, 6, 10), hairMat);
       tail.position.set(0, 0.2, -0.24);
       tail.rotation.x = 0.45;
@@ -276,13 +703,13 @@ export function createPersonMesh({
     }
   }
 
-  // Shoulder-pivoted Arms (rotates naturally when waving or raising hand for roll call!)
   function makeArm(xOffset) {
     const pivot = new THREE.Group();
     pivot.position.set(xOffset, torsoY + 0.24, 0);
 
     const sleeve = new THREE.Mesh(new THREE.CapsuleGeometry(0.072, 0.36, 6, 10), coatMat);
     sleeve.position.set(0, -0.21, 0);
+    sleeve.castShadow = true;
     pivot.add(sleeve);
 
     const hand = new THREE.Mesh(new THREE.SphereGeometry(0.062, 10, 10), skinMat);
@@ -296,20 +723,19 @@ export function createPersonMesh({
   const rightArm = makeArm(0.29);
   group.add(leftArm, rightArm);
 
-  // Detailed 3D Backpack with front pocket & shoulder straps
   if (hasBackpack && !isTeacher && !isChef) {
     const bagGroup = new THREE.Group();
     bagGroup.position.set(0, torsoY + 0.02, -0.22);
 
-    const mainPack = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.43, 0.17), bagMat);
-    const pocket = new THREE.Mesh(new THREE.BoxGeometry(0.27, 0.2, 0.06), bagPocketMat);
+    const mainPack = new THREE.Mesh(new RoundedBoxGeometry(0.35, 0.43, 0.17, 3, 0.05), bagMat);
+    const pocket = new THREE.Mesh(new RoundedBoxGeometry(0.27, 0.2, 0.06, 2, 0.025), bagPocketMat);
     pocket.position.set(0, -0.08, -0.1);
     bagGroup.add(mainPack, pocket);
 
-    // Shoulder straps
     [-0.11, 0.11].forEach((sx) => {
-      const strap = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.44, 0.22), bagPocketMat);
-      strap.position.set(sx, 0.02, 0.14);
+      const strap = new THREE.Mesh(new THREE.TorusGeometry(0.21, 0.022, 6, 16, Math.PI), bagPocketMat);
+      strap.rotation.y = Math.PI / 2;
+      strap.position.set(sx, 0.03, 0.08);
       bagGroup.add(strap);
     });
 
@@ -321,17 +747,17 @@ export function createPersonMesh({
 }
 
 /**
- * Create or update a floating speech bubble sprite for NPCs
+ * Pill-Wave Speech Bubble Sprite (Soft rounded capsule with glowing gradient stroke)
  */
 export function createSpeechBubbleSprite(message, accentColor = '#7dd3fc') {
   const canvas = document.createElement('canvas');
-  canvas.width = 448;
-  canvas.height = 104;
+  canvas.width = 460;
+  canvas.height = 108;
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
   const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false });
   const sprite = new THREE.Sprite(mat);
-  sprite.scale.set(2.5, 0.58, 1);
+  sprite.scale.set(2.55, 0.6, 1);
   sprite.renderOrder = 10;
   sprite.userData.canvas = canvas;
   updateSpeechBubbleSprite(sprite, message, accentColor);
@@ -344,33 +770,31 @@ export function updateSpeechBubbleSprite(sprite, message, accentColor = '#7dd3fc
   const ctx = canvas.getContext('2d');
   ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-  ctx.fillStyle = 'rgba(15, 23, 42, 0.9)';
+  ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
   ctx.beginPath();
-  ctx.roundRect(10, 10, 428, 70, 22);
+  ctx.roundRect(14, 12, 432, 68, 34); // Full pill curve!
   ctx.fill();
   ctx.strokeStyle = accentColor;
-  ctx.lineWidth = 3.5;
+  ctx.lineWidth = 3;
   ctx.stroke();
 
-  // Speech pointer triangle
   ctx.beginPath();
-  ctx.moveTo(212, 80);
-  ctx.lineTo(224, 96);
-  ctx.lineTo(236, 80);
+  ctx.moveTo(218, 80);
+  ctx.quadraticCurveTo(230, 98, 242, 80);
   ctx.closePath();
   ctx.fill();
 
   ctx.fillStyle = '#ffffff';
-  ctx.font = 'bold 23px "PingFang SC", "Microsoft YaHei", sans-serif';
+  ctx.font = 'bold 22px "PingFang SC", "Microsoft YaHei", sans-serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText(message, 224, 45);
+  ctx.fillText(message, 230, 46);
 
   sprite.material.map.needsUpdate = true;
 }
 
 /**
- * Build a finely detailed 3D Hardcover Textbook with printed title cover, spine & paper pages
+ * Finely Detailed Hardcover Textbook with Rounded Spine & Printed Cover
  */
 export function createDetailedBookMesh({
   title = 'C程序设计语言',
@@ -384,7 +808,6 @@ export function createDetailedBookMesh({
 } = {}) {
   const group = new THREE.Group();
 
-  // Cover CanvasTexture
   const canvas = document.createElement('canvas');
   canvas.width = 384;
   canvas.height = 512;
@@ -393,37 +816,35 @@ export function createDetailedBookMesh({
   ctx.fillStyle = coverColor;
   ctx.fillRect(0, 0, 384, 512);
 
-  // Decorative top band & spine crease
   ctx.fillStyle = accentColor;
   ctx.fillRect(0, 0, 384, 66);
   ctx.fillStyle = 'rgba(0,0,0,0.28)';
   ctx.fillRect(0, 0, 26, 512);
 
-  // Badge text
   ctx.fillStyle = '#0f172a';
   ctx.font = 'bold 24px "PingFang SC", sans-serif';
   ctx.textAlign = 'center';
   ctx.fillText(badge, 200, 42);
 
-  // Main book title
   ctx.fillStyle = '#ffffff';
   ctx.font = 'bold 42px "PingFang SC", "Microsoft YaHei", sans-serif';
   ctx.fillText(title, 202, 185);
 
-  // Subtitle
   ctx.fillStyle = '#e2e8f0';
   ctx.font = 'bold 21px monospace';
   ctx.fillText(subtitle, 202, 238);
 
-  // Graphic code motif box on cover
+  // Flowing sine wave code graphic on book cover
   ctx.strokeStyle = accentColor;
   ctx.lineWidth = 4;
-  ctx.strokeRect(58, 286, 284, 130);
-  ctx.fillStyle = 'rgba(255,255,255,0.12)';
-  ctx.fillRect(58, 286, 284, 130);
+  ctx.beginPath();
+  ctx.moveTo(56, 350);
+  ctx.bezierCurveTo(130, 290, 250, 410, 340, 340);
+  ctx.stroke();
+
   ctx.fillStyle = accentColor;
   ctx.font = 'bold 26px monospace';
-  ctx.fillText('{ code & logic }', 200, 360);
+  ctx.fillText('{ code & logic }', 200, 395);
 
   ctx.fillStyle = 'rgba(255,255,255,0.75)';
   ctx.font = '19px "PingFang SC", sans-serif';
@@ -432,16 +853,14 @@ export function createDetailedBookMesh({
   const coverTex = new THREE.CanvasTexture(canvas);
   coverTex.colorSpace = THREE.SRGBColorSpace;
 
-  const coverMat = new THREE.MeshLambertMaterial({ color: coverColor });
+  const coverMat = new THREE.MeshStandardMaterial({ color: coverColor, roughness: 0.5 });
   const topCoverMat = new THREE.MeshBasicMaterial({ map: coverTex });
-  const pageMat = new THREE.MeshLambertMaterial({ color: 0xfefce8 });
+  const pageMat = new THREE.MeshStandardMaterial({ color: 0xfefce8, roughness: 0.85 });
 
-  // Bottom hardcover board
   const bottomBoard = new THREE.Mesh(new THREE.BoxGeometry(width, 0.008, depth), coverMat);
   bottomBoard.position.y = 0.004;
   group.add(bottomBoard);
 
-  // Recessed cream paper block
   const pages = new THREE.Mesh(
     new THREE.BoxGeometry(width - 0.018, thickness - 0.016, depth - 0.018),
     pageMat
@@ -449,20 +868,16 @@ export function createDetailedBookMesh({
   pages.position.set(0.005, thickness / 2, 0);
   group.add(pages);
 
-  // Spine binding on left (-X)
-  const spine = new THREE.Mesh(new THREE.BoxGeometry(0.014, thickness, depth), coverMat);
-  spine.position.set(-width / 2 + 0.007, thickness / 2, 0);
+  // Cylindrical curved hardcover book spine!
+  const spine = new THREE.Mesh(
+    new THREE.CylinderGeometry(thickness / 2, thickness / 2, depth, 12),
+    coverMat
+  );
+  spine.rotation.x = Math.PI / 2;
+  spine.position.set(-width / 2 + 0.01, thickness / 2, 0);
   group.add(spine);
 
-  // Top hardcover with printed title texture
-  const topMaterials = [
-    coverMat,
-    coverMat,
-    topCoverMat, // +Y face
-    coverMat,
-    coverMat,
-    coverMat
-  ];
+  const topMaterials = [coverMat, coverMat, topCoverMat, coverMat, coverMat, coverMat];
   const topBoard = new THREE.Mesh(new THREE.BoxGeometry(width, 0.01, depth), topMaterials);
   topBoard.position.y = thickness - 0.005;
   group.add(topBoard);
@@ -471,62 +886,62 @@ export function createDetailedBookMesh({
 }
 
 /**
- * Build a sleek 3D Laptop (aluminum chassis, chiclet keyboard, trackpad & glowing IDE screen)
+ * Sleek Rounded Aluminum 3D Laptop
  */
 export function createLaptopMesh({ screenTitle = 'SDU-CS IDE · main.c / app.py' } = {}) {
   const group = new THREE.Group();
 
-  const silverMat = new THREE.MeshLambertMaterial({ color: 0xcbd5e1 });
-  const darkMetalMat = new THREE.MeshLambertMaterial({ color: 0x1e293b });
+  const silverMat = new THREE.MeshStandardMaterial({
+    color: 0xd1d9e6,
+    metalness: 0.65,
+    roughness: 0.28
+  });
+  const darkMetalMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.4 });
 
-  // Base Deck (0.52m wide x 0.36m deep)
-  const base = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.018, 0.36), silverMat);
-  base.position.y = 0.009;
+  const base = new THREE.Mesh(new RoundedBoxGeometry(0.52, 0.02, 0.36, 3, 0.01), silverMat);
+  base.position.y = 0.01;
   group.add(base);
 
-  // Keyboard CanvasTexture
   const kbCanvas = document.createElement('canvas');
   kbCanvas.width = 256;
   kbCanvas.height = 160;
   const kctx = kbCanvas.getContext('2d');
   kctx.fillStyle = '#cbd5e1';
   kctx.fillRect(0, 0, 256, 160);
-  // Chiclet keys
   kctx.fillStyle = '#1e293b';
   for (let r = 0; r < 5; r++) {
     for (let c = 0; c < 12; c++) {
-      kctx.fillRect(16 + c * 19, 14 + r * 18, 16, 14);
+      kctx.beginPath();
+      kctx.roundRect(16 + c * 19, 14 + r * 18, 16, 14, 3);
+      kctx.fill();
     }
   }
-  // Trackpad
   kctx.fillStyle = '#94a3b8';
-  kctx.strokeStyle = '#64748b';
-  kctx.fillRect(88, 110, 80, 42);
-  kctx.strokeRect(88, 110, 80, 42);
+  kctx.beginPath();
+  kctx.roundRect(88, 110, 80, 42, 6);
+  kctx.fill();
   const kbTex = new THREE.CanvasTexture(kbCanvas);
   const kbPlane = new THREE.Mesh(
     new THREE.PlaneGeometry(0.48, 0.32),
     new THREE.MeshBasicMaterial({ map: kbTex })
   );
   kbPlane.rotation.x = -Math.PI / 2;
-  kbPlane.position.y = 0.019;
+  kbPlane.position.y = 0.021;
   group.add(kbPlane);
 
-  // Hinged Screen Lid angled slightly backward
   const lidPivot = new THREE.Group();
-  lidPivot.position.set(0, 0.018, -0.17);
-  lidPivot.rotation.x = -0.22; // Opened ~103 degrees
+  lidPivot.position.set(0, 0.019, -0.17);
+  lidPivot.rotation.x = -0.22;
   group.add(lidPivot);
 
-  const lidBack = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.34, 0.014), silverMat);
+  const lidBack = new THREE.Mesh(new RoundedBoxGeometry(0.52, 0.34, 0.014, 3, 0.008), silverMat);
   lidBack.position.set(0, 0.17, 0);
   lidPivot.add(lidBack);
 
-  const bezel = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.32, 0.006), darkMetalMat);
+  const bezel = new THREE.Mesh(new RoundedBoxGeometry(0.5, 0.32, 0.006, 2, 0.005), darkMetalMat);
   bezel.position.set(0, 0.17, 0.006);
   lidPivot.add(bezel);
 
-  // Glowing Code Editor Screen
   const scCanvas = document.createElement('canvas');
   scCanvas.width = 512;
   scCanvas.height = 320;
@@ -567,13 +982,12 @@ export function createLaptopMesh({ screenTitle = 'SDU-CS IDE · main.c / app.py'
 }
 
 /**
- * Build Outer Space 3D Earth + Starfield + Hyperspace Warp Stage at y = 1400 for the "Become CS人" intro dive!
+ * Outer Space 3D Earth + Starfield + Flowing Spiral Hyperspace Ribbons
  */
 export function createOuterSpaceStage() {
   const stage = new THREE.Group();
   stage.position.set(0, 1400, 0);
 
-  // 1. Deep Starfield surrounding the orbital stage
   const starCount = 1800;
   const starPos = new Float32Array(starCount * 3);
   for (let i = 0; i < starCount; i++) {
@@ -586,46 +1000,43 @@ export function createOuterSpaceStage() {
   }
   const starGeo = new THREE.BufferGeometry();
   starGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
-  const stars = new THREE.Points(
-    starGeo,
-    new THREE.PointsMaterial({ color: 0xffffff, size: 0.9, transparent: true, opacity: 0.95 })
+  stage.add(
+    new THREE.Points(
+      starGeo,
+      new THREE.PointsMaterial({ color: 0xffffff, size: 0.9, transparent: true, opacity: 0.95 })
+    )
   );
-  stage.add(stars);
 
-  // 2. Procedural 3D Earth Globe
   const eCanvas = document.createElement('canvas');
   eCanvas.width = 1024;
   eCanvas.height = 512;
   const ectx = eCanvas.getContext('2d');
   const oceanGrad = ectx.createLinearGradient(0, 0, 0, 512);
-  oceanGrad.addColorStop(0, '#e0f2fe'); // North polar ice
+  oceanGrad.addColorStop(0, '#e0f2fe');
   oceanGrad.addColorStop(0.18, '#0369a1');
   oceanGrad.addColorStop(0.5, '#0284c7');
   oceanGrad.addColorStop(0.85, '#1e3a8a');
-  oceanGrad.addColorStop(1, '#f0f9ff'); // South polar ice
+  oceanGrad.addColorStop(1, '#f0f9ff');
   ectx.fillStyle = oceanGrad;
   ectx.fillRect(0, 0, 1024, 512);
 
-  // Stylized Eurasia, Africa, Americas & winter snow cover
   ectx.fillStyle = '#15803d';
   [
-    [540, 110, 260, 140], // Eurasia
-    [470, 220, 115, 160], // Africa
-    [180, 120, 130, 130], // North America
-    [250, 260, 95, 155], // South America
-    [760, 310, 95, 75] // Australia
+    [540, 110, 260, 140],
+    [470, 220, 115, 160],
+    [180, 120, 130, 130],
+    [250, 260, 95, 155],
+    [760, 310, 95, 75]
   ].forEach(([x, y, w, h]) => {
     ectx.beginPath();
     ectx.ellipse(x + w / 2, y + h / 2, w / 2, h / 2, 0.2, 0, Math.PI * 2);
     ectx.fill();
   });
-  // Winter snow blanket across northern Eurasia
   ectx.fillStyle = 'rgba(241, 245, 249, 0.78)';
   ectx.beginPath();
   ectx.ellipse(670, 145, 135, 48, 0.1, 0, Math.PI * 2);
   ectx.fill();
 
-  // Swirly atmospheric clouds
   ectx.fillStyle = 'rgba(255, 255, 255, 0.36)';
   for (let i = 0; i < 28; i++) {
     ectx.beginPath();
@@ -641,19 +1052,18 @@ export function createOuterSpaceStage() {
   );
   stage.add(earthMesh);
 
-  // Blue atmospheric glow halo
-  const haloMesh = new THREE.Mesh(
-    new THREE.SphereGeometry(26.2, 32, 24),
-    new THREE.MeshBasicMaterial({
-      color: 0x38bdf8,
-      transparent: true,
-      opacity: 0.24,
-      side: THREE.BackSide
-    })
+  stage.add(
+    new THREE.Mesh(
+      new THREE.SphereGeometry(26.2, 32, 24),
+      new THREE.MeshBasicMaterial({
+        color: 0x38bdf8,
+        transparent: true,
+        opacity: 0.24,
+        side: THREE.BackSide
+      })
+    )
   );
-  stage.add(haloMesh);
 
-  // Glowing Golden Target Beacon on East Asia (facing +Z / +X camera approach)
   const beacon = new THREE.Mesh(
     new THREE.RingGeometry(0.9, 1.45, 24),
     new THREE.MeshBasicMaterial({ color: 0xfde047, side: THREE.DoubleSide })
@@ -662,21 +1072,31 @@ export function createOuterSpaceStage() {
   beacon.lookAt(14, 22, 48);
   stage.add(beacon);
 
-  // 3. Hyperspace Warp Tunnel Rings along camera dive path
+  // Spiral Helical Hyperspace Streamer Tubes!
   const warpRings = new THREE.Group();
-  for (let i = 0; i < 18; i++) {
-    const ring = new THREE.Mesh(
-      new THREE.RingGeometry(2.2 + (i % 3) * 0.9, 2.45 + (i % 3) * 0.9, 28),
+  for (let s = 0; s < 4; s++) {
+    const spiralPts = [];
+    for (let k = 0; k <= 24; k++) {
+      const t = k / 24;
+      const ang = t * Math.PI * 4 + (s * Math.PI) / 2;
+      const rad = 2.6 + (1 - t) * 2.2;
+      spiralPts.push(
+        new THREE.Vector3(
+          THREE.MathUtils.lerp(18, 6.8, t) + Math.cos(ang) * rad,
+          THREE.MathUtils.lerp(28, 11.5, t) + Math.sin(ang) * rad,
+          THREE.MathUtils.lerp(64, 23, t)
+        )
+      );
+    }
+    const tube = new THREE.Mesh(
+      new THREE.TubeGeometry(new THREE.CatmullRomCurve3(spiralPts), 48, 0.08, 8, false),
       new THREE.MeshBasicMaterial({
-        color: i % 2 === 0 ? 0x38bdf8 : 0xfde047,
+        color: s % 2 === 0 ? 0x38bdf8 : 0xfde047,
         transparent: true,
-        opacity: 0.55,
-        side: THREE.DoubleSide
+        opacity: 0.65
       })
     );
-    ring.position.set(10 - i * 0.5, 16 - i * 3.5, 38 - i * 2.2);
-    ring.lookAt(18, 28, 66);
-    warpRings.add(ring);
+    warpRings.add(tube);
   }
   stage.add(warpRings);
 
