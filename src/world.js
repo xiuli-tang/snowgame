@@ -1,0 +1,1554 @@
+import * as THREE from 'three';
+import {
+  createSignMesh,
+  createSnowPineTree,
+  createPersonMesh,
+  createDetailedBookMesh,
+  createLaptopMesh,
+  createOuterSpaceStage
+} from './helpers.js';
+
+export function buildCampusWorld(scene) {
+  const interactables = [];
+  const colliders = [];
+
+  function addCollider(minX, maxX, minZ, maxZ, minY = -1, maxY = 30, extra = {}) {
+    const c = { minX, maxX, minZ, maxZ, minY, maxY, enabled: true, ...extra };
+    colliders.push(c);
+    return c;
+  }
+
+  function addBox(w, h, d, mat, x, y, z, parent = scene, collide = false, extra = {}) {
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+    mesh.position.set(x, y, z);
+    mesh.receiveShadow = true;
+    parent.add(mesh);
+    if (collide) {
+      addCollider(x - w / 2, x + w / 2, z - d / 2, z + d / 2, y - h / 2, y + h / 2, extra);
+    }
+    return mesh;
+  }
+
+  // Materials
+  const mats = {
+    snowGround: new THREE.MeshLambertMaterial({ color: 0xf1f6fc }),
+    snowPure: new THREE.MeshLambertMaterial({ color: 0xffffff }),
+    road: new THREE.MeshLambertMaterial({ color: 0x475569 }),
+    curb: new THREE.MeshLambertMaterial({ color: 0x94a3b8 }),
+    dormWallA: new THREE.MeshLambertMaterial({ color: 0xe2e8f0 }),
+    dormWallB: new THREE.MeshLambertMaterial({ color: 0xfed7aa }),
+    dormTrim: new THREE.MeshLambertMaterial({ color: 0x3b82f6 }),
+    woodFloor: new THREE.MeshLambertMaterial({ color: 0xc9a074 }),
+    canteenTile: new THREE.MeshLambertMaterial({ color: 0xfef9c3 }),
+    roomWall: new THREE.MeshLambertMaterial({ color: 0xf8fafc }),
+    woodFurniture: new THREE.MeshLambertMaterial({ color: 0x8b5a2b }),
+    woodLight: new THREE.MeshLambertMaterial({ color: 0xd4a373 }),
+    woodDark: new THREE.MeshLambertMaterial({ color: 0x5c3a21 }),
+    bedFrame: new THREE.MeshLambertMaterial({ color: 0x475569 }),
+    glass: new THREE.MeshLambertMaterial({ color: 0x93c5fd, transparent: true, opacity: 0.45 }),
+    warmWindow: new THREE.MeshBasicMaterial({ color: 0xfef08a }),
+    darkWindow: new THREE.MeshLambertMaterial({ color: 0x334155 }),
+    canteenWall: new THREE.MeshLambertMaterial({ color: 0xfef3c7 }),
+    canteenRoof: new THREE.MeshLambertMaterial({ color: 0xb91c1c }),
+    stone: new THREE.MeshLambertMaterial({ color: 0x9ca3af }),
+    riverWater: new THREE.MeshLambertMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.85 }),
+    trackRed: new THREE.MeshLambertMaterial({ color: 0xc2410c }),
+    courtBlue: new THREE.MeshLambertMaterial({ color: 0x1d4ed8 }),
+    turfGreen: new THREE.MeshLambertMaterial({ color: 0x15803d }),
+    scienceWall: new THREE.MeshLambertMaterial({ color: 0xdbeafe }),
+    sciencePillar: new THREE.MeshLambertMaterial({ color: 0x1e40af }),
+    stairFloor: new THREE.MeshLambertMaterial({ color: 0xcbd5e1 }),
+    stairStep: new THREE.MeshLambertMaterial({ color: 0x94a3b8 }),
+    metal: new THREE.MeshLambertMaterial({ color: 0x64748b }),
+    serverBlack: new THREE.MeshLambertMaterial({ color: 0x111827 }),
+    ledGreen: new THREE.MeshBasicMaterial({ color: 0x22c55e }),
+    ledCyan: new THREE.MeshBasicMaterial({ color: 0x38bdf8 }),
+    hazardYellow: new THREE.MeshLambertMaterial({ color: 0xfacc15 }),
+    hazardOrange: new THREE.MeshLambertMaterial({ color: 0xf97316 })
+  };
+
+  // ==================== 1. SKY, LIGHTING & SNOW (NO INDOOR SNOW!) ====================
+  scene.background = new THREE.Color(0xd6e6f7);
+  scene.fog = new THREE.FogExp2(0xd8e8f8, 0.0046);
+
+  scene.add(new THREE.HemisphereLight(0xf0f7ff, 0x8fa6c2, 1.08));
+  const dirLight = new THREE.DirectionalLight(0xfffbeb, 1.08);
+  dirLight.position.set(65, 115, 55);
+  scene.add(dirLight);
+
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(540, 540), mats.snowGround);
+  ground.rotation.x = -Math.PI / 2;
+  ground.position.set(60, -0.02, 10);
+  scene.add(ground);
+
+  /**
+   * Returns roof height if (x, z) is inside any covered indoor building so snow NEVER enters indoors!
+   */
+  function getIndoorRoofY(x, z) {
+    // Expanded Dorm 1 (Room 101 + Multi-room Corridor + Lobby)
+    if (x >= -36.2 && x <= -4.6 && z >= 95.0 && z <= 111.5) return 18.2;
+    // 至单餐厅
+    if (x >= -34.6 && x <= -9.4 && z >= -14.6 && z <= 8.6) return 9.6;
+    // 理科楼 (1F - 5F)
+    if (x >= 141.6 && x <= 170.4 && z >= -83.2 && z <= -38.3) return 20.8;
+    // Parking Canopy
+    if (x >= 5.8 && x <= 13.2 && z >= 97.4 && z <= 106.6) return 3.2;
+    return -1;
+  }
+
+  const snowCount = 2600;
+  const snowPositions = new Float32Array(snowCount * 3);
+  for (let i = 0; i < snowCount; i++) {
+    const sx = (Math.random() - 0.3) * 260;
+    const sz = (Math.random() - 0.5) * 260;
+    let sy = Math.random() * 42;
+    const roofY = getIndoorRoofY(sx, sz);
+    if (roofY > 0 && sy <= roofY + 0.5) {
+      sy = roofY + 1.0 + Math.random() * 20;
+    }
+    snowPositions[i * 3] = sx;
+    snowPositions[i * 3 + 1] = sy;
+    snowPositions[i * 3 + 2] = sz;
+  }
+  const snowGeo = new THREE.BufferGeometry();
+  snowGeo.setAttribute('position', new THREE.BufferAttribute(snowPositions, 3));
+  const snowMat = new THREE.PointsMaterial({
+    color: 0xffffff,
+    size: 0.25,
+    transparent: true,
+    opacity: 0.88
+  });
+  const snowParticles = new THREE.Points(snowGeo, snowMat);
+  scene.add(snowParticles);
+
+  // ==================== 2. CAMPUS ROADS ====================
+  addBox(10, 0.04, 122, mats.road, 0, 0.0, 59);
+  addBox(0.5, 0.14, 120, mats.snowPure, -5.2, 0.07, 60);
+  addBox(0.5, 0.14, 120, mats.snowPure, 5.2, 0.07, 60);
+
+  addBox(144, 0.04, 10, mats.road, 66, 0.0, 0);
+  addBox(124, 0.14, 0.5, mats.snowPure, 66, 0.07, -5.2);
+  // Leave curb opening at z=+5.2 around x=62 for the open Playground entrance!
+  addBox(52, 0.14, 0.5, mats.snowPure, 31, 0.07, 5.2);
+  addBox(60, 0.14, 0.5, mats.snowPure, 97, 0.07, 5.2);
+  addBox(8.5, 0.045, 5.0, mats.road, 62, 0.005, 7.2); // Walkway into playground
+
+  // Walkway into 至单餐厅 at corner (x: -10..-5, z = -2)
+  addBox(5.5, 0.045, 5.2, mats.road, -7.5, 0.005, -2.0);
+
+  // Science Avenue (x = 130, z: 5 .. -96)
+  addBox(10, 0.04, 102, mats.road, 130, 0.0, -46);
+  addBox(0.5, 0.14, 96, mats.snowPure, 124.8, 0.07, -48);
+  addBox(8, 0.045, 11, mats.road, 138.5, 0.005, -44);
+
+  // ==================== 3. DORM 1: ROOM 101 + MULTI-DORM CORRIDOR + FACE-PAY VENDING LOBBY ====================
+  // Layout:
+  // - Room 101 (Player 6-person dorm): x in [-35.5, -26.5] (9.0m), z in [95.7, 103.5] (7.8m)
+  // - Long Dormitory Corridor (101~110 doors): x in [-35.5, -12.0] (23.5m), z in [103.5, 106.5] (3.0m)
+  // - Access Gate Lobby (with Face-Scan Vending Machine): x in [-12.0, -5.0] (7.0m), z in [100.8, 109.2] (8.4m)
+
+  // Outer Space 3D Stage for "Become CS人" Cosmic Dive
+  const spaceStage = createOuterSpaceStage();
+  scene.add(spaceStage.stage);
+
+  // Floors & Ceilings
+  addBox(9.2, 0.08, 8.0, mats.woodFloor, -31.0, 0.02, 99.6); // Room 101 wood floor
+  addBox(23.8, 0.075, 3.2, mats.stairFloor, -23.75, 0.018, 105.0); // Long corridor tile floor
+  addBox(7.2, 0.07, 8.6, mats.stairFloor, -8.5, 0.015, 105.0); // Lobby floor
+  // Solid 1F Ceiling across entire Dorm 1 wing
+  addBox(31.2, 0.28, 15.6, mats.dormWallA, -20.4, 3.66, 103.0);
+
+  // Dorm 1 Upper Floors Exterior Mass (2F - 6F above y = 3.8)
+  addBox(31.0, 14.0, 14.6, mats.dormWallA, -20.4, 10.8, 103.2);
+  addBox(31.5, 0.45, 15.1, mats.snowPure, -20.4, 18.0, 103.2);
+  const dorm1Sign = createSignMesh({
+    text: '山大公寓 · 1栋',
+    subtext: '计算机科学与技术学院 · 学生宿舍',
+    width: 3.8,
+    height: 1.1,
+    bgColor: '#1d4ed8'
+  });
+  dorm1Sign.position.set(-4.85, 4.3, 105);
+  dorm1Sign.rotation.y = Math.PI / 2;
+  scene.add(dorm1Sign);
+
+  // Cosmic Landing Portal Ring on Room 101 Floor (-31.8, 0.06, 99.8)
+  const portalGroup = new THREE.Group();
+  portalGroup.position.set(-31.8, 0.07, 99.8);
+  const portalOuter = new THREE.Mesh(
+    new THREE.RingGeometry(1.15, 1.42, 36),
+    new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.85, side: THREE.DoubleSide })
+  );
+  portalOuter.rotation.x = -Math.PI / 2;
+  const portalInner = new THREE.Mesh(
+    new THREE.RingGeometry(0.55, 0.78, 32),
+    new THREE.MeshBasicMaterial({ color: 0xfde047, transparent: true, opacity: 0.85, side: THREE.DoubleSide })
+  );
+  portalInner.rotation.x = -Math.PI / 2;
+  portalInner.position.y = 0.01;
+  portalGroup.add(portalOuter, portalInner);
+  portalGroup.visible = false;
+  scene.add(portalGroup);
+
+  // Room 101 Perimeter Walls
+  addBox(0.25, 3.65, 8.0, mats.roomWall, -35.5, 1.82, 99.6, scene, true); // West wall
+  addBox(9.2, 3.65, 0.25, mats.roomWall, -31.0, 1.82, 95.7, scene, true); // North wall
+  addBox(0.25, 3.65, 8.0, mats.roomWall, -26.5, 1.82, 99.6, scene, true); // East wall
+  addBox(0.32, 1.55, 2.5, mats.glass, -35.5, 1.92, 99.5); // Snowy West window
+
+  // Room 101 South Wall (z = 103.5) facing Corridor, split around 101 Doorway x in [-29.2, -27.6]
+  addBox(6.3, 3.65, 0.25, mats.roomWall, -32.35, 1.82, 103.5, scene, true); // [-35.5 .. -29.2]
+  addBox(1.1, 3.65, 0.25, mats.roomWall, -27.05, 1.82, 103.5, scene, true); // [-27.6 .. -26.5]
+  addBox(1.6, 1.25, 0.25, mats.roomWall, -28.4, 3.02, 103.5); // Lintel over 101 door
+
+  const roomLight = new THREE.PointLight(0xfff5dc, 1.25, 16);
+  roomLight.position.set(-31.2, 3.3, 99.6);
+  scene.add(roomLight);
+
+  // Helper: Bunk Bed (上下铺 = 2 berths)
+  function buildBunkBed(cx, cz, quiltColorLow, quiltColorHigh) {
+    addCollider(cx - 1.05, cx + 1.05, cz - 0.56, cz + 0.56, 0, 2.6);
+    [[-0.98, -0.48], [0.98, -0.48], [-0.98, 0.48], [0.98, 0.48]].forEach(([dx, dz]) => {
+      addBox(0.08, 2.55, 0.08, mats.bedFrame, cx + dx, 1.28, cz + dz);
+    });
+    addBox(2.02, 0.1, 1.04, mats.woodLight, cx, 0.42, cz);
+    addBox(1.94, 0.12, 0.96, new THREE.MeshLambertMaterial({ color: quiltColorLow }), cx, 0.53, cz);
+    addBox(0.38, 0.1, 0.62, mats.snowPure, cx - 0.72, 0.63, cz);
+
+    addBox(2.02, 0.1, 1.04, mats.woodLight, cx, 1.82, cz);
+    addBox(1.94, 0.12, 0.96, new THREE.MeshLambertMaterial({ color: quiltColorHigh }), cx, 1.93, cz);
+    addBox(0.38, 0.1, 0.62, mats.snowPure, cx - 0.72, 2.03, cz);
+    addBox(1.5, 0.32, 0.05, mats.bedFrame, cx - 0.2, 2.08, cz - 0.51);
+    for (let r = 0; r < 5; r++) {
+      addBox(0.36, 0.04, 0.05, mats.bedFrame, cx + 0.76, 0.45 + r * 0.34, cz - 0.53);
+    }
+  }
+
+  // South-West Wall of 101: 2个上下铺 (4 berths, leaving doorway at x=-28.4 completely clear!)
+  buildBunkBed(-34.1, 102.6, 0x3b82f6, 0x0ea5e9);
+  buildBunkBed(-31.3, 102.6, 0x10b981, 0x6366f1);
+
+  // Helper: Loft Bed (上床下桌 = 1 upper berth)
+  function buildLoftBed(cx, cz, quiltColor) {
+    [[-1.08, -0.5], [1.08, -0.5], [-1.08, 0.5], [1.08, 0.5]].forEach(([dx, dz]) => {
+      addBox(0.08, 2.58, 0.08, mats.bedFrame, cx + dx, 1.29, cz + dz);
+    });
+    addBox(2.22, 0.1, 1.06, mats.woodLight, cx, 1.92, cz);
+    addBox(2.12, 0.12, 0.98, new THREE.MeshLambertMaterial({ color: quiltColor }), cx, 2.03, cz);
+    addBox(0.38, 0.1, 0.62, mats.snowPure, cx - 0.8, 2.13, cz);
+    addBox(1.65, 0.32, 0.05, mats.bedFrame, cx - 0.22, 2.18, cz + 0.52);
+    for (let r = 0; r < 5; r++) {
+      addBox(0.36, 0.04, 0.05, mats.bedFrame, cx + 0.84, 0.48 + r * 0.36, cz + 0.54);
+    }
+  }
+
+  // North Wall of 101: 2个上床下桌 (2 berths -> 4 + 2 = 6人宿舍!)
+  buildLoftBed(-33.9, 96.45, 0xf59e0b);
+  buildLoftBed(-31.1, 96.45, 0xec4899);
+
+  // Long Study Desk underneath with 3 Seats (桌子有三个座位: x in [-35.0, -29.8], z = 96.45)
+  addBox(5.2, 0.08, 0.84, mats.woodFurniture, -32.4, 0.78, 96.45, scene, true);
+  [-34.95, -33.25, -31.55, -29.85].forEach((lx) => {
+    addBox(0.08, 0.78, 0.8, mats.woodDark, lx, 0.39, 96.45);
+  });
+
+  [-34.1, -32.4, -30.7].forEach((sx) => {
+    addBox(0.48, 0.44, 0.46, mats.woodDark, sx, 0.22, 97.26, scene, true);
+    addBox(0.48, 0.46, 0.08, mats.woodDark, sx, 0.65, 97.48);
+  });
+
+  // Desk Item 1: Smartphone (点击手机查看课表) on Left-Center bay
+  const phoneGroup = new THREE.Group();
+  phoneGroup.position.set(-33.55, 0.84, 96.6);
+  phoneGroup.rotation.y = 0.14;
+  const phoneBody = new THREE.Mesh(
+    new THREE.BoxGeometry(0.26, 0.036, 0.46),
+    new THREE.MeshLambertMaterial({ color: 0x0f172a })
+  );
+  phoneBody.rotation.x = 0.26;
+  phoneGroup.add(phoneBody);
+
+  const phoneScreen = createSignMesh({
+    text: '📱 课表 App',
+    subtext: '点击查看 CS人 周一课表',
+    width: 0.23,
+    height: 0.41,
+    bgColor: '#1d4ed8',
+    textColor: '#ffffff',
+    borderColor: '#38bdf8',
+    fontSize: 54
+  });
+  phoneScreen.rotation.x = -Math.PI / 2 + 0.26;
+  phoneScreen.position.set(0, 0.028, 0);
+  phoneGroup.add(phoneScreen);
+  scene.add(phoneGroup);
+  interactables.push({
+    id: 'timetable',
+    mesh: phoneGroup,
+    label: '📱 点击桌上的手机查看今天课表',
+    maxDist: 3.8
+  });
+
+  // Desk Item 2: Sleek 3D Laptop on Center bay (上课也可以带上电脑!)
+  const dormLaptop = createLaptopMesh({ screenTitle: 'SDU-CS · pointer.c / app.py' });
+  dormLaptop.position.set(-32.35, 0.822, 96.52);
+  scene.add(dormLaptop);
+  interactables.push({
+    id: 'laptop',
+    mesh: dormLaptop,
+    label: '💻 点击合上笔记本电脑装进书包（带去教室上课）',
+    maxDist: 3.8
+  });
+
+  // Desk Item 3: Finely Detailed Named Textbooks (上面清晰写着书名!)
+  const booksGroup = new THREE.Group();
+  booksGroup.position.set(-31.05, 0.822, 96.52);
+
+  const cBook = createDetailedBookMesh({
+    title: 'C程序设计语言',
+    subtitle: 'The C Programming Language',
+    badge: '501教室 · 必修教材',
+    coverColor: '#1e3a8a',
+    accentColor: '#38bdf8'
+  });
+  cBook.position.set(-0.18, 0, 0.02);
+  cBook.rotation.y = 0.06;
+
+  const pyBook = createDetailedBookMesh({
+    title: 'Python核心编程',
+    subtitle: 'Python Crash Course & Algo',
+    badge: '502教室 · 必修教材',
+    coverColor: '#065f46',
+    accentColor: '#fde047'
+  });
+  pyBook.position.set(0.2, 0, -0.02);
+  pyBook.rotation.y = -0.08;
+
+  booksGroup.add(cBook, pyBook);
+  scene.add(booksGroup);
+  interactables.push({
+    id: 'books',
+    mesh: booksGroup,
+    label: '📚 点击将《C程序设计语言》与《Python核心编程》放入书包',
+    maxDist: 3.8
+  });
+
+  // Washbasin inside Room 101 (North-East corner x = -27.5, z = 96.35)
+  const washBasin = addBox(1.05, 0.85, 0.65, mats.snowPure, -27.5, 0.43, 96.35, scene, true);
+  addBox(0.9, 0.95, 0.06, mats.glass, -27.5, 1.48, 95.9);
+  interactables.push({
+    id: 'wash',
+    mesh: washBasin,
+    label: '🪥 一键洗漱',
+    maxDist: 3.6
+  });
+
+  // Room 101 Door on South wall (hinge at x = -29.2, z = 103.5; swings into room when open)
+  const dormDoorPivot = new THREE.Group();
+  dormDoorPivot.position.set(-29.2, 0, 103.5);
+  const dormDoorMesh = new THREE.Mesh(new THREE.BoxGeometry(1.56, 2.38, 0.12), mats.woodDark);
+  dormDoorMesh.position.set(0.78, 1.19, 0);
+  dormDoorPivot.add(dormDoorMesh);
+  const handle = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.06, 0.26), mats.hazardYellow);
+  handle.position.set(1.38, 1.12, 0);
+  dormDoorPivot.add(handle);
+  scene.add(dormDoorPivot);
+
+  const dormDoorCollider = addCollider(-29.2, -27.6, 103.35, 103.65, 0, 2.5);
+  interactables.push({
+    id: 'dormRoomDoor',
+    mesh: dormDoorMesh,
+    label: '🚪 打开 101 寝室门走入走廊',
+    maxDist: 3.5
+  });
+
+  // ==================== LONG DORMITORY CORRIDOR (PASSING ROOMS 101 - 110!) ====================
+  // West end wall of corridor (x = -35.5, z: 103.5..106.5)
+  addBox(0.25, 3.65, 3.2, mats.dormWallA, -35.5, 1.82, 105.0, scene, true);
+  addBox(0.32, 1.5, 1.8, mats.glass, -35.5, 1.9, 105.0);
+  // North corridor wall East of Room 101 (x: -26.5 .. -12.0, z = 103.5)
+  addBox(14.5, 3.65, 0.25, mats.dormWallA, -19.25, 1.82, 103.5, scene, true);
+  // South corridor wall (x: -35.5 .. -12.0, z = 106.5)
+  addBox(23.5, 3.65, 0.25, mats.dormWallA, -23.75, 1.82, 106.5, scene, true);
+
+  // Corridor ceiling lights
+  [-31, -24, -17, -9].forEach((lx) => {
+    const cl = new THREE.PointLight(0xfffbeb, 0.9, 14);
+    cl.position.set(lx, 3.3, 105.0);
+    scene.add(cl);
+  });
+
+  // Player's 101 Door Plaque in Corridor
+  const plaque101 = createSignMesh({
+    text: '101 寝室',
+    subtext: 'CS专业 · 本人宿舍',
+    width: 0.72,
+    height: 0.34,
+    bgColor: '#1d4ed8',
+    borderColor: '#fde047',
+    fontSize: 54
+  });
+  plaque101.position.set(-27.15, 1.75, 103.65);
+  scene.add(plaque101);
+
+  // Build 8 Neighbor Dorm Doors along both sides of the corridor!
+  const neighborDorms = [
+    { num: '102', x: -32.8, side: 'S', tag: '全员AC寝', msg: '咚咚~ 102寝室传来舍友迷糊的声音：“才七点多，再让我梦里调完这个指针…”' },
+    { num: '104', x: -28.4, side: 'S', tag: '早八冲锋队', msg: '104寝室门上贴着纸条：“已出发去至单餐厅抢肉包，勿念！”' },
+    { num: '103', x: -23.6, side: 'N', tag: 'Linux发烧友', msg: '103寝室门内传来青轴机械键盘声：“GCC 编译零 Warning，舒服了！”' },
+    { num: '106', x: -23.6, side: 'S', tag: 'ACM集训寝', msg: '106寝室门上贴着对联：“上联：暴力枚举超时，下联：动态规划秒杀，横批：一次AC”' },
+    { num: '105', x: -19.0, side: 'N', tag: '显卡炼丹房', msg: '105寝室门缝透出暖风：“昨晚跑了一宿 PyTorch 模型，宿舍比暖气还热乎！”' },
+    { num: '108', x: -19.0, side: 'S', tag: '游戏开发组', msg: '108寝室正在讨论：“用 Three.js 建山大冬日校园也太好玩了吧！”' },
+    { num: '107', x: -14.5, side: 'N', tag: '网络安全寝', msg: '107寝室温馨提示：“随手锁好宿舍门，防范物理社工攻击！”' },
+    { num: '110', x: -14.5, side: 'S', tag: '考研自习寝', msg: '110寝室静悄悄的，学长们六点半就已经去理科楼1楼自习室占座啦！' }
+  ];
+
+  neighborDorms.forEach((nd, idx) => {
+    const isNorth = nd.side === 'N';
+    const dz = isNorth ? 103.64 : 106.36;
+    const doorMesh = addBox(1.45, 2.35, 0.08, mats.woodDark, nd.x, 1.18, dz);
+    // Transom glass window above door (some warm lit, some dark)
+    addBox(
+      1.1,
+      0.34,
+      0.1,
+      idx % 2 === 0 ? mats.warmWindow : mats.darkWindow,
+      nd.x,
+      2.62,
+      dz
+    );
+    // Door handle
+    addBox(0.08, 0.06, 0.14, mats.hazardYellow, nd.x + 0.52, 1.1, dz);
+
+    const pSign = createSignMesh({
+      text: `${nd.num} 寝室`,
+      subtext: nd.tag,
+      width: 0.72,
+      height: 0.34,
+      bgColor: '#334155',
+      borderColor: '#93c5fd',
+      fontSize: 52
+    });
+    pSign.position.set(nd.x + 1.15, 1.72, isNorth ? 103.65 : 106.35);
+    if (!isNorth) pSign.rotation.y = Math.PI;
+    scene.add(pSign);
+
+    interactables.push({
+      id: 'neighborDorm',
+      mesh: doorMesh,
+      dormInfo: nd,
+      label: `🚪 敲敲【${nd.num} 寝室 · ${nd.tag}】的门`,
+      maxDist: 3.4
+    });
+  });
+
+  // ==================== DORM 1 ACCESS LOBBY + AI FACE-SCAN FOOD VENDING MACHINE ====================
+  // Lobby bounds: x in [-12.0, -5.0], z in [100.8, 109.2]
+  addBox(0.25, 3.65, 2.7, mats.dormWallA, -12.0, 1.82, 102.15, scene, true); // West lobby north wing
+  addBox(0.25, 3.65, 2.7, mats.dormWallA, -12.0, 1.82, 107.85, scene, true); // West lobby south wing
+  addBox(7.2, 3.65, 0.25, mats.dormWallA, -8.5, 1.82, 100.8, scene, true); // North lobby wall
+  addBox(7.2, 3.65, 0.25, mats.dormWallA, -8.5, 1.82, 109.2, scene, true); // South lobby wall
+  addBox(0.25, 3.65, 2.8, mats.dormWallA, -5.0, 1.82, 102.2, scene, true);
+  addBox(0.25, 3.65, 2.8, mats.dormWallA, -5.0, 1.82, 107.8, scene, true);
+  addBox(0.25, 1.05, 2.8, mats.dormWallA, -5.0, 3.12, 105.0);
+
+  // 🤖 Face-Pay Smart Food Vending Machine inside Access Gate (x = -9.5, z = 101.55, facing +Z!)
+  const fvGroup = new THREE.Group();
+  fvGroup.position.set(-9.5, 0, 101.55);
+  scene.add(fvGroup);
+  addCollider(-10.4, -8.6, 101.0, 102.1, 0, 2.4);
+
+  const fvBody = addBox(1.7, 2.28, 0.9, new THREE.MeshLambertMaterial({ color: 0x0f172a }), 0, 1.14, 0, fvGroup);
+  // Bright lit food display cabinet window
+  addBox(1.05, 1.38, 0.06, mats.warmWindow, -0.24, 1.35, 0.44, fvGroup);
+  // 3 shelves of colorful 3D packaged foods (sandwiches, milk, bread, sausages)
+  [0.92, 1.32, 1.72].forEach((sy, rIdx) => {
+    addBox(0.98, 0.04, 0.08, mats.metal, -0.24, sy, 0.46, fvGroup);
+    for (let c = 0; c < 4; c++) {
+      addBox(
+        0.18,
+        0.22,
+        0.08,
+        new THREE.MeshLambertMaterial({
+          color: [0xf97316, 0x38bdf8, 0xfacc15, 0xef4444][(rIdx + c) % 4]
+        }),
+        -0.6 + c * 0.24,
+        sy + 0.14,
+        0.46,
+        fvGroup
+      );
+    }
+  });
+
+  // Glowing AI Face-Recognition Screen Terminal on right panel of machine
+  const faceTerminalSign = createSignMesh({
+    text: '😊 AI刷脸售货机',
+    subtext: '面包 / 烤肠 / 热牛奶 (点击刷脸购买)',
+    width: 0.52,
+    height: 0.92,
+    bgColor: '#0284c7',
+    borderColor: '#4ade80',
+    fontSize: 44
+  });
+  faceTerminalSign.position.set(0.54, 1.42, 0.45);
+  fvGroup.add(faceTerminalSign);
+
+  const fvTopBanner = createSignMesh({
+    text: '🥪 宿舍门禁内 · 智能刷脸能量站',
+    subtext: '无需掏卡 · 看一眼摄像头秒买早点零食',
+    width: 1.75,
+    height: 0.44,
+    bgColor: '#065f46',
+    borderColor: '#34d399',
+    fontSize: 40
+  });
+  fvTopBanner.position.set(0, 2.52, 0.42);
+  fvGroup.add(fvTopBanner);
+
+  [fvBody, faceTerminalSign, fvTopBanner].forEach((m) => {
+    interactables.push({
+      id: 'faceVending',
+      mesh: m,
+      label: '😊 使用【智能自动售货机】刷脸买食物',
+      maxDist: 4.0
+    });
+  });
+
+  // Access Gate Standing Sensor Circle at (-7.3, 105.0)
+  const sensorGroup = new THREE.Group();
+  sensorGroup.position.set(-7.3, 0.06, 105.0);
+  const sensorPadMat = new THREE.MeshBasicMaterial({
+    color: 0x22c55e,
+    transparent: true,
+    opacity: 0.42
+  });
+  const sensorPad = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.1, 0.03, 28), sensorPadMat);
+  sensorGroup.add(sensorPad);
+  const sensorRing = new THREE.Mesh(
+    new THREE.RingGeometry(1.0, 1.18, 32),
+    new THREE.MeshBasicMaterial({ color: 0x4ade80, side: THREE.DoubleSide })
+  );
+  sensorRing.rotation.x = -Math.PI / 2;
+  sensorRing.position.y = 0.025;
+  sensorGroup.add(sensorRing);
+  scene.add(sensorGroup);
+
+  const sensorSign = createSignMesh({
+    text: '⬇️ 门禁刷卡感应区',
+    subtext: '站到绿色圆圈内即可感应刷门禁',
+    width: 1.9,
+    height: 0.56,
+    bgColor: '#064e3b',
+    borderColor: '#34d399',
+    fontSize: 44
+  });
+  sensorSign.position.set(-6.35, 2.15, 105.0);
+  sensorSign.rotation.y = -Math.PI / 2;
+  scene.add(sensorSign);
+
+  addBox(0.35, 1.15, 2.6, mats.metal, -6.3, 0.58, 102.4, scene, true);
+  addBox(0.35, 1.15, 2.6, mats.metal, -6.3, 0.58, 107.6, scene, true);
+  const readerPillar = addBox(0.45, 1.25, 0.4, mats.sciencePillar, -6.3, 0.63, 103.85, scene, true);
+  const gateLedMat = new THREE.MeshBasicMaterial({ color: 0xef4444 });
+  const gateLed = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.18, 0.22), gateLedMat);
+  gateLed.position.set(-6.05, 1.12, 103.85);
+  scene.add(gateLed);
+
+  const gateFlapPivot = new THREE.Group();
+  gateFlapPivot.position.set(-6.3, 0.65, 104.05);
+  const gateFlapMesh = new THREE.Mesh(
+    new THREE.BoxGeometry(0.08, 0.72, 2.1),
+    new THREE.MeshLambertMaterial({ color: 0xf87171, transparent: true, opacity: 0.75 })
+  );
+  gateFlapMesh.position.set(0, 0, 1.05);
+  gateFlapPivot.add(gateFlapMesh);
+  scene.add(gateFlapPivot);
+  const gateCollider = addCollider(-6.55, -6.05, 103.7, 106.5, 0, 2.2);
+
+  [readerPillar, gateFlapMesh, sensorSign, sensorPad].forEach((m) => {
+    interactables.push({
+      id: 'gateReader',
+      mesh: m,
+      label: '💳 刷门禁卡（需站在绿色感应区内）',
+      maxDist: 4.0
+    });
+  });
+
+  const mainDoorLeftPivot = new THREE.Group();
+  mainDoorLeftPivot.position.set(-5.0, 0, 103.6);
+  const mainDoorLeft = new THREE.Mesh(new THREE.BoxGeometry(0.1, 2.55, 1.38), mats.glass);
+  mainDoorLeft.position.set(0, 1.28, 0.69);
+  mainDoorLeftPivot.add(mainDoorLeft);
+  scene.add(mainDoorLeftPivot);
+
+  const mainDoorRightPivot = new THREE.Group();
+  mainDoorRightPivot.position.set(-5.0, 0, 106.4);
+  const mainDoorRight = new THREE.Mesh(new THREE.BoxGeometry(0.1, 2.55, 1.38), mats.glass);
+  mainDoorRight.position.set(0, 1.28, -0.69);
+  mainDoorRightPivot.add(mainDoorRight);
+  scene.add(mainDoorRightPivot);
+
+  const mainDoorCollider = addCollider(-5.25, -4.75, 103.6, 106.4, 0, 2.6);
+  [mainDoorLeft, mainDoorRight].forEach((m) => {
+    interactables.push({
+      id: 'dormMainDoor',
+      mesh: m,
+      label: '🙌 推门走出宿舍楼',
+      maxDist: 3.6
+    });
+  });
+
+  // ==================== 4. REMAINING 11 DORM BUILDINGS (TOTAL 12 BUILDINGS) ====================
+  const dormSpecs = [
+    { num: 2, x: -14.5, z: 87 },
+    { num: 3, x: -14.5, z: 71 },
+    { num: 4, x: -14.5, z: 55 },
+    { num: 5, x: -14.5, z: 39 },
+    { num: 6, x: -14.5, z: 23 },
+    { num: 7, x: 15.5, z: 114 },
+    { num: 8, x: 14.5, z: 87 },
+    { num: 9, x: 14.5, z: 71 },
+    { num: 10, x: 14.5, z: 55 },
+    { num: 11, x: 14.5, z: 39 },
+    { num: 12, x: 14.5, z: 23 }
+  ];
+
+  dormSpecs.forEach((d, idx) => {
+    const wallMat = idx % 2 === 0 ? mats.dormWallA : mats.dormWallB;
+    addBox(12.5, 17.0, 9.5, wallMat, d.x, 8.5, d.z, scene, true);
+    addBox(13.0, 0.45, 10.0, mats.snowPure, d.x, 17.2, d.z);
+    const faceX = d.x < 0 ? d.x + 6.3 : d.x - 6.3;
+    for (let floor = 0; floor < 5; floor++) {
+      for (let col = -1; col <= 1; col++) {
+        const winMat = (floor + col + idx) % 3 === 0 ? mats.warmWindow : mats.darkWindow;
+        addBox(0.08, 1.3, 1.7, winMat, faceX, 2.3 + floor * 3.1, d.z + col * 2.7);
+      }
+    }
+    const sign = createSignMesh({ text: `宿舍 ${d.num}栋`, width: 2.8, height: 0.85, bgColor: '#1e3a8a' });
+    sign.position.set(faceX + (d.x < 0 ? 0.08 : -0.08), 3.2, d.z);
+    sign.rotation.y = d.x < 0 ? Math.PI / 2 : -Math.PI / 2;
+    scene.add(sign);
+  });
+
+  // ==================== 5. VEHICLE PARKING AREA ====================
+  addBox(6.5, 0.08, 8.5, mats.curb, 9.5, 0.04, 102);
+  addBox(6.8, 0.18, 8.8, mats.dormTrim, 9.5, 2.85, 102);
+  addBox(6.9, 0.22, 8.9, mats.snowPure, 9.5, 3.02, 102);
+  [[-2.9, -3.9], [2.9, -3.9], [-2.9, 3.9], [2.9, 3.9]].forEach(([px, pz]) => {
+    addBox(0.18, 2.85, 0.18, mats.metal, 9.5 + px, 1.42, 102 + pz);
+  });
+  const parkingSign = createSignMesh({
+    text: '🚲 载具停放区',
+    subtext: '单车 / 小电驴 / 雪板',
+    width: 3.6,
+    height: 1.0,
+    bgColor: '#0f766e',
+    borderColor: '#5eead4'
+  });
+  parkingSign.position.set(6.1, 2.45, 102);
+  parkingSign.rotation.y = -Math.PI / 2;
+  scene.add(parkingSign);
+
+  for (let i = 0; i < 4; i++) {
+    const vz = 99.3 + i * 1.75;
+    const scooterBody = addBox(
+      1.35,
+      0.65,
+      0.45,
+      new THREE.MeshLambertMaterial({ color: [0x3b82f6, 0xf59e0b, 0x10b981, 0xef4444][i] }),
+      9.4,
+      0.55,
+      vz,
+      scene,
+      true
+    );
+    addBox(0.12, 0.55, 0.65, mats.metal, 8.85, 0.95, vz);
+    interactables.push({ id: 'vehicle', mesh: scooterBody, label: '🛵 选择载具', maxDist: 4.2 });
+  }
+
+  // ==================== 6. FULLY DEVELOPED CANTEEN: 餐厅1 · 至单餐厅 (6 WINDOWS + POS CARD PAYMENT) ====================
+  // Interior bounds: x in [-34.0, -10.0], z in [-14.0, +8.0], ceiling y = 7.6
+  addBox(24.2, 0.08, 22.2, mats.canteenTile, -22.0, 0.02, -3.0); // Warm dining floor
+  addBox(24.4, 0.4, 22.4, mats.canteenWall, -22.0, 7.6, -3.0); // Solid ceiling
+  addBox(25.4, 0.65, 23.4, mats.canteenRoof, -22.0, 8.15, -3.0);
+  addBox(25.6, 0.35, 23.6, mats.snowPure, -22.0, 8.65, -3.0);
+
+  // Canteen Outer Walls (East wall at x = -10.0 has WIDE OPEN entrance z in [-4.2, +0.2]!)
+  addBox(0.3, 7.6, 22.2, mats.canteenWall, -34.0, 3.8, -3.0, scene, true); // West back wall
+  addBox(24.2, 7.6, 0.3, mats.canteenWall, -22.0, 3.8, -14.0, scene, true); // North wall
+  addBox(24.2, 7.6, 0.3, mats.canteenWall, -22.0, 3.8, 8.0, scene, true); // South wall
+  // East Facade segments flanking open entrance (z: -14..-4.2 and z: +0.2..+8)
+  addBox(0.3, 7.6, 9.8, mats.canteenWall, -10.0, 3.8, -9.1, scene, true);
+  addBox(0.3, 7.6, 7.8, mats.canteenWall, -10.0, 3.8, 4.1, scene, true);
+  addBox(0.3, 4.2, 4.4, mats.canteenWall, -10.0, 5.5, -2.0); // Header above door
+  // Windows on East Facade
+  addBox(0.36, 2.4, 4.8, mats.glass, -10.0, 2.3, -9.2);
+  addBox(0.36, 2.4, 4.2, mats.glass, -10.0, 2.3, 4.2);
+
+  // Entrance Canopy & Signboard
+  addBox(2.4, 0.25, 5.4, mats.canteenRoof, -8.8, 3.55, -2.0);
+  const canteenSign = createSignMesh({
+    text: '餐厅1 · 至单餐厅（已营业）',
+    subtext: '六大特色档口 · 选餐后请刷校园卡支付',
+    width: 5.8,
+    height: 1.45,
+    bgColor: '#991b1b',
+    borderColor: '#fde047'
+  });
+  canteenSign.position.set(-9.75, 5.3, -2.0);
+  canteenSign.rotation.y = Math.PI / 2;
+  scene.add(canteenSign);
+
+  // Warm interior canteen lighting
+  [[-16, -6], [-16, 2], [-26, -6], [-26, 2]].forEach(([lx, lz]) => {
+    const cl = new THREE.PointLight(0xfff4d2, 1.0, 18);
+    cl.position.set(lx, 6.2, lz);
+    scene.add(cl);
+  });
+
+  // 6 Food Service Windows along x = -30.5 (z from -10.5 to +4.5)
+  addBox(1.3, 1.05, 20.6, mats.woodFurniture, -30.4, 0.52, -3.0, scene, true); // Long counter
+  const canteenWindows = [
+    { num: 1, z: -10.5, title: '1号 · 早八包子豆浆', dish: '鲜汁肉包+热豆浆', price: 4.5, color: '#b45309' },
+    { num: 2, z: -7.5, title: '2号 · 老字号胡辣汤', dish: '牛肉胡辣汤+酥油条', price: 6.0, color: '#991b1b' },
+    { num: 3, z: -4.5, title: '3号 · 广式肠粉粥铺', dish: '鲜虾肠粉+皮蛋瘦肉粥', price: 7.5, color: '#0f766e' },
+    { num: 4, z: -1.5, title: '4号 · 川渝特色面馆', dish: '招牌红油豌杂牛肉面', price: 11.0, color: '#c2410c' },
+    { num: 5, z: 1.5, title: '5号 · 学子自选快餐', dish: '红烧排骨+番茄炒蛋饭', price: 13.5, color: '#1d4ed8' },
+    { num: 6, z: 4.5, title: '6号 · 冬日热饮烘焙', dish: '热可可拿铁+芝士烤肠', price: 8.5, color: '#6d28d9' }
+  ];
+
+  canteenWindows.forEach((win) => {
+    // Overhead illuminated menu signboard
+    const wSign = createSignMesh({
+      text: win.title,
+      subtext: `${win.dish}  ¥${win.price.toFixed(1)}`,
+      width: 2.75,
+      height: 0.92,
+      bgColor: win.color,
+      borderColor: '#fde047',
+      fontSize: 42
+    });
+    wSign.position.set(-30.2, 2.75, win.z);
+    wSign.rotation.y = Math.PI / 2;
+    scene.add(wSign);
+
+    // Food tray on counter
+    const tray = addBox(
+      0.55,
+      0.14,
+      0.95,
+      new THREE.MeshLambertMaterial({ color: 0xe2e8f0 }),
+      -30.1,
+      1.12,
+      win.z - 0.35
+    );
+    // Dish food mound
+    addBox(0.36, 0.16, 0.65, mats.hazardOrange, -30.1, 1.24, win.z - 0.35);
+
+    // Chef NPC behind counter wearing tall white chef hat!
+    const chef = createPersonMesh({
+      isChef: true,
+      pantsColor: 0x1e293b,
+      hasBackpack: false
+    });
+    chef.position.set(-31.7, 0, win.z);
+    chef.rotation.y = Math.PI / 2;
+    scene.add(chef);
+
+    // Yellow Campus Card POS Machine on counter right beside tray!
+    const posTerminal = addBox(0.28, 0.36, 0.32, mats.hazardYellow, -29.85, 1.22, win.z + 0.58);
+    const posScreen = addBox(0.05, 0.16, 0.22, mats.ledGreen, -29.7, 1.28, win.z + 0.58);
+
+    interactables.push({
+      id: 'canteenWindow',
+      mesh: wSign,
+      windowData: win,
+      label: `🍲 点餐【${win.title}】${win.dish} (¥${win.price.toFixed(1)})`,
+      maxDist: 4.8
+    });
+    interactables.push({
+      id: 'canteenWindow',
+      mesh: tray,
+      windowData: win,
+      label: `🍲 点餐【${win.title}】${win.dish} (¥${win.price.toFixed(1)})`,
+      maxDist: 4.2
+    });
+    interactables.push({
+      id: 'canteenPOS',
+      mesh: posTerminal,
+      windowData: win,
+      label: `💳 在 POS刷卡机 刷校园卡买单`,
+      maxDist: 4.0
+    });
+    interactables.push({
+      id: 'canteenPOS',
+      mesh: posScreen,
+      windowData: win,
+      label: `💳 在 POS刷卡机 刷校园卡买单`,
+      maxDist: 4.0
+    });
+  });
+
+  // Canteen Dining Tables & Seated Diners
+  const diningCoords = [
+    [-16.5, -8.5], [-16.5, 3.0],
+    [-22.5, -8.5], [-22.5, -2.5], [-22.5, 3.5]
+  ];
+  diningCoords.forEach(([tx, tz], idx) => {
+    addBox(2.4, 0.76, 1.15, mats.woodLight, tx, 0.38, tz, scene, true);
+    addBox(2.2, 0.44, 0.42, mats.dormTrim, tx, 0.22, tz - 0.88, scene, true);
+    addBox(2.2, 0.44, 0.42, mats.dormTrim, tx, 0.22, tz + 0.88, scene, true);
+    // Add seated diner NPCs at tables
+    const diner = createPersonMesh({
+      coatColor: [0x2563eb, 0xbe123c, 0x0f766e, 0x7c3aed, 0xb45309][idx % 5],
+      scarfColor: 0xfacc15,
+      hairStyle: idx % 3,
+      hasBackpack: false,
+      isSeated: true
+    });
+    diner.position.set(tx - 0.4, 0, tz - 0.88);
+    diner.rotation.y = 0; // Facing +Z toward table
+    scene.add(diner);
+  });
+
+  // Corner Road Sign
+  addBox(0.18, 3.0, 0.18, mats.metal, 4, 1.5, -6.2);
+  const cornerDirSign = createSignMesh({
+    text: '⬅️ 至单餐厅(营业中) | 理科楼 / 操场 ➡️',
+    width: 4.6,
+    height: 0.85,
+    bgColor: '#1e293b',
+    borderColor: '#38bdf8',
+    fontSize: 38
+  });
+  cornerDirSign.position.set(4, 2.85, -6.2);
+  scene.add(cornerDirSign);
+
+  // ==================== 7. LEFT RIVER & TWO BRIDGES ====================
+  addBox(106, 0.1, 12, mats.riverWater, 61, 0.06, -19);
+  for (let ix = 14; ix < 108; ix += 9) {
+    addBox(2.2, 0.06, 1.5, mats.snowPure, ix, 0.11, -17 - (ix % 5));
+  }
+  addBox(26.5, 0.75, 0.7, mats.stone, 21.25, 0.38, -12.6, scene, true);
+  addBox(37.0, 0.75, 0.7, mats.stone, 60.0, 0.38, -12.6, scene, true);
+  addBox(28.5, 0.75, 0.7, mats.stone, 99.75, 0.38, -12.6, scene, true);
+  addBox(0.7, 0.75, 13.0, mats.stone, 8.0, 0.38, -19.0, scene, true);
+  addBox(0.7, 0.75, 13.0, mats.stone, 114.0, 0.38, -19.0, scene, true);
+
+  function buildBridge(bx, name) {
+    addBox(5.2, 0.05, 8.0, mats.road, bx, 0.01, -8.8);
+    addBox(5.4, 0.35, 14.4, mats.stone, bx, 0.32, -19.0);
+    addBox(5.0, 0.05, 14.0, mats.snowGround, bx, 0.51, -19.0);
+    addBox(0.35, 1.05, 14.4, mats.stone, bx - 2.55, 0.85, -19.0, scene, true);
+    addBox(0.35, 1.05, 14.4, mats.stone, bx + 2.55, 0.85, -19.0, scene, true);
+    addBox(0.42, 0.15, 14.5, mats.snowPure, bx - 2.55, 1.42, -19.0);
+    addBox(0.42, 0.15, 14.5, mats.snowPure, bx + 2.55, 1.42, -19.0);
+    const bSign = createSignMesh({ text: name, width: 2.2, height: 0.65, bgColor: '#334155', borderColor: '#bae6fd' });
+    bSign.position.set(bx - 2.55, 1.75, -12.2);
+    scene.add(bSign);
+  }
+  buildBridge(38, '一号桥 · 听雪桥');
+  buildBridge(82, '二号桥 · 凌波桥');
+
+  // ==================== 8. FULLY DEVELOPED PLAYGROUND (田径操场 · 足球射门 · 篮球投篮 · 晨跑打卡) ====================
+  // Open Entrance Gate at (x = 62, z = 9.5) — no gate collider blocking entry!
+  addBox(36, 1.8, 0.25, mats.metal, 40, 0.9, 9.5, scene, true);
+  addBox(36, 1.8, 0.25, mats.metal, 84, 0.9, 9.5, scene, true);
+  // Side & back stadium perimeter fences
+  addBox(0.3, 1.8, 42, mats.metal, 21.8, 0.9, 30.5, scene, true);
+  addBox(0.3, 1.8, 42, mats.metal, 102.2, 0.9, 30.5, scene, true);
+  addBox(80.6, 1.8, 0.3, mats.metal, 62.0, 0.9, 51.5, scene, true);
+
+  addBox(0.55, 4.0, 0.55, mats.sciencePillar, 58, 2.0, 9.5, scene, true);
+  addBox(0.55, 4.0, 0.55, mats.sciencePillar, 66, 2.0, 9.5, scene, true);
+  const pgSign = createSignMesh({
+    text: '🏃 田径运动场（全面开放）',
+    subtext: '400m跑道打卡 · 绿茵足球射门 · 篮球投篮',
+    width: 5.4,
+    height: 1.15,
+    bgColor: '#15803d',
+    borderColor: '#bbf7d0'
+  });
+  pgSign.position.set(62, 4.1, 9.5);
+  pgSign.rotation.y = Math.PI;
+  scene.add(pgSign);
+
+  // Red Running Track + White Track Border Lines + Inner Green Soccer Pitch
+  addBox(78, 0.04, 38, mats.trackRed, 62, 0.01, 30);
+  addBox(54, 0.05, 22, mats.turfGreen, 62, 0.02, 30);
+  // Center circle & midfield white line on soccer field
+  addBox(0.18, 0.055, 22, mats.snowPure, 62, 0.025, 30);
+
+  // Bleachers on South edge (z = 47.5)
+  for (let step = 0; step < 3; step++) {
+    addBox(36, 0.45 * (step + 1), 1.2, mats.stone, 62, 0.22 * (step + 1), 46.2 + step * 1.25, scene, true);
+  }
+
+  // Morning Run Check-in Kiosk at (x = 56, z = 14)
+  const runKiosk = createSignMesh({
+    text: '⏱️ 校园步道打卡桩',
+    subtext: '点击进行冬日运动打卡',
+    width: 1.8,
+    height: 1.1,
+    bgColor: '#0284c7',
+    borderColor: '#bae6fd'
+  });
+  runKiosk.position.set(56, 1.2, 13.5);
+  runKiosk.rotation.y = Math.PI;
+  addBox(0.25, 1.2, 0.25, mats.metal, 56, 0.6, 13.5, scene, true);
+  scene.add(runKiosk);
+  interactables.push({
+    id: 'trackCheckin',
+    mesh: runKiosk,
+    label: '🏃 点击进行操场运动打卡',
+    maxDist: 4.0
+  });
+
+  // 3D Soccer Goalposts (West x=36, East x=88, z=30) + Interactive Kickable 3D Soccer Ball!
+  [36, 88].forEach((gx) => {
+    const dir = gx < 62 ? -1 : 1;
+    addBox(0.18, 2.5, 0.18, mats.snowPure, gx, 1.25, 27.3, scene, true);
+    addBox(0.18, 2.5, 0.18, mats.snowPure, gx, 1.25, 32.7, scene, true);
+    addBox(0.18, 0.18, 5.6, mats.snowPure, gx, 2.5, 30.0);
+    addBox(1.4, 2.4, 5.4, mats.glass, gx + dir * 0.7, 1.2, 30.0); // Goal net visual
+  });
+
+  const soccerBall = new THREE.Mesh(
+    new THREE.SphereGeometry(0.28, 16, 16),
+    new THREE.MeshLambertMaterial({ color: 0xffffff })
+  );
+  soccerBall.position.set(52, 0.31, 30);
+  scene.add(soccerBall);
+  interactables.push({
+    id: 'soccerBall',
+    mesh: soccerBall,
+    label: '⚽ 点击大力抽射足球攻门！',
+    maxDist: 4.2
+  });
+
+  // Outdoor Basketball Court on East Zone of Playground (x = 95.5, z = 30)
+  addBox(9.5, 0.05, 16, mats.courtBlue, 95.5, 0.02, 30);
+  // Basketball hoop post, backboard & orange rim at (x = 95.5, z = 22.4)
+  addBox(0.22, 3.2, 0.22, mats.sciencePillar, 95.5, 1.6, 22.0, scene, true);
+  const backboard = addBox(1.8, 1.15, 0.1, mats.snowPure, 95.5, 3.05, 22.45);
+  const hoopRim = new THREE.Mesh(new THREE.TorusGeometry(0.28, 0.03, 8, 18), mats.hazardOrange);
+  hoopRim.rotation.x = Math.PI / 2;
+  hoopRim.position.set(95.5, 2.75, 22.8);
+  scene.add(hoopRim);
+
+  const basketball = new THREE.Mesh(
+    new THREE.SphereGeometry(0.22, 14, 14),
+    mats.hazardOrange
+  );
+  basketball.position.set(95.5, 0.25, 27.2);
+  scene.add(basketball);
+  interactables.push({
+    id: 'basketball',
+    mesh: basketball,
+    label: '🏀 点击投出三分球！',
+    maxDist: 4.5
+  });
+  interactables.push({
+    id: 'basketball',
+    mesh: backboard,
+    label: '🏀 点击投出三分球！',
+    maxDist: 6.5
+  });
+
+  // ==================== 9. STRAIGHT END: 还在施工，请左转 ====================
+  addBox(0.8, 1.3, 12.0, mats.hazardYellow, 136.8, 0.65, 0, scene, true);
+  for (let cz = -4; cz <= 4; cz += 2) {
+    const cone = new THREE.Mesh(new THREE.ConeGeometry(0.35, 0.85, 10), mats.hazardOrange);
+    cone.position.set(135.8, 0.42, cz);
+    scene.add(cone);
+  }
+  const constructSign = createSignMesh({
+    text: '🚧 还在施工，请左转',
+    subtext: '⬅️ 左转直走前往【理科楼 1F-5F】',
+    width: 5.2,
+    height: 1.5,
+    bgColor: '#ca8a04',
+    textColor: '#0f172a',
+    borderColor: '#fef08a',
+    fontSize: 52
+  });
+  constructSign.position.set(136.6, 2.35, 0);
+  constructSign.rotation.y = -Math.PI / 2;
+  scene.add(constructSign);
+  interactables.push({ id: 'construction', mesh: constructSign, label: '🚧 还在施工，请左转', maxDist: 6.0 });
+
+  // ==================== 10. 理科楼 (ALL FLOORS 1F-5F OPEN & DEVELOPED + NO CLIPPING!) ====================
+  const FLOOR_H = 4.0;
+
+  // Roof + Snow
+  addBox(28.4, 0.4, 45.4, mats.sciencePillar, 156.0, 20.2, -60.5);
+  addBox(28.8, 0.35, 45.8, mats.snowPure, 156.0, 20.55, -60.5);
+
+  // Outer Perimeter Walls (tight, leak-free colliders)
+  addBox(28.0, 20.2, 0.35, mats.scienceWall, 156.0, 10.1, -38.8, scene, true); // North wall
+  addBox(28.0, 20.2, 0.35, mats.scienceWall, 156.0, 10.1, -82.5, scene, true); // South wall
+  addBox(0.35, 20.2, 44.0, mats.scienceWall, 169.8, 10.1, -60.5, scene, true); // East wall
+
+  // West Facade (x = 142.2): open 1F entrance portal z in [-46.5, -41.5], solid everywhere else!
+  addBox(0.35, 3.8, 2.7, mats.scienceWall, 142.2, 1.9, -40.15, scene, true);
+  addBox(0.35, 3.8, 36.0, mats.scienceWall, 142.2, 1.9, -64.5, scene, true);
+  addBox(0.35, 16.4, 44.0, mats.scienceWall, 142.2, 12.0, -60.5, scene, true);
+
+  for (let f = 0; f < 5; f++) {
+    const wy = f * FLOOR_H + 2.1;
+    for (let wz = -43; wz >= -79; wz -= 6) {
+      if (f === 0 && wz > -48) continue;
+      addBox(0.42, 1.7, 3.6, mats.glass, 142.2, wy, wz);
+    }
+    addBox(0.45, 0.25, 44.1, mats.sciencePillar, 142.2, (f + 1) * FLOOR_H, -60.5);
+  }
+
+  // Entrance Canopy & Main Sign
+  addBox(3.2, 0.35, 7.2, mats.sciencePillar, 140.6, 3.85, -44.0);
+  addBox(3.3, 0.2, 7.3, mats.snowPure, 140.6, 4.1, -44.0);
+  const sciMainSign = createSignMesh({
+    text: '理 科 楼 (1F-5F全面开放)',
+    subtext: '1F自习室 · 2F物理 · 3F机器人 · 4F算力机房 · 5F C语言/Python',
+    width: 6.8,
+    height: 1.65,
+    bgColor: '#1e3a8a',
+    borderColor: '#93c5fd',
+    fontSize: 48
+  });
+  sciMainSign.position.set(141.9, 5.4, -44.0);
+  sciMainSign.rotation.y = -Math.PI / 2;
+  scene.add(sciMainSign);
+
+  // Stairwell Enclosure Walls (separating Stairwell z>-48.7 from Rooms x:150..169.8 z<-48.7)
+  addBox(19.8, 20.2, 0.3, mats.roomWall, 159.9, 10.1, -48.7, scene, true);
+  addBox(0.3, 20.2, 10.0, mats.roomWall, 164.8, 10.1, -43.8, scene, true);
+  addBox(7.0, 18.5, 0.9, mats.sciencePillar, 156.5, 9.25, -43.85, scene, true);
+
+  const floorDirectoryTitles = [
+    { f: 1, title: '1F · 公共自习大厅 & 能量补给', desc: '101 开放自习室 | 自动售货机' },
+    { f: 2, title: '2F · 大学物理与光学实验室', desc: '201 光学与力学实验台（已开放）' },
+    { f: 3, title: '3F · 嵌入式与机器人实验室', desc: '301 智能巡线机器人开发室（已开放）' },
+    { f: 4, title: '4F · AI算力中心与服务器机房', desc: '401 深度学习GPU集群机房（已开放）' },
+    { f: 5, title: '5F · CM程序设计教学区', desc: '501 C语言(8:00) | 502 Python(10:10)' }
+  ];
+
+  const animatedLabProps = [];
+
+  for (let f = 0; f < 5; f++) {
+    const baseY = f * FLOOR_H;
+    const floorNum = f + 1;
+
+    // Stairwell Landing Slab (x: 142.3..153.0, z: -48.6..-39.0)
+    addBox(10.8, 0.28, 9.6, mats.stairFloor, 147.65, baseY - 0.14, -43.8);
+    // Full Corridor & Rooms Floor Slab on EVERY floor 1F-5F! (x: 142.3..169.7, z: -82.4..-48.5)
+    addBox(27.4, 0.28, 34.0, f === 4 ? mats.woodFloor : mats.stairFloor, 156.0, baseY - 0.14, -65.5);
+
+    // Lighting for Stairwell & Corridor on every floor
+    const sLight = new THREE.PointLight(0xffffff, 0.85, 20);
+    sLight.position.set(149, baseY + 3.2, -45);
+    scene.add(sLight);
+
+    // Floor Plaque on Landing
+    const dirInfo = floorDirectoryTitles[f];
+    const floorSign = createSignMesh({
+      text: dirInfo.title,
+      subtext: dirInfo.desc,
+      width: 3.6,
+      height: 1.0,
+      bgColor: floorNum === 5 ? '#15803d' : '#1e3a8a',
+      borderColor: floorNum === 5 ? '#86efac' : '#93c5fd',
+      fontSize: 42
+    });
+    floorSign.position.set(152.7, baseY + 2.1, -43.85);
+    floorSign.rotation.y = -Math.PI / 2;
+    scene.add(floorSign);
+
+    // Open Corridor Archway Header at z = -48.7 (x: 142.4..150.0 is WIDE OPEN on all 5 floors!)
+    const archBanner = createSignMesh({
+      text: `⬇️ ${dirInfo.title}`,
+      width: 4.8,
+      height: 0.72,
+      bgColor: floorNum === 5 ? '#1d4ed8' : '#334155',
+      borderColor: '#93c5fd',
+      fontSize: 40
+    });
+    archBanner.position.set(146.2, baseY + 3.3, -48.7);
+    scene.add(archBanner);
+
+    // Build Switchback Stairs between floor f and f+1
+    if (f < 4) {
+      const stepsCount = 14;
+      const stepRun = 7.0 / stepsCount;
+      const stepRise = 2.0 / stepsCount;
+
+      for (let s = 0; s < stepsCount; s++) {
+        addBox(
+          stepRun + 0.04,
+          0.24,
+          4.1,
+          mats.stairStep,
+          153.0 + (s + 0.5) * stepRun,
+          baseY + (s + 1) * stepRise - 0.12,
+          -41.2
+        );
+      }
+      addBox(4.65, 0.26, 9.5, mats.stairFloor, 162.3, baseY + 2.0 - 0.13, -43.85);
+      for (let s = 0; s < stepsCount; s++) {
+        addBox(
+          stepRun + 0.04,
+          0.24,
+          4.1,
+          mats.stairStep,
+          160.0 - (s + 0.5) * stepRun,
+          baseY + 2.0 + (s + 1) * stepRise - 0.12,
+          -46.5
+        );
+      }
+    }
+
+    // Build Floors 1F - 4F Themed Rooms & Labs (x: 150.0..169.6, z: -49.0..-82.2)
+    if (floorNum <= 4) {
+      // Corridor Partition Wall at x = 150.0 with wide open lab doorway at z in [-57.0, -53.5]
+      addBox(0.28, 3.75, 4.8, mats.roomWall, 150.0, baseY + 1.88, -51.1, scene, true);
+      addBox(0.28, 3.75, 25.4, mats.roomWall, 150.0, baseY + 1.88, -69.7, scene, true);
+
+      const roomLight = new THREE.PointLight(0xf8fafc, 1.0, 26);
+      roomLight.position.set(160, baseY + 3.4, -64);
+      scene.add(roomLight);
+
+      const roomCode = `${floorNum}01`;
+      const labPlaque = createSignMesh({
+        text: `${roomCode} · ${dirInfo.title.split('· ')[1]}`,
+        subtext: '已开发开放 · 欢迎进入参观互动',
+        width: 3.0,
+        height: 0.85,
+        bgColor: '#0f766e',
+        borderColor: '#5eead4',
+        fontSize: 38
+      });
+      labPlaque.position.set(149.82, baseY + 2.2, -59.2);
+      labPlaque.rotation.y = -Math.PI / 2;
+      scene.add(labPlaque);
+
+      if (floorNum === 1) {
+        // 1F: 101 Open Study Hall + Hot Drink Vending Machine in Corridor
+        const vending = addBox(1.1, 2.15, 1.4, mats.dormTrim, 143.2, baseY + 1.08, -54.0, scene, true);
+        const vSign = createSignMesh({
+          text: '☕ 自助热饮售货机',
+          subtext: '热美式 / 热牛奶 (¥3.5 刷卡)',
+          width: 1.3,
+          height: 0.65,
+          bgColor: '#1e3a8a',
+          fontSize: 40
+        });
+        vSign.position.set(143.78, baseY + 1.55, -54.0);
+        vSign.rotation.y = Math.PI / 2;
+        scene.add(vSign);
+        interactables.push({
+          id: 'vending',
+          mesh: vending,
+          label: '☕ 刷校园卡买杯热咖啡提神 (¥3.5)',
+          maxDist: 3.8
+        });
+
+        // Study tables & studying NPCs inside 101
+        [[-56, 156], [-56, 163], [-66, 156], [-66, 163], [-75, 159]].forEach(([sz, sx], idx) => {
+          addBox(2.8, 0.76, 1.3, mats.woodLight, sx, baseY + 0.38, sz, scene, true);
+          const stu = createPersonMesh({
+            coatColor: [0x334155, 0x2563eb, 0x0f766e][idx % 3],
+            scarfColor: 0x38bdf8,
+            hasGlasses: idx % 2 === 0,
+            hasBackpack: false,
+            isSeated: true
+          });
+          stu.position.set(sx, baseY, sz - 0.9);
+          stu.rotation.y = 0;
+          scene.add(stu);
+        });
+      } else if (floorNum === 2) {
+        // 2F: 201 Physics & Optics Lab
+        [[-56, 158], [-66, 158], [-75, 158]].forEach(([lz, lx], idx) => {
+          const bench = addBox(6.5, 0.88, 1.4, mats.metal, lx, baseY + 0.44, lz, scene, true);
+          // Optical prism / pendulum apparatus
+          const prism = new THREE.Mesh(
+            new THREE.ConeGeometry(0.35, 0.65, 3),
+            new THREE.MeshLambertMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.82 })
+          );
+          prism.position.set(lx - 1.2, baseY + 1.22, lz);
+          scene.add(prism);
+          animatedLabProps.push({ mesh: prism, type: 'spin' });
+
+          if (idx === 0) {
+            interactables.push({
+              id: 'labPhysics',
+              mesh: bench,
+              label: '🔬 查看【201 物理光学实验台】折射与简谐振动演示',
+              maxDist: 4.2
+            });
+          }
+        });
+      } else if (floorNum === 3) {
+        // 3F: 301 Embedded Systems & Robotics Lab
+        const arena = addBox(5.2, 0.78, 5.2, mats.woodDark, 159, baseY + 0.39, -62, scene, true);
+        addBox(4.8, 0.04, 4.8, mats.snowPure, 159, baseY + 0.8, -62);
+        // Wheeled mini robot circling on the test table!
+        const robot = new THREE.Group();
+        robot.position.set(159, baseY + 0.95, -62);
+        const chassis = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.18, 0.42), mats.dormTrim);
+        const lidar = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 0.14, 12), mats.hazardOrange);
+        lidar.position.y = 0.15;
+        robot.add(chassis, lidar);
+        scene.add(robot);
+        animatedLabProps.push({ mesh: robot, type: 'orbit', cx: 159, cz: -62, y: baseY + 0.95 });
+
+        interactables.push({
+          id: 'labRobot',
+          mesh: arena,
+          label: '🤖 查看【301 嵌入式巡线小车】STM32 与 PID 控制原理',
+          maxDist: 4.5
+        });
+      } else if (floorNum === 4) {
+        // 4F: 401 AI Supercomputing Server Room
+        for (let row = 0; row < 3; row++) {
+          for (let col = 0; col < 4; col++) {
+            const rx = 155 + col * 3.2;
+            const rz = -56 - row * 8.0;
+            const rack = addBox(1.15, 2.5, 1.2, mats.serverBlack, rx, baseY + 1.25, rz, scene, true);
+            // Blinking LED strips on server racks
+            for (let l = 0; l < 4; l++) {
+              addBox(
+                0.04,
+                0.08,
+                0.65,
+                (l + col) % 2 === 0 ? mats.ledGreen : mats.ledCyan,
+                rx - 0.58,
+                baseY + 0.7 + l * 0.45,
+                rz
+              );
+            }
+            if (row === 0 && col === 0) {
+              interactables.push({
+                id: 'labAI',
+                mesh: rack,
+                label: '🖥️ 查看【401 AI算力集群】GPU矩阵并行加速指标',
+                maxDist: 4.2
+              });
+            }
+          }
+        }
+      }
+    }
+  }
+
+  // ==================== 11. 5F CLASSROOMS: 501 (C语言 8:00-9:50) & 502 (Python 10:10-12:00) ====================
+  const Y5 = 16.0;
+  // 5F Corridor Partition Wall (x = 150.0) with Doorway 501 [-54.4..-52.0] and Doorway 502 [-70.4..-68.0]
+  addBox(0.28, 4.0, 3.4, mats.roomWall, 150.0, Y5 + 2.0, -50.3, scene, true);
+  addBox(0.28, 4.0, 13.6, mats.roomWall, 150.0, Y5 + 2.0, -61.2, scene, true);
+  addBox(0.28, 4.0, 12.0, mats.roomWall, 150.0, Y5 + 2.0, -76.4, scene, true);
+  // Dividing Wall between 501 & 502
+  addBox(19.6, 4.0, 0.3, mats.roomWall, 159.8, Y5 + 2.0, -65.5, scene, true);
+
+  const classrooms = [];
+
+  function buildClassroomInterior({ roomId, roomTitle, courseHint, zMin, zMax, doorZ }) {
+    const zCenter = (zMin + zMax) / 2;
+
+    const doorSign = createSignMesh({
+      text: roomTitle,
+      subtext: courseHint,
+      width: 3.1,
+      height: 0.9,
+      bgColor: roomId === '501' ? '#1e3a8a' : '#0f766e',
+      borderColor: '#fde047',
+      fontSize: 42
+    });
+    doorSign.position.set(149.82, Y5 + 2.2, doorZ - 2.2);
+    doorSign.rotation.y = -Math.PI / 2;
+    scene.add(doorSign);
+
+    const cLight = new THREE.PointLight(0xfffdf5, 1.15, 22);
+    cLight.position.set(160, Y5 + 3.6, zCenter);
+    scene.add(cLight);
+
+    // Podium & Teacher Lectern
+    addBox(3.0, 0.24, 11.5, mats.woodFurniture, 167.6, Y5 + 0.12, zCenter, scene, true);
+    addBox(1.0, 1.05, 2.0, mats.woodDark, 166.7, Y5 + 0.72, zCenter + 2.4, scene, true);
+
+    // Large High-Res 3D Green Chalkboard (1280x512 CanvasTexture for crisp C / Python code!)
+    addBox(0.14, 2.55, 6.8, mats.woodDark, 169.5, Y5 + 2.2, zCenter - 2.3);
+    const boardCanvas = document.createElement('canvas');
+    boardCanvas.width = 1280;
+    boardCanvas.height = 512;
+    const boardTexture = new THREE.CanvasTexture(boardCanvas);
+    boardTexture.colorSpace = THREE.SRGBColorSpace;
+    const boardSurface = new THREE.Mesh(
+      new THREE.PlaneGeometry(6.5, 2.32),
+      new THREE.MeshBasicMaterial({ map: boardTexture })
+    );
+    boardSurface.position.set(169.41, Y5 + 2.2, zCenter - 2.3);
+    boardSurface.rotation.y = -Math.PI / 2;
+    scene.add(boardSurface);
+
+    // 3D Multimedia Video Projector Screen
+    addBox(0.16, 2.4, 4.3, mats.metal, 169.5, Y5 + 2.2, zCenter + 3.5);
+    const videoCanvas = document.createElement('canvas');
+    videoCanvas.width = 640;
+    videoCanvas.height = 360;
+    const videoTexture = new THREE.CanvasTexture(videoCanvas);
+    videoTexture.colorSpace = THREE.SRGBColorSpace;
+    const videoSurface = new THREE.Mesh(
+      new THREE.PlaneGeometry(4.05, 2.18),
+      new THREE.MeshBasicMaterial({ map: videoTexture })
+    );
+    videoSurface.position.set(169.4, Y5 + 2.2, zCenter + 3.5);
+    videoSurface.rotation.y = -Math.PI / 2;
+    scene.add(videoSurface);
+
+    // 4 rows x 4 cols = 16 Student Desks
+    // Separate slots into:
+    // - earlyNpcSlots (already seated before player arrives!)
+    // - lateNpcSlots (empty at first; NPC classmates walk in AFTER player enters and sit here!)
+    // - playerSeats (selectable seats for player #1!)
+    const rowXs = [163.2, 160.2, 157.2, 154.2];
+    const colOffsets = [-4.5, -1.5, 1.5, 4.5];
+    const earlyNpcSlots = [];
+    const lateNpcSlots = [];
+    const playerSeats = [];
+
+    const playerIndices = new Set([1, 5, 6, 9, 10, 14]);
+    const lateIndices = new Set([3, 8, 12]); // 3 classmates who walk into the classroom AFTER player!
+
+    let idx = 0;
+    rowXs.forEach((rx, rIdx) => {
+      colOffsets.forEach((cz, cIdx) => {
+        const sz = zCenter + cz;
+        addBox(0.75, 0.76, 1.5, mats.woodFurniture, rx + 0.42, Y5 + 0.38, sz, scene, true);
+        addBox(0.5, 0.45, 0.54, mats.woodDark, rx - 0.25, Y5 + 0.225, sz);
+        addBox(0.1, 0.52, 0.54, mats.woodDark, rx - 0.48, Y5 + 0.68, sz);
+
+        if (playerIndices.has(idx)) {
+          const cushion = new THREE.Mesh(
+            new THREE.BoxGeometry(0.46, 0.08, 0.5),
+            new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.78 })
+          );
+          cushion.position.set(rx - 0.25, Y5 + 0.49, sz);
+          scene.add(cushion);
+
+          const seatInfo = {
+            id: 'seat',
+            roomId,
+            roomTitle,
+            row: rIdx + 1,
+            col: cIdx + 1,
+            mesh: cushion,
+            seatPos: new THREE.Vector3(rx - 0.22, Y5, sz)
+          };
+          playerSeats.push(seatInfo);
+          interactables.push({
+            id: 'seat',
+            mesh: cushion,
+            seatData: seatInfo,
+            label: `🪑 坐下听课（${roomId}教室 第${rIdx + 1}排${cIdx + 1}座 · 学号1号）`,
+            maxDist: 3.5
+          });
+        } else if (lateIndices.has(idx)) {
+          lateNpcSlots.push({ x: rx - 0.24, y: Y5, z: sz, doorZ });
+        } else {
+          addBox(0.32, 0.04, 0.44, mats.metal, rx + 0.4, Y5 + 0.78, sz);
+          earlyNpcSlots.push({ x: rx - 0.24, y: Y5, z: sz });
+        }
+        idx++;
+      });
+    });
+
+    classrooms.push({
+      roomId,
+      roomTitle,
+      zMin,
+      zMax,
+      zCenter,
+      doorZ,
+      boardCanvas,
+      boardTexture,
+      videoCanvas,
+      videoTexture,
+      teacherPos: new THREE.Vector3(167.8, Y5 + 0.24, zCenter - 0.4),
+      earlyNpcSlots,
+      lateNpcSlots,
+      playerSeats
+    });
+  }
+
+  buildClassroomInterior({
+    roomId: '501',
+    roomTitle: '501 教室（C语言）',
+    courseHint: '08:00 - 09:50《C语言程序设计》两节课',
+    zMin: -65.3,
+    zMax: -49.0,
+    doorZ: -53.2
+  });
+
+  buildClassroomInterior({
+    roomId: '502',
+    roomTitle: '502 教室（Python）',
+    courseHint: '10:10 - 12:00《Python程序设计》两节课',
+    zMin: -82.2,
+    zMax: -65.7,
+    doorZ: -69.2
+  });
+
+  // ==================== 12. WINTER PINE TREES ====================
+  const treeCoords = [
+    [-7.5, 96], [-7.5, 79], [-7.5, 63], [-7.5, 47], [-7.5, 31], [-7.5, 14],
+    [7.5, 91], [7.5, 79], [7.5, 63], [7.5, 47], [7.5, 31], [7.5, 14],
+    [-8, -11], [16, -9], [28, -9], [52, -9], [68, -9], [96, -9], [116, -9],
+    [14, 8], [30, 7.5], [112, 8], [122, 8],
+    [121, -15], [121, -30], [121, -45], [121, -60], [121, -75],
+    [138, -15], [138, -28]
+  ];
+  treeCoords.forEach(([tx, tz], i) => {
+    const tree = createSnowPineTree(0.88 + (i % 3) * 0.16);
+    tree.position.set(tx, 0, tz);
+    scene.add(tree);
+  });
+
+  // ==================== 13. FLOOR ELEVATION & LOCATION RESOLVER ====================
+  function resolveFloorY(x, z, currentY) {
+    if (x >= 141.8 && x <= 170.0 && z >= -82.8 && z <= -38.7) {
+      let bestY = currentY;
+      let minDiff = 999;
+
+      function consider(targetY) {
+        const diff = Math.abs(targetY - currentY);
+        if (diff < 1.65 && diff < minDiff) {
+          minDiff = diff;
+          bestY = targetY;
+        }
+      }
+
+      // Main Floor Landings AND All 1F-5F Open Corridors & Labs/Classrooms!
+      for (let f = 0; f < 5; f++) {
+        const fy = f * FLOOR_H;
+        // Landing (z in [-48.8, -38.8], x in [141.8, 153.2])
+        if (x >= 141.8 && x <= 153.2 && z >= -48.8 && z <= -38.8) {
+          consider(fy);
+        }
+        // Corridor & Rooms on every floor 1F-5F (z in [-82.6, -48.4], x in [142.0, 169.8])
+        if (x >= 142.0 && x <= 169.8 && z >= -82.6 && z <= -48.4) {
+          consider(fy);
+        }
+      }
+
+      // Switchback Stair Flights & Half-Landings
+      for (let f = 0; f < 4; f++) {
+        const baseY = f * FLOOR_H;
+        if (x >= 152.8 && x <= 160.2 && z >= -43.5 && z <= -38.8) {
+          const t = THREE.MathUtils.clamp((x - 153.0) / 7.0, 0, 1);
+          consider(baseY + t * 2.0);
+        }
+        if (x >= 159.8 && x <= 164.9 && z >= -48.8 && z <= -38.8) {
+          consider(baseY + 2.0);
+        }
+        if (x >= 152.8 && x <= 160.2 && z >= -48.8 && z <= -44.2) {
+          const t = THREE.MathUtils.clamp((160.0 - x) / 7.0, 0, 1);
+          consider(baseY + 2.0 + t * 2.0);
+        }
+      }
+
+      if (minDiff < 999) return bestY;
+    }
+
+    // River Bridges
+    if (z <= -11.8 && z >= -26.2) {
+      if (Math.abs(x - 38) < 2.6 || Math.abs(x - 82) < 2.6) {
+        return 0.52;
+      }
+    }
+
+    return 0.0;
+  }
+
+  // Portable Laptop + Named Textbook Kit placed on Player's Classroom Desk when seated!
+  const classroomDeskKit = new THREE.Group();
+  const deskLaptop = createLaptopMesh({ screenTitle: 'SDU-CS Live Coding' });
+  deskLaptop.rotation.y = -Math.PI / 2;
+  deskLaptop.position.set(0, 0, -0.22);
+  const deskBook = createDetailedBookMesh({
+    title: 'CS专业笔记',
+    subtitle: 'C & Python Core',
+    badge: '课堂同步',
+    coverColor: '#1e3a8a',
+    accentColor: '#38bdf8',
+    width: 0.28,
+    depth: 0.38,
+    thickness: 0.05
+  });
+  deskBook.rotation.y = -Math.PI / 2 + 0.12;
+  deskBook.position.set(0.02, 0, 0.32);
+  classroomDeskKit.add(deskLaptop, deskBook);
+  classroomDeskKit.visible = false;
+  scene.add(classroomDeskKit);
+
+  function getLocationLabel(x, y, z) {
+    if (x >= -35.8 && x <= -26.4 && z >= 95.5 && z < 103.5) return '📍 山大宿舍 1栋 · 101六人间寝室';
+    if (x >= -35.8 && x < -12.0 && z >= 103.4 && z <= 106.7) return '📍 山大宿舍 1栋 · 一楼寝室长走廊(101~110)';
+    if (x >= -12.0 && x < -4.8 && z > 100.5 && z < 109.5) return '📍 山大宿舍 1栋 · 门禁大厅(刷脸售货机)';
+    if (x >= -34.2 && x <= -9.8 && z >= -14.2 && z <= 8.2) return '📍 餐厅1 · 至单餐厅（营业中）';
+    if (x >= 21.5 && x <= 102.5 && z >= 9.5 && z <= 52) return '📍 校园田径运动场 & 球场';
+    if (x >= 142 && x <= 170 && z >= -83 && z <= -38.5) {
+      const floorNum = Math.min(5, Math.max(1, Math.round(y / 4) + 1));
+      if (z < -49) {
+        if (floorNum === 5) {
+          if (x > 150.2 && z > -65.5) return '📍 理科楼 5F · 501 教室（C语言）';
+          if (x > 150.2 && z <= -65.5) return '📍 理科楼 5F · 502 教室（Python）';
+          return '📍 理科楼 5F · 教室走廊';
+        }
+        const names = ['101 开放自习室', '201 物理光学实验室', '301 嵌入式机器人室', '401 AI算力服务器机房'];
+        return x > 150.2
+          ? `📍 理科楼 ${floorNum}F · ${names[floorNum - 1]}`
+          : `📍 理科楼 ${floorNum}F · 教学走廊`;
+      }
+      return `📍 理科楼 · ${floorNum}F 楼梯间`;
+    }
+    if (Math.abs(x) < 18 && z > 10) return '📍 宿舍区林荫道（1栋～12栋）';
+    if (x < 10 && z <= 10 && z > -18) return '📍 转弯路口 · 至单餐厅前';
+    if (x >= 10 && x < 122 && Math.abs(z) < 30) return '📍 校园主干道（左河桥 · 右操场）';
+    if (x >= 122 && z > -20) return '📍 施工左转路口';
+    if (x >= 120 && z <= -20) return '📍 理科楼前大道';
+    return '📍 冬日雪景校园';
+  }
+
+  return {
+    interactables,
+    colliders,
+    snowParticles,
+    getIndoorRoofY,
+    animatedLabProps,
+    classrooms,
+    resolveFloorY,
+    getLocationLabel,
+    refs: {
+      spaceStage,
+      portalGroup,
+      booksGroup,
+      dormLaptop,
+      classroomDeskKit,
+      deskLaptop,
+      deskBook,
+      dormDoorPivot,
+      dormDoorCollider,
+      dormDoorMesh,
+      gateFlapPivot,
+      gateCollider,
+      gateLedMat,
+      sensorPadMat,
+      sensorPos: new THREE.Vector2(-7.3, 105.0),
+      mainDoorLeftPivot,
+      mainDoorRightPivot,
+      mainDoorCollider,
+      soccerBall,
+      basketball
+    }
+  };
+}
