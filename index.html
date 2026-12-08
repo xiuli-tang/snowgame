@@ -163,36 +163,30 @@
     <div id="cosmic-flash" class="cosmic-flash"></div>
   </div>
 
-  <!-- Frameless Flowing-Line In-Game HUD (Zero Boxy Panels!) -->
-  <div id="hud" class="hidden">
+  <!-- Serene Immersive Minimalist In-Game HUD (Zero Punch-Card Clutter!) -->
+  <div id="hud" class="hidden immersive-hud">
     <div class="hud-top">
-      <!-- Top-Left Frameless Aurora Ribbon Clock -->
-      <div class="fluid-clock-wing">
-        <div class="clock-day">周一 · ❄️ -3°C · 山大CS 1号</div>
-        <div class="clock-time" id="hud-clock">07:00</div>
-        <svg class="clock-wave-svg" viewBox="0 0 260 18" preserveAspectRatio="none">
-          <path class="wave-stroke-1" d="M0 9 Q 65 1, 130 9 T 260 7" fill="none" stroke="#38bdf8" stroke-width="2.2" />
-          <path class="wave-stroke-2" d="M0 13 Q 75 20, 150 11 T 240 12" fill="none" stroke="#fde047" stroke-width="1.2" opacity="0.7" />
-        </svg>
-        <div class="clock-phase" id="hud-phase">清晨出发中（08:00 去 501 上 C语言）</div>
+      <!-- Top-Left Quiet Ambient Status Whisper Pill -->
+      <div class="ambient-status-pill">
+        <span class="ambient-clock" id="hud-clock">07:00</span>
+        <span class="ambient-dot">·</span>
+        <span class="ambient-loc" id="hud-location">101寝室</span>
+        <span class="ambient-dot">·</span>
+        <span class="ambient-bal" id="hud-card-balance">¥100.00</span>
+        <span id="hud-phase" class="hidden"></span>
       </div>
 
-      <!-- Top-Center Feathered Mist Location & Account Stream -->
-      <div class="center-stream">
-        <div class="fluid-location" id="hud-location">📍 山大宿舍 1栋 · 101六人间寝室</div>
-        <div class="fluid-balance" id="hud-card-balance">💳 校园账户 ¥100.00</div>
-      </div>
-
-      <!-- Top-Right Seamless Flowing Glass Capsule Dock -->
-      <div class="fluid-capsule-dock">
-        <button id="btn-wash-quick" class="dock-item highlight-item">🪥 洗漱</button>
-        <button id="btn-view-schedule" class="dock-item">📱 全天课表</button>
-        <button id="btn-open-notes" class="dock-item">📘 笔记/自测</button>
-        <button id="btn-throw-snowball" class="dock-item" title="快捷键 G">❄️ 掷雪球(G)</button>
-        <button id="btn-quick-sports" class="dock-item">🏀 操场球类</button>
-        <button id="btn-toggle-view" class="dock-item">👁️ 第一人称</button>
+      <!-- Top-Right Quiet Minimalist Action Capsule (Low-profile until hovered) -->
+      <div class="fluid-capsule-dock quiet-dock">
+        <button id="btn-wash-quick" class="dock-item hidden">🪥 洗漱</button>
+        <button id="btn-view-schedule" class="dock-item" title="时间自由跳转 / 课表参考">📅 时光</button>
+        <button id="btn-open-wardrobe-hud" class="dock-item" title="随时切换夏/秋/冬穿搭">👕 换装</button>
+        <button id="btn-toggle-view" class="dock-item" title="切换第一/第三人称 (C)">👁️ 视角</button>
+        <button id="btn-open-notes" class="dock-item" title="专业笔记">📘 笔记</button>
+        <button id="btn-quick-sports" class="dock-item" title="前往综合球场">🏀 操场</button>
+        <button id="btn-throw-snowball" class="dock-item hidden" title="快捷键 G">❄️ 雪球</button>
         <button id="btn-dismount-scooter" class="dock-item highlight-item hidden">🛵 下车(F)</button>
-        <button id="btn-stand-up" class="dock-item hidden">🚶 站起</button>
+        <button id="btn-stand-up" class="dock-item highlight-item hidden">🚶 站起</button>
       </div>
     </div>
 
@@ -206,53 +200,102 @@
       <div id="sports-dock-buttons" class="sports-dock-buttons"></div>
     </div>
 
-    <!-- Classroom Time Speed Stream -->
+    <!-- Classroom Time Speed Stream (Only shown when voluntarily seated in classroom) -->
     <div id="class-time-controls" class="class-controls hidden">
-      <span class="ctrl-label">⏱️ 课堂流速</span>
-      <button data-speed="1" class="speed-btn active">1x 沉浸</button>
+      <span class="ctrl-label">⏱️ 流速</span>
+      <button data-speed="1" class="speed-btn active">1x</button>
       <button data-speed="2.5" class="speed-btn">2.5x</button>
-      <button id="btn-skip-node" class="speed-btn skip-btn">⏭ 下一节点</button>
+      <button id="btn-skip-node" class="speed-btn skip-btn">⏭ 快进</button>
     </div>
 
-    <!-- Roll Call Interactive Wave Pill -->
+    <!-- Roll Call Interactive Wave Pill (Only shown if player actually walked into that classroom!) -->
     <div id="rollcall-banner" class="rollcall-banner hidden">
-      <div class="rollcall-title" id="rollcall-title">📋 老师正在点名：「1号同学！1号到了吗？」</div>
-      <button id="btn-answer-rollcall" class="rollcall-btn">🙋‍♂️ 1号 到！(Space)</button>
+      <div class="rollcall-title" id="rollcall-title">📋 点名：「1号同学到了吗？」</div>
+      <button id="btn-answer-rollcall" class="rollcall-btn">🙋‍♂️ 到 (Space)</button>
     </div>
 
-    <!-- Left Frameless Flowing Vine Timeline (No white box!) -->
-    <div class="fluid-quest-stream" id="quest-panel">
-      <svg class="quest-vine-svg" viewBox="0 0 24 320" preserveAspectRatio="none" aria-hidden="true">
-        <path d="M12 0 C 22 80, 2 160, 14 240 S 6 295, 12 320" fill="none" stroke="rgba(125, 211, 252, 0.55)" stroke-width="2" />
-      </svg>
-      <ul id="quest-list" class="fluid-quest-list"></ul>
+    <!-- Hidden legacy quest container (kept empty & hidden so zero punch-card checklists clutter the view!) -->
+    <div class="hidden" id="quest-panel"><ul id="quest-list"></ul></div>
+
+    <!-- Subtle Quiet Bottom-Right Mini-Compass -->
+    <div class="circular-compass-wrap quiet-compass">
+      <canvas id="minimap-canvas" width="136" height="136"></canvas>
     </div>
 
-    <!-- Right Circular Rotating Ice-Crystal Compass (Replaces square minimap box!) -->
-    <div class="circular-compass-wrap">
-      <svg class="compass-orbit-ring" viewBox="0 0 210 210" aria-hidden="true">
-        <circle cx="105" cy="105" r="96" fill="none" stroke="rgba(186, 230, 253, 0.35)" stroke-width="1.5" stroke-dasharray="18 10 6 10" />
-        <circle cx="105" cy="105" r="90" fill="none" stroke="rgba(56, 189, 248, 0.55)" stroke-width="2" stroke-dasharray="65 35" />
-        <text x="105" y="13" fill="#fde047" font-size="11" font-weight="800" text-anchor="middle">N</text>
-      </svg>
-      <canvas id="minimap-canvas" width="172" height="172"></canvas>
-      <div class="compass-caption">冰晶罗盘 · 校园流线导览</div>
-    </div>
+    <!-- Subtle Center Focus Dot & Whisper Interaction Prompt -->
+    <div id="crosshair" class="crosshair quiet-crosshair"></div>
+    <div id="interact-prompt" class="interact-prompt quiet-prompt hidden"></div>
 
-    <!-- Center Crosshair & Flowing Pill Prompt -->
-    <div id="crosshair" class="crosshair">✦</div>
-    <div id="interact-prompt" class="interact-prompt hidden"></div>
-
-    <!-- Live Teacher Lecture Flowing Ribbon Subtitle -->
+    <!-- Live Teacher Lecture Subtitle (Only when inside 5F classroom) -->
     <div id="lecture-subtitle" class="lecture-subtitle hidden">
       <div class="speaker-badge" id="lecture-speaker">👨‍🏫 王教授</div>
       <div class="speaker-text" id="lecture-text">同学们早上好！</div>
     </div>
 
-    <div id="toast-container" class="toast-container"></div>
+    <div id="toast-container" class="toast-container quiet-toasts"></div>
 
-    <div class="bottom-tip">
-      点击转视角（<kbd>ESC</kbd> 释放鼠标） · <kbd>WASD</kbd> 移动（<kbd>Shift</kbd>跑步） · <kbd>E</kbd>/点击互动 · <kbd>G</kbd> 掷雪球 · <kbd>F</kbd> 骑/停小电驴
+    <div class="bottom-tip quiet-bottom-tip" id="bottom-key-hint">
+      <kbd>WASD</kbd> 漫步 · <kbd>E</kbd>/点击 互动 · <kbd>V</kbd> 动手切磋/打架 · <kbd>G</kbd> 掷雪球 · <kbd>F</kbd> 骑小电驴
+    </div>
+  </div>
+
+  <!-- 101 Dorm Four-Season Wardrobe Modal (夏装 / 秋装 / 冬装 自由换穿!) -->
+  <div id="wardrobe-modal" class="modal-overlay hidden">
+    <div class="modal-box vending-modal-box wardrobe-modal-box">
+      <div class="modal-header">
+        <h2>👕 101寝室 · 四季衣柜换装间（夏装 / 秋装 / 冬装）</h2>
+        <button id="btn-close-wardrobe" class="close-btn">✕</button>
+      </div>
+      <div class="wardrobe-season-tabs" id="wardrobe-season-tabs">
+        <button type="button" class="season-tab active" data-season="all">✨ 全部穿搭</button>
+        <button type="button" class="season-tab" data-season="summer">☀️ 夏日清凉</button>
+        <button type="button" class="season-tab" data-season="autumn">🍂 秋日学院</button>
+        <button type="button" class="season-tab" data-season="winter">❄️ 冬日保暖</button>
+      </div>
+      <div class="timetable-note" id="wardrobe-status">
+        点击任意服装即可立即换穿（自动切换第三人称展示你的全新 3D 造型，随时可切回第一人称）！
+      </div>
+      <div class="vending-items-grid wardrobe-grid" id="wardrobe-items-grid"></div>
+    </div>
+  </div>
+
+  <!-- Building Elevator Floor Selector Modal (理科楼 1F-5F & 山东大学图书馆 1F-4F) -->
+  <div id="elevator-modal" class="modal-overlay hidden">
+    <div class="modal-box elevator-modal-box">
+      <div class="modal-header">
+        <h2 id="elevator-modal-title">🛗 电梯楼层面板</h2>
+        <button id="btn-close-elevator" class="close-btn">✕</button>
+      </div>
+      <div class="elevator-led-screen" id="elevator-led-screen">当前楼层：1F</div>
+      <div class="elevator-buttons-grid" id="elevator-buttons-grid"></div>
+    </div>
+  </div>
+
+  <!-- SDU Library 1F Left Wing · Luckin Coffee Ordering Modal -->
+  <div id="luckin-modal" class="modal-overlay hidden">
+    <div class="modal-box vending-modal-box luckin-modal-box">
+      <div class="modal-header luckin-header">
+        <h2>🦌 瑞幸咖啡 luckin coffee（山东大学图书馆 1F店）</h2>
+        <button id="btn-close-luckin" class="close-btn">✕</button>
+      </div>
+      <div class="timetable-note" id="luckin-status">
+        ☕ 图书馆一楼左翼现磨出品，下单即享瑞幸小蓝杯随手端饮，提神醒脑步履生风！
+      </div>
+      <div class="vending-items-grid" id="luckin-items-grid"></div>
+    </div>
+  </div>
+
+  <!-- SDU Library 2F & 4F · Self-Service Laser Printer Modal -->
+  <div id="printer-modal" class="modal-overlay hidden">
+    <div class="modal-box vending-modal-box">
+      <div class="modal-header">
+        <h2 id="printer-modal-title">🖨️ 图书馆自助刷卡文印一体机</h2>
+        <button id="btn-close-printer" class="close-btn">✕</button>
+      </div>
+      <div class="timetable-note" id="printer-status">
+        📄 支持校园卡一键打印复习真题、论文文献与实验报告（2楼、4楼均设自助文印点）。
+      </div>
+      <div class="vending-items-grid" id="printer-items-grid"></div>
     </div>
   </div>
 

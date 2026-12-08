@@ -26,18 +26,19 @@ export function buildNPCManager(scene, classrooms, interactables) {
     '👋 晚上 19:00 501 还有两节 Linux 与 Git 实践课别忘啦！'
   ];
 
-  // ==================== 1. CLOSED-LOOP SEPARATED SIDEWALK CIRCUITS (ZERO TELEPORTING & ZERO HEAD-ON CLIPPING!) ====================
-  // Right-hand separated outbound (+3.2 / -3.0) and return (-3.2 / +3.0) lanes forming a full closed loop!
+  // ==================== 1. CLOSED-LOOP SEPARATED SIDEWALK CIRCUITS (EXTENDED TO 4-STORY SDU LIBRARY!) ====================
   const campusMainLoop = [
     new THREE.Vector3(3.1, 0, 102),
     new THREE.Vector3(3.1, 0, 48),
     new THREE.Vector3(3.1, 0, 3.0),
     new THREE.Vector3(64, 0, 3.0),
     new THREE.Vector3(132.8, 0, 3.0),
-    new THREE.Vector3(132.8, 0, -42.0),
-    new THREE.Vector3(136.6, 0, -42.0),
-    new THREE.Vector3(136.6, 0, -46.0),
-    new THREE.Vector3(127.2, 0, -46.0),
+    new THREE.Vector3(132.8, 0, -44.0),
+    new THREE.Vector3(132.8, 0, -124.0),
+    new THREE.Vector3(136.2, 0, -124.0),
+    new THREE.Vector3(136.2, 0, -130.0),
+    new THREE.Vector3(127.2, 0, -130.0),
+    new THREE.Vector3(127.2, 0, -44.0),
     new THREE.Vector3(127.2, 0, -2.8),
     new THREE.Vector3(64, 0, -2.8),
     new THREE.Vector3(-3.1, 0, -2.8),
@@ -76,12 +77,13 @@ export function buildNPCManager(scene, classrooms, interactables) {
     new THREE.Vector3(28.5, 0, 14.8)
   ];
 
+  // Widened 5.0m Dorm 1 corridor circuit (z in [103.5, 108.5])
   const dormHallRoute = [
-    new THREE.Vector3(-31.8, 0, 104.55),
-    new THREE.Vector3(-12.8, 0, 104.55),
-    new THREE.Vector3(-12.8, 0, 105.45),
-    new THREE.Vector3(-31.8, 0, 105.45),
-    new THREE.Vector3(-31.8, 0, 104.55)
+    new THREE.Vector3(-36.2, 0, 105.0),
+    new THREE.Vector3(-13.0, 0, 105.0),
+    new THREE.Vector3(-13.0, 0, 107.0),
+    new THREE.Vector3(-36.2, 0, 107.0),
+    new THREE.Vector3(-36.2, 0, 105.0)
   ];
 
   const guardPatrolRoute = [
@@ -93,15 +95,52 @@ export function buildNPCManager(scene, classrooms, interactables) {
   ];
 
   const outdoorChat = [
-    '早八C语言冲鸭！',
-    '至单餐厅胡辣汤太香了',
-    '知新图书馆自习超安静~',
-    '暖冬便利店生椰拿铁绝了',
-    '冬日晨跑5公里打卡！',
-    '下午还有数据结构和离散数学',
-    '去操场切磋一局羽毛球！',
+    '新图书馆一楼有瑞幸咖啡！',
+    '今天翘课去图书馆四楼自习哈哈',
+    '理科楼装电梯了不用爬五楼啦',
+    '瑞幸冰吸生椰拿铁真好喝~',
+    '去二楼打印机打份期末真题',
+    '101寝室新衣柜换夏装超帅',
+    '前面操场门口俩人打起来了！',
     '小柯基穿红毛衣太可爱啦'
   ];
+
+  // Lightweight 3D handheld Luckin Klein-blue cup & smartphone props for daily-life NPCs!
+  const luckinCupGeo = new THREE.CylinderGeometry(0.044, 0.034, 0.13, 10);
+  const luckinCupMat = new THREE.MeshStandardMaterial({ color: 0x0022ab, roughness: 0.4 });
+  const luckinLidGeo = new THREE.CylinderGeometry(0.047, 0.047, 0.018, 10);
+  const luckinLidMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.35 });
+  const phonePropGeo = new THREE.BoxGeometry(0.075, 0.145, 0.012);
+  const phonePropMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
+
+  function attachDailyHandProp(personGroup, mode) {
+    if (mode === 'coffee') {
+      const cup = new THREE.Group();
+      const body = new THREE.Mesh(luckinCupGeo, luckinCupMat);
+      const lid = new THREE.Mesh(luckinLidGeo, luckinLidMat);
+      lid.position.y = 0.072;
+      cup.add(body, lid);
+      if (personGroup.userData?.attachRightHandProp) {
+        personGroup.userData.attachRightHandProp(cup);
+      } else {
+        cup.position.set(-0.22, 0.84, 0.04);
+        personGroup.add(cup);
+      }
+      return cup;
+    }
+    if (mode === 'phone') {
+      const ph = new THREE.Mesh(phonePropGeo, phonePropMat);
+      if (personGroup.userData?.attachRightHandProp) {
+        personGroup.userData.attachRightHandProp(ph);
+      } else {
+        ph.position.set(-0.20, 0.86, 0.05);
+        ph.rotation.x = -0.7;
+        personGroup.add(ph);
+      }
+      return ph;
+    }
+    return null;
+  }
 
   const walkers = [];
 
@@ -134,16 +173,21 @@ export function buildNPCManager(scene, classrooms, interactables) {
 
     const chatText = outdoorChat[idx % outdoorChat.length];
     const bubble = createSpeechBubbleSprite(chatText);
-    bubble.position.set(0, 1.98, 0);
-    bubble.visible = idx % 3 === 0;
+    bubble.position.set(0, 1.92, 0);
+    bubble.visible = false; // Controlled dynamically by 14m proximity so distant bubbles never clutter or clip!
     mesh.add(bubble);
     scene.add(mesh);
+
+    const habit = idx % 5 === 1 ? 'phone' : idx % 5 === 3 ? 'coffee' : 'none';
+    if (!isRunner && habit !== 'none') {
+      attachDailyHandProp(mesh, habit);
+    }
 
     const npcRecord = {
       name: nameTag,
       mesh,
       bubble,
-      defaultBubbleVisible: idx % 3 === 0,
+      defaultBubbleVisible: idx % 2 === 0,
       defaultText: chatText,
       route,
       segIdx,
@@ -153,7 +197,18 @@ export function buildNPCManager(scene, classrooms, interactables) {
       yaw: initYaw,
       avoidX: 0,
       avoidZ: 0,
-      waveTimer: 0
+      waveTimer: 0,
+      habit,
+      pauseTimer: 0,
+      nextHabitIn: 8 + (idx % 7) * 3.5,
+      // High-freedom combat / sparring state!
+      temper: isRunner || idx % 2 === 0 ? 'fighter' : 'timid',
+      hp: 3,
+      aggroTimer: 0,
+      fleeTimer: 0,
+      hitCooldown: 0,
+      knockVelX: 0,
+      knockVelZ: 0
     };
     walkers.push(npcRecord);
 
@@ -208,29 +263,115 @@ export function buildNPCManager(scene, classrooms, interactables) {
   guardRec.defaultBubbleVisible = true;
   guardRec.defaultText = '👮 雪天路滑，注意安全！';
 
-  // Stationary social NPCs outside Library & Convenience Coffee Kiosk
+  // Stationary social & spontaneous street-brawl NPCs!
   const plazaHangouts = [
-    { name: '蓝鹿咖啡常客 · 苏学姐', model: 'puffer_female.glb', x: 12.2, z: 7.3, rotY: 0.4, bubble: '☕ 热生椰拿铁太暖手啦~', tip: '便利店不仅有热拿铁和关东煮，还能买【萌宠零食】喂校园里的猫咪和狗狗哦！' },
-    { name: '知新图书馆学霸 · 顾学长', model: 'coat_male.glb', x: 56.2, z: -34.2, rotY: 0.25, bubble: '📖 刚借到《算法导论》原版！', tip: '在知新图书馆点击大门就能沉浸自习，不仅给知识充电，有时还能触发偶遇押题笔记！' }
+    { name: '蓝鹿咖啡常客 · 苏学姐', model: 'puffer_female.glb', x: 12.2, z: 7.3, rotY: 0.4, prop: 'coffee', bubble: '☕ 热生椰拿铁太暖手啦~', tip: '新图书馆一楼最左边新开了【瑞幸咖啡】，买小蓝杯可以边走边喝哦！' },
+    { name: '图书馆打卡 · 顾学长', model: 'autumn_cardigan_male.glb', x: 138.8, z: -122.0, rotY: -1.3, prop: 'coffee', bubble: '🦌 刚在1F瑞幸买了生椰拿铁！', tip: '进山东大学图书馆先刷脸过闸机，一楼最左是瑞幸，中左大楼梯，中间通道进去直接坐电梯上1-4楼！' },
+    { name: '刷手机摸鱼 · 小凯', model: 'summer_tee_male.glb', x: 138.6, z: -130.5, rotY: -1.1, prop: 'phone', bubble: '📱 哈哈表白墙吃瓜太精彩了', tip: '我刚在寝室衣柜换了夏装短袖出来浪！你要是手痒想切磋，按 [V] 就能跟路上同学比划两招！' }
   ];
   const staticOutdoors = plazaHangouts.map((h) => {
     const mesh = createPersonMesh({ model: h.model, isSeated: false });
     mesh.position.set(h.x, 0, h.z);
     mesh.rotation.y = h.rotY;
+    if (h.prop) {
+      attachDailyHandProp(mesh, h.prop);
+      mesh.userData.playAnim?.('Phone', 0, 1.0);
+    }
     const bubble = createSpeechBubbleSprite(h.bubble, '#bae6fd');
-    bubble.position.set(0, 1.96, 0);
+    bubble.position.set(0, 1.92, 0);
+    bubble.visible = false;
     mesh.add(bubble);
     scene.add(mesh);
-    const rec = { name: h.name, tip: h.tip, mesh, bubble, defaultBubble: h.bubble, waveTimer: 0 };
+    const rec = {
+      name: h.name,
+      tip: h.tip,
+      mesh,
+      bubble,
+      defaultBubble: h.bubble,
+      defaultClip: h.prop ? 'Phone' : 'Idle',
+      waveTimer: 0,
+      temper: 'fighter',
+      hp: 3,
+      aggroTimer: 0,
+      hitCooldown: 0,
+      knockVelX: 0,
+      knockVelZ: 0
+    };
     interactables.push({
       id: 'npcGreet',
       mesh,
       npcData: rec,
-      label: `👋 和【${h.name}】交流`,
+      label: `👋 和【${h.name}】搭话（或按 V 动手切磋）`,
       maxDist: 3.8
     });
     return rec;
   });
+
+  // ==================== 1B. SPONTANEOUS CAMPUS SCUFFLE / STREET BRAWL & SPECTATORS (正常大学生冲突/劝架/一起打架!) ====================
+  const brawlLinesA = ['刚才打球故意肘我是吧？！', '不服单挑啊！谁怂谁请喝瑞幸！', '看拳！别以为我好欺负！'];
+  const brawlLinesB = ['明明是你先垫脚的！来就来！', '卧槽你还真动手？！接招！', '今天必须分个胜负！'];
+  const brawlArena = {
+    active: true,
+    cooldown: 0,
+    centerX: 90.5,
+    centerZ: 6.8,
+    phase: 0,
+    talkTimer: 0
+  };
+
+  const brawlerA = createPersonMesh({ model: 'athlete_male.glb', isSeated: false });
+  brawlerA.position.set(89.9, 0, 6.8);
+  brawlerA.rotation.y = Math.PI / 2;
+  const bubbleBA = createSpeechBubbleSprite(brawlLinesA[0], '#fca5a5');
+  bubbleBA.position.set(0, 1.92, 0);
+  brawlerA.add(bubbleBA);
+  scene.add(brawlerA);
+
+  const brawlerB = createPersonMesh({ model: 'autumn_jacket_male.glb', isSeated: false });
+  brawlerB.position.set(91.1, 0, 6.8);
+  brawlerB.rotation.y = -Math.PI / 2;
+  const bubbleBB = createSpeechBubbleSprite(brawlLinesB[0], '#fde047');
+  bubbleBB.position.set(0, 1.92, 0);
+  brawlerB.add(bubbleBB);
+  scene.add(brawlerB);
+
+  const spectator = createPersonMesh({ model: 'summer_female.glb', isSeated: false });
+  spectator.position.set(90.5, 0, 5.3);
+  spectator.rotation.y = 0;
+  attachDailyHandProp(spectator, 'phone');
+  spectator.userData.playAnim?.('Phone', 0, 1.0);
+  const specBubble = createSpeechBubbleSprite('📱 别打了别打了！快有人来劝架呀！', '#93c5fd');
+  specBubble.position.set(0, 1.92, 0);
+  spectator.add(specBubble);
+  scene.add(spectator);
+
+  const brawlerRecords = [
+    { name: '暴躁球友 · 阿猛', mesh: brawlerA, bubble: bubbleBA, hp: 3, aggroTimer: 0, knockVelX: 0, knockVelZ: 0 },
+    { name: '硬刚学长 · 大壮', mesh: brawlerB, bubble: bubbleBB, hp: 3, aggroTimer: 0, knockVelX: 0, knockVelZ: 0 }
+  ];
+
+  [brawlerA, brawlerB, spectator].forEach((m) => {
+    interactables.push({
+      id: 'npcBrawlMediate',
+      mesh: m,
+      label: '🙌 上前劝架拉开两人（或按 [V] 直接加入混战！）',
+      maxDist: 4.2
+    });
+  });
+
+  function mediateBrawl() {
+    if (!brawlArena.active) {
+      return '✌️ 两人已经停手和解啦，正在喘气休息~';
+    }
+    brawlArena.active = false;
+    brawlArena.cooldown = 32;
+    brawlerA.userData.playAnim?.('Idle', 0.25, 1.0);
+    brawlerB.userData.playAnim?.('Idle', 0.25, 1.0);
+    updateSpeechBubbleSprite(bubbleBA, '😤 行吧给1号个面子，不打了！', '#86efac');
+    updateSpeechBubbleSprite(bubbleBB, '🤝 算了算了，走去图书馆喝杯瑞幸消消气', '#86efac');
+    updateSpeechBubbleSprite(specBubble, '👏 还得是1号出面，一下就劝住了！', '#fde047');
+    return '🙌 你上前把打架的两人成功劝开！围观同学纷纷为你点赞';
+  }
 
   // ==================== 2. DIVERSE CAMPUS CATS & DOGS (3 CAT BREEDS + 2 DOG BREEDS + FOLLOWING AI!) ====================
   const catQuotes = [
@@ -339,8 +480,8 @@ export function buildNPCManager(scene, classrooms, interactables) {
 
     const accent = spec.isDog ? '#fcd34d' : '#fda4af';
     const bubble = createSpeechBubbleSprite(spec.bubble, accent);
-    bubble.position.set(0, spec.isDog ? 0.96 : 0.84, 0);
-    bubble.visible = true;
+    bubble.position.set(0, spec.isDog ? 0.78 : 0.66, 0);
+    bubble.visible = false;
     mesh.add(bubble);
     scene.add(mesh);
 
@@ -450,8 +591,8 @@ export function buildNPCManager(scene, classrooms, interactables) {
       npcMesh.rotation.y = Math.PI / 2; // Facing +X toward blackboard
 
       const bubble = createSpeechBubbleSprite(`${info.name}：认真预习中~`);
-      bubble.position.set(0, 1.62, 0);
-      bubble.visible = idx < 2;
+      bubble.position.set(0, 1.48, 0);
+      bubble.visible = false;
       npcMesh.add(bubble);
       scene.add(npcMesh);
 
@@ -492,7 +633,7 @@ export function buildNPCManager(scene, classrooms, interactables) {
       scene.add(walkMesh);
 
       const bubble = createSpeechBubbleSprite(info.enterLine, '#fde047');
-      bubble.position.set(0, 1.98, 0);
+      bubble.position.set(0, 1.92, 0);
       bubble.visible = false;
       walkMesh.add(bubble);
 
@@ -507,7 +648,7 @@ export function buildNPCManager(scene, classrooms, interactables) {
       scene.add(seatedMesh);
 
       const seatedBubble = createSpeechBubbleSprite(`${info.name}：刚赶到坐好~`);
-      seatedBubble.position.set(0, 1.62, 0);
+      seatedBubble.position.set(0, 1.48, 0);
       seatedBubble.visible = false;
       seatedMesh.add(seatedBubble);
 
@@ -596,6 +737,90 @@ export function buildNPCManager(scene, classrooms, interactables) {
     return `${npcData.name}：「${reply}」`;
   }
 
+  // Player [V] Punch / Sparring Interaction with ANY nearby NPC!
+  function throwPunchAtNearest(playerPos, playerYaw, onPlayerCounterHit = null) {
+    const fx = -Math.sin(playerYaw);
+    const fz = -Math.cos(playerYaw);
+    let bestTarget = null;
+    let bestDist = 3.3;
+
+    const candidates = [
+      ...walkers.map((w) => ({ kind: 'walker', rec: w })),
+      ...staticOutdoors.map((s) => ({ kind: 'static', rec: s })),
+      ...brawlerRecords.map((b) => ({ kind: 'brawler', rec: b }))
+    ];
+
+    for (const c of candidates) {
+      const m = c.rec.mesh;
+      if (!m.visible || Math.abs(m.position.y - playerPos.y) > 1.3) continue;
+      const dx = m.position.x - playerPos.x;
+      const dz = m.position.z - playerPos.z;
+      const d = Math.hypot(dx, dz);
+      if (d < bestDist && d > 0.05) {
+        const dot = (dx / d) * fx + (dz / d) * fz;
+        if (dot > -0.15 || d < 1.5) {
+          bestDist = d;
+          bestTarget = c;
+        }
+      }
+    }
+
+    if (!bestTarget) {
+      return { hit: false, msg: '🥊 挥出一套组合拳！（走近任意路人或打架现场按 [V] 即可切磋过招）' };
+    }
+
+    const t = bestTarget.rec;
+    const dx = t.mesh.position.x - playerPos.x;
+    const dz = t.mesh.position.z - playerPos.z;
+    const len = Math.max(0.1, Math.hypot(dx, dz));
+    t.knockVelX = (dx / len) * 4.2;
+    t.knockVelZ = (dz / len) * 4.2;
+    t.hp = (t.hp ?? 3) - 1;
+
+    if (t === guardRec) {
+      updateSpeechBubbleSprite(t.bubble, '👮 胆子不小敢跟保卫处过招！注意纪律！', '#fca5a5');
+      t.bubble.visible = true;
+      t.waveTimer = 3.5;
+      return { hit: true, msg: '👮 你跟保安李叔比划了一招，李叔稳如泰山把你架开了！' };
+    }
+
+    if (bestTarget.kind === 'brawler') {
+      brawlArena.active = true;
+      t.aggroTimer = 9.0;
+      t.mesh.userData.playAnim?.('Brawl', 0.1, 1.35);
+      updateSpeechBubbleSprite(t.bubble, '🥊 卧槽1号也下场了！一起上！', '#fca5a5');
+      t.bubble.visible = true;
+      return { hit: true, msg: `🥊 砰！一拳命中【${t.name}】，你直接加入了街头混战！` };
+    }
+
+    if (t.hp <= 0) {
+      t.hp = 3;
+      t.aggroTimer = 0;
+      t.waveTimer = 4.0;
+      t.mesh.userData.playAnim?.('Wave', 0.2, 0.9);
+      updateSpeechBubbleSprite(t.bubble, '🏳️ 服了服了！1号好身手，别打了！', '#86efac');
+      t.bubble.visible = true;
+      return { hit: true, msg: `🏆 三拳切磋拿下了【${t.name}】，对方拱手认输！` };
+    }
+
+    if (t.temper === 'timid') {
+      t.fleeTimer = 4.5;
+      t.aggroTimer = 0;
+      updateSpeechBubbleSprite(t.bubble, '😱 救命啊！1号一言不合就动手！溜了溜了', '#fde047');
+      t.bubble.visible = true;
+      return { hit: true, msg: `💨 砰！【${t.name}】挨了一拳吓得拔腿就跑！` };
+    }
+
+    t.aggroTimer = 9.5;
+    t.pauseTimer = 0;
+    t.waveTimer = 0;
+    t.mesh.userData.playAnim?.('Brawl', 0.1, 1.25);
+    updateSpeechBubbleSprite(t.bubble, '🔥 敢动手？！来比划比划！看招！', '#fca5a5');
+    t.bubble.visible = true;
+    if (onPlayerCounterHit) t.onCounter = onPlayerCounterHit;
+    return { hit: true, msg: `🥊 砰！命中【${t.name}】！对方不甘示弱摆开架势反击了！` };
+  }
+
   function notifySnowballHitNear(impactPos) {
     let hitName = null;
     for (const w of walkers) {
@@ -637,38 +862,190 @@ export function buildNPCManager(scene, classrooms, interactables) {
       }
     }
 
-    // Update static plaza social NPCs
+    // Update spontaneous street brawl arena & brawler AI!
+    const distBrawl = Math.hypot(playerPos.x - brawlArena.centerX, playerPos.z - brawlArena.centerZ);
+    specBubble.visible = distBrawl < 18.0;
+    if (!brawlArena.active) {
+      brawlArena.cooldown -= dt;
+      bubbleBA.visible = distBrawl < 16.0;
+      bubbleBB.visible = distBrawl < 16.0;
+      if (brawlArena.cooldown <= 0) {
+        brawlArena.active = true;
+        updateSpeechBubbleSprite(specBubble, '📱 又吵起来动手了！谁来劝劝架呀！', '#93c5fd');
+      }
+    } else {
+      brawlArena.phase += dt * 2.4;
+      brawlArena.talkTimer -= dt;
+      if (brawlArena.talkTimer <= 0) {
+        brawlArena.talkTimer = 2.8;
+        const li = Math.floor(Math.random() * brawlLinesA.length);
+        updateSpeechBubbleSprite(bubbleBA, brawlLinesA[li], '#fca5a5');
+        updateSpeechBubbleSprite(bubbleBB, brawlLinesB[li], '#fde047');
+      }
+      bubbleBA.visible = distBrawl < 20.0;
+      bubbleBB.visible = distBrawl < 20.0;
+
+      brawlerRecords.forEach((br, bIdx) => {
+        br.mesh.position.x += br.knockVelX * dt;
+        br.mesh.position.z += br.knockVelZ * dt;
+        br.knockVelX *= Math.pow(0.04, dt);
+        br.knockVelZ *= Math.pow(0.04, dt);
+
+        if (br.aggroTimer > 0 && distBrawl < 9.0) {
+          br.aggroTimer -= dt;
+          const dxP = playerPos.x - br.mesh.position.x;
+          const dzP = playerPos.z - br.mesh.position.z;
+          const dP = Math.hypot(dxP, dzP);
+          br.mesh.rotation.y = Math.atan2(dxP, dzP);
+          if (dP > 1.35) {
+            br.mesh.position.x += (dxP / dP) * 2.2 * dt;
+            br.mesh.position.z += (dzP / dP) * 2.2 * dt;
+            br.mesh.userData.playAnim?.('Walk', 0.15, 1.35);
+          } else {
+            br.mesh.userData.playAnim?.('Brawl', 0.12, 1.25);
+          }
+        } else {
+          const sign = bIdx === 0 ? -1 : 1;
+          const lunge = Math.sin(brawlArena.phase + bIdx * Math.PI) * 0.18;
+          const tx = brawlArena.centerX + sign * (0.58 - lunge);
+          const tz = brawlArena.centerZ + Math.cos(brawlArena.phase * 0.7) * 0.25 * sign;
+          br.mesh.position.x = THREE.MathUtils.lerp(br.mesh.position.x, tx, Math.min(1, dt * 6));
+          br.mesh.position.z = THREE.MathUtils.lerp(br.mesh.position.z, tz, Math.min(1, dt * 6));
+          const other = brawlerRecords[1 - bIdx].mesh.position;
+          br.mesh.rotation.y = Math.atan2(other.x - br.mesh.position.x, other.z - br.mesh.position.z);
+          br.mesh.userData.playAnim?.('Brawl', 0.15, 1.15);
+        }
+      });
+    }
+
+    // Update static plaza social NPCs (with proximity speech bubble culling & sparring reaction!)
     staticOutdoors.forEach((s) => {
+      s.mesh.position.x += (s.knockVelX || 0) * dt;
+      s.mesh.position.z += (s.knockVelZ || 0) * dt;
+      s.knockVelX = (s.knockVelX || 0) * Math.pow(0.04, dt);
+      s.knockVelZ = (s.knockVelZ || 0) * Math.pow(0.04, dt);
+
+      const dPlayer = Math.hypot(s.mesh.position.x - playerPos.x, s.mesh.position.z - playerPos.z);
+      if (s.aggroTimer > 0) {
+        s.aggroTimer -= dt;
+        s.bubble.visible = dPlayer < 20;
+        const dx = playerPos.x - s.mesh.position.x;
+        const dz = playerPos.z - s.mesh.position.z;
+        s.mesh.rotation.y = Math.atan2(dx, dz);
+        s.mesh.userData.playAnim?.('Brawl', 0.15, 1.2);
+        if (s.aggroTimer <= 0) {
+          s.mesh.userData.playAnim?.(s.defaultClip || 'Idle', 0.25, 1.0);
+          updateSpeechBubbleSprite(s.bubble, s.defaultBubble, '#bae6fd');
+        }
+        return;
+      }
+
+      s.bubble.visible = dPlayer < 13.5 && Math.abs(s.mesh.position.y - playerPos.y) < 2.5;
       if (s.waveTimer > 0) {
         s.waveTimer -= dt;
+        s.bubble.visible = dPlayer < 18;
         if (s.waveTimer <= 0) {
-          s.mesh.userData.playAnim?.('Idle', 0.25, 1.0);
+          s.mesh.userData.playAnim?.(s.defaultClip || 'Idle', 0.25, 1.0);
           updateSpeechBubbleSprite(s.bubble, s.defaultBubble, '#bae6fd');
         }
       }
     });
 
-    // 1. Update Outdoor & Corridor Walkers (Exact Stride Calibration + Smooth Turning + Soft Personal-Space Avoidance!)
+    // 1. Update Outdoor & Corridor Walkers (Daily Habits + Brawl/Flee AI + Proximity Non-Clipping Bubbles!)
     for (let i = 0; i < walkers.length; i++) {
       const w = walkers[i];
-      if (w.waveTimer > 0) {
-        w.waveTimer -= dt;
-        w.mesh.userData.playAnim?.('Wave', 0.18, 1.0);
-        if (w.waveTimer <= 0) {
+
+      if (Math.abs(w.knockVelX) > 0.02 || Math.abs(w.knockVelZ) > 0.02) {
+        w.mesh.position.x += w.knockVelX * dt;
+        w.mesh.position.z += w.knockVelZ * dt;
+        w.knockVelX *= Math.pow(0.04, dt);
+        w.knockVelZ *= Math.pow(0.04, dt);
+      }
+
+      const distToPlayer = Math.hypot(w.mesh.position.x - playerPos.x, w.mesh.position.z - playerPos.z);
+      const sameLevel = Math.abs(w.mesh.position.y - playerPos.y) < 2.2;
+
+      // A) Active Fighting Back against Player!
+      if (w.aggroTimer > 0 && sameLevel) {
+        w.aggroTimer -= dt;
+        w.bubble.visible = distToPlayer < 20.0;
+        const dxP = playerPos.x - w.mesh.position.x;
+        const dzP = playerPos.z - w.mesh.position.z;
+        const dP = Math.max(0.05, Math.hypot(dxP, dzP));
+        w.yaw = lerpAngle(w.yaw, Math.atan2(dxP, dzP), Math.min(1, dt * 10));
+        w.mesh.rotation.y = w.yaw;
+
+        if (dP > 1.35 && dP < 12.0) {
+          w.mesh.position.x += (dxP / dP) * 2.45 * dt;
+          w.mesh.position.z += (dzP / dP) * 2.45 * dt;
+          w.mesh.userData.playAnim?.('Walk', 0.15, 1.45);
+        } else if (dP <= 1.35) {
+          w.mesh.userData.playAnim?.('Brawl', 0.12, 1.25);
+          w.hitCooldown -= dt;
+          if (w.hitCooldown <= 0) {
+            w.hitCooldown = 1.35;
+            w.onCounter?.(w.name, dxP / dP, dzP / dP);
+          }
+        } else {
+          w.aggroTimer = 0;
+        }
+        if (w.aggroTimer <= 0) {
           updateSpeechBubbleSprite(w.bubble, w.defaultText, '#7dd3fc');
-          w.bubble.visible = w.defaultBubbleVisible;
         }
         continue;
       }
 
-      const isRunner = w.speed > 3.2;
+      // B) Greeting / Waving
+      if (w.waveTimer > 0) {
+        w.waveTimer -= dt;
+        w.bubble.visible = sameLevel && distToPlayer < 18.0;
+        w.mesh.userData.playAnim?.('Wave', 0.18, 1.0);
+        if (w.waveTimer <= 0) {
+          updateSpeechBubbleSprite(w.bubble, w.defaultText, '#7dd3fc');
+        }
+        continue;
+      }
+
+      // C) Spontaneous Everyday Student Pause: Checking Smartphone / Sipping Luckin Coffee!
+      if (w.habit !== 'none' && w.fleeTimer <= 0) {
+        if (w.pauseTimer > 0) {
+          w.pauseTimer -= dt;
+          w.mesh.userData.playAnim?.('Phone', 0.25, 1.0);
+          w.bubble.visible = sameLevel && distToPlayer < 12.0;
+          continue;
+        }
+        w.nextHabitIn -= dt;
+        if (w.nextHabitIn <= 0) {
+          w.nextHabitIn = 18 + (i % 6) * 4;
+          w.pauseTimer = 3.6;
+          updateSpeechBubbleSprite(
+            w.bubble,
+            w.habit === 'coffee' ? '☕ 瑞幸生椰拿铁真提神~' : '📱 回个微信消息~',
+            '#bae6fd'
+          );
+          continue;
+        }
+      }
+
+      // Proximity bubble visibility: ONLY show ambient bubbles within 12.5m so distant text never crowds or clips!
+      w.bubble.visible = w.defaultBubbleVisible && sameLevel && distToPlayer < 12.5;
+
+      const fleeBoost = w.fleeTimer > 0 ? 2.1 : 1.0;
+      if (w.fleeTimer > 0) {
+        w.fleeTimer -= dt;
+        w.bubble.visible = sameLevel && distToPlayer < 20.0;
+        if (w.fleeTimer <= 0) updateSpeechBubbleSprite(w.bubble, w.defaultText, '#7dd3fc');
+      }
+
+      const effSpeed = w.speed * fleeBoost;
+      const isRunner = effSpeed > 2.6;
       const natSpeed = isRunner ? (w.mesh.userData.naturalRunSpeed || 5.0) : (w.mesh.userData.naturalWalkSpeed || 1.40);
-      w.mesh.userData.playAnim?.(isRunner ? 'Run' : 'Walk', 0.25, w.speed / natSpeed);
+      w.mesh.userData.playAnim?.(isRunner ? 'Run' : 'Walk', 0.25, effSpeed / natSpeed);
 
       const pA = w.route[w.segIdx];
       const pB = w.route[w.segIdx + 1];
       const segLen = Math.max(0.4, pA.distanceTo(pB));
-      w.progress += (w.speed * dt) / segLen;
+      w.progress += (effSpeed * dt) / segLen;
 
       if (w.progress >= 1) {
         w.segIdx = (w.segIdx + 1) % (w.route.length - 1);
@@ -717,10 +1094,10 @@ export function buildNPCManager(scene, classrooms, interactables) {
       const prevZ = w.mesh.position.z;
       w.mesh.position.set(tmpBasePos.x + w.avoidX, tmpBasePos.y, tmpBasePos.z + w.avoidZ);
 
-      // Clamp indoor corridor walkers so personal-space avoidance never pushes shoulders into Dorm 1 corridor walls
-      if (tmpBasePos.x < -12.0 && tmpBasePos.z > 103.5 && tmpBasePos.z < 106.5) {
-        w.mesh.position.x = THREE.MathUtils.clamp(w.mesh.position.x, -34.8, -12.4);
-        w.mesh.position.z = THREE.MathUtils.clamp(w.mesh.position.z, 104.12, 105.88);
+      // Clamp indoor corridor walkers inside the widened 5.0m Dorm 1 corridor walls (z in [104.15, 107.85])
+      if (tmpBasePos.x < -12.0 && tmpBasePos.z > 103.5 && tmpBasePos.z < 108.5) {
+        w.mesh.position.x = THREE.MathUtils.clamp(w.mesh.position.x, -38.0, -12.4);
+        w.mesh.position.z = THREE.MathUtils.clamp(w.mesh.position.z, 104.15, 107.85);
       }
 
       const moveDx = w.mesh.position.x - prevX;
@@ -730,8 +1107,10 @@ export function buildNPCManager(scene, classrooms, interactables) {
       w.mesh.rotation.y = w.yaw;
     }
 
-    // 2. Update Campus Cats & Dogs (including loyal companion following!)
+    // 2. Update Campus Cats & Dogs (including loyal companion following + proximity non-clipping bubbles!)
     campusPets.forEach((pet) => {
+      const petDist = Math.hypot(pet.mesh.position.x - playerPos.x, pet.mesh.position.z - playerPos.z);
+      pet.bubble.visible = (pet.following || pet.cuteTimer > 0 || petDist < 13.5) && Math.abs(pet.mesh.position.y - playerPos.y) < 2.2;
       if (pet.cuteTimer > 0) {
         pet.cuteTimer -= dt;
         if (pet.cuteTimer <= 0) {
@@ -867,6 +1246,8 @@ export function buildNPCManager(scene, classrooms, interactables) {
     notifySnowballHitNear,
     notifyPlayerEnteredClassroom,
     triggerNPCRollCall,
+    throwPunchAtNearest,
+    mediateBrawl,
     getFollowingPet: () => followingPet
   };
 }

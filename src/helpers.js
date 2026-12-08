@@ -162,11 +162,18 @@ export function createSignMesh({
     map: tex,
     transparent: true,
     alphaTest: 0.08,
-    side: THREE.DoubleSide
+    side: THREE.FrontSide
   });
-  // Thin curved-feel double-sided plane backed by a sleek rounded mount
-  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(width, height), mat);
-  return mesh;
+  // True non-mirrored two-sided sign (front + 180°-rotated back plane so text never mirrors from behind!)
+  const group = new THREE.Group();
+  const geo = new THREE.PlaneGeometry(width, height);
+  const frontMesh = new THREE.Mesh(geo, mat);
+  frontMesh.position.z = 0.012;
+  const backMesh = new THREE.Mesh(geo, mat);
+  backMesh.rotation.y = Math.PI;
+  backMesh.position.z = -0.012;
+  group.add(frontMesh, backMesh);
+  return group;
 }
 
 /**
@@ -551,13 +558,18 @@ export const MALE_STUDENT_MODELS = [
   'cs_male.glb',
   'athlete_male.glb',
   'hoodie_male.glb',
-  'coat_male.glb'
+  'coat_male.glb',
+  'autumn_cardigan_male.glb',
+  'autumn_jacket_male.glb',
+  'summer_tee_male.glb',
+  'summer_polo_male.glb'
 ];
 
 export const FEMALE_STUDENT_MODELS = [
   'female_student.glb',
   'puffer_female.glb',
-  'sporty_female.glb'
+  'sporty_female.glb',
+  'summer_female.glb'
 ];
 
 export const ALL_STUDENT_MODELS = [
@@ -566,8 +578,30 @@ export const ALL_STUDENT_MODELS = [
   'athlete_male.glb',
   'puffer_female.glb',
   'hoodie_male.glb',
+  'autumn_cardigan_male.glb',
   'sporty_female.glb',
-  'coat_male.glb'
+  'coat_male.glb',
+  'autumn_jacket_male.glb',
+  'summer_tee_male.glb',
+  'summer_female.glb',
+  'summer_polo_male.glb'
+];
+
+export const SEASONAL_WARDROBE_OUTFITS = [
+  // Summer Outfits (夏装)
+  { id: 'summer_tee', season: 'summer', seasonLabel: '☀️ 夏装', icon: '👕', name: '山大蓝白插肩短袖T恤 + 运动短裤', desc: '清爽透气短袖露臂与夏季短裤', model: 'summer_tee_male.glb' },
+  { id: 'summer_polo', season: 'summer', seasonLabel: '☀️ 夏装', icon: '🕶️', name: '薄荷绿翻领短袖Polo + 额头墨镜', desc: '夏日树荫漫步休闲卡其裤穿搭', model: 'summer_polo_male.glb' },
+  { id: 'summer_female', season: 'summer', seasonLabel: '☀️ 夏装', icon: '👗', name: '天蓝学院风短袖衬衫 + 百褶短裙', desc: '夏日清新女装短袖露臂百褶裙', model: 'summer_female.glb' },
+  // Autumn Outfits (秋装)
+  { id: 'autumn_cardigan', season: 'autumn', seasonLabel: '🍂 秋装', icon: '🧶', name: '焦糖色针织开衫 + 白衬衫牛仔裤', desc: '金秋图书馆温润学院风金丝眼镜穿搭', model: 'autumn_cardigan_male.glb' },
+  { id: 'autumn_jacket', season: 'autumn', seasonLabel: '🍂 秋装', icon: '🧥', name: '森系橄榄绿秋日夹克 + 灰西裤', desc: '轻便防风哈灵顿秋季夹克外套', model: 'autumn_jacket_male.glb' },
+  { id: 'autumn_hoodie', season: 'autumn', seasonLabel: '🍂 秋装', icon: '💻', name: '极客浅灰连帽卫衣 + 工装裤双肩包', desc: 'CS人经典春秋单穿卫衣配黑框眼镜', model: 'hoodie_male.glb' },
+  { id: 'autumn_sporty', season: 'autumn', seasonLabel: '🍂 秋装', icon: '🏃‍♀️', name: '青紫撞色秋季运动套装', desc: '轻盈干练高马尾运动风外套', model: 'sporty_female.glb' },
+  // Winter Outfits (冬装)
+  { id: 'winter_puffer', season: 'winter', seasonLabel: '❄️ 冬装', icon: '🧣', name: '深蓝防寒厚羽绒服 + 红围巾', desc: '冬日雪天保暖标配羽绒穿搭', model: 'cs_male.glb' },
+  { id: 'winter_overcoat', season: 'winter', seasonLabel: '❄️ 冬装', icon: '🧥', name: '驼色羊毛长款大衣 + 格纹围巾', desc: '质感修身冬日呢子长风衣配切尔西靴', model: 'coat_male.glb' },
+  { id: 'winter_varsity', season: 'winter', seasonLabel: '❄️ 冬装', icon: '🏀', name: '绯红加厚棒球棉服 + 高帮球鞋', desc: '热血校队冬日运动加厚夹克', model: 'athlete_male.glb' },
+  { id: 'winter_white_puffer', season: 'winter', seasonLabel: '❄️ 冬装', icon: '❄️', name: '珍珠白蓬松羽绒服 + 绒球毛线帽', desc: '软糯冬日白色羽绒配粉色围巾雪地靴', model: 'puffer_female.glb' }
 ];
 
 export const PET_SPECIES_MODELS = {
@@ -621,10 +655,48 @@ export function createPersonMesh({
     }
   }
 
+  const pendingHandProps = [];
+  function bindToRightHandBone(root, propObj) {
+    let handBone = null;
+    root.traverse((o) => {
+      if (!handBone && o.isBone && /RightHand$/i.test(o.name)) {
+        handBone = o;
+      }
+    });
+    if (handBone) {
+      const ws = new THREE.Vector3();
+      root.updateWorldMatrix(true, true);
+      handBone.getWorldScale(ws);
+      const invS = ws.x > 1e-4 ? 1 / ws.x : 1;
+      propObj.scale.setScalar(invS);
+      propObj.position.set(0, 0.045, 0.032);
+      propObj.rotation.set(Math.PI * 0.5, 0, 0);
+      handBone.add(propObj);
+    } else {
+      propObj.position.set(-0.22, 0.84, 0.04);
+      group.add(propObj);
+    }
+  }
+
+  group.userData.attachRightHandProp = (propObj) => {
+    if (group.userData.glbRoot) {
+      bindToRightHandBone(group.userData.glbRoot, propObj);
+    } else {
+      propObj.position.set(-0.22, 0.84, 0.04);
+      group.add(propObj);
+      pendingHandProps.push(propObj);
+    }
+  };
+
   attachGlbToGroup(group, modelFile, {
     initialClip: isSeated ? 'Sit' : 'Idle',
     hitBox: isSeated ? [0.64, 1.38, 0.68] : [0.64, 1.78, 0.56],
-    phaseOffset: phaseOffset ?? Math.random() * 3.2
+    phaseOffset: phaseOffset ?? Math.random() * 3.2,
+    onReady: (root) => {
+      while (pendingHandProps.length > 0) {
+        bindToRightHandBone(root, pendingHandProps.shift());
+      }
+    }
   });
 
   group.userData.modelFile = modelFile;
@@ -676,18 +748,26 @@ export function createCampusCatMesh(opts = {}) {
 }
 
 /**
- * Pill-Wave Speech Bubble Sprite (Soft rounded capsule with glowing gradient stroke)
+ * Depth-Tested Non-Clipping Speech Bubble Sprite
+ * - depthTest: true + depthWrite: false guarantees walls, doors, ceilings & foreground characters properly occlude bubbles!
+ * - bottom-center anchor (0.5, 0.0) floats cleanly ABOVE head/hair/hats so text NEVER clips into character heads!
  */
 export function createSpeechBubbleSprite(message, accentColor = '#7dd3fc') {
   const canvas = document.createElement('canvas');
   canvas.width = 460;
-  canvas.height = 108;
+  canvas.height = 104;
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
-  const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false });
+  const mat = new THREE.SpriteMaterial({
+    map: tex,
+    transparent: true,
+    depthTest: true,
+    depthWrite: false,
+    alphaTest: 0.05
+  });
   const sprite = new THREE.Sprite(mat);
-  sprite.scale.set(2.55, 0.6, 1);
-  sprite.renderOrder = 10;
+  sprite.center.set(0.5, 0.0);
+  sprite.scale.set(1.88, 0.43, 1);
   sprite.userData.canvas = canvas;
   updateSpeechBubbleSprite(sprite, message, accentColor);
   return sprite;

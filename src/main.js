@@ -4,7 +4,8 @@ import { buildCampusWorld } from './world.js';
 import { buildNPCManager } from './npc.js';
 import { buildClassroomSystem, KNOWLEDGE_CARDS } from './classroom.js';
 import { buildPlaygroundSports } from './sports.js';
-import { createPersonMesh } from './helpers.js';
+import { createPersonMesh, SEASONAL_WARDROBE_OUTFITS } from './helpers.js';
+import { LIB_FLOOR_H } from './sduLibrary.js';
 import { updateAllGlbMixers } from './modelLoader.js';
 import { sound } from './audio.js';
 
@@ -56,7 +57,12 @@ const state = {
   eveningToastShown: false,
   dismissedShown: false,
 
-  // Mobility & Dynamic Random Events
+  // Mobility, Wardrobe, Library & Dynamic Random Events
+  currentOutfitId: 'winter_puffer',
+  hasLuckinCup: false,
+  swipedLibraryFace: false,
+  reservedLibSeatNo: null,
+  punchTimer: 0,
   ridingScooter: null,
   speedBuffTimer: 0,
   canteenDiscountTimer: 0,
@@ -97,12 +103,12 @@ camera.rotation.order = 'YXZ';
 const world = buildCampusWorld(scene);
 const npcManager = buildNPCManager(scene, world.classrooms, world.interactables);
 
-// Spawn inside 6-person Room 101 (-31.8, 0, 99.8) facing the 3-seat desk
+// Spawn inside spacious enlarged Room 101 (-32.5, 0.0, 98.8)
 const player = {
-  pos: new THREE.Vector3(-31.8, 0.0, 99.8),
-  yaw: 0.06,
-  pitch: -0.18,
-  avatarYaw: 0.06,
+  pos: new THREE.Vector3(-32.5, 0.0, 98.8),
+  yaw: 0.05,
+  pitch: -0.10,
+  avatarYaw: 0.05,
   radius: 0.34,
   eyeHeight: 1.65,
   stepAccum: 0
@@ -174,20 +180,23 @@ function showToast(message, type = 'info') {
 }
 
 function updateCardHUD() {
-  const treatTag = state.petTreats > 0 ? ` · 🍖宠粮×${state.petTreats}` : '';
-  const kpTag = state.knowledgePoints > 0 ? ` · 🧠学力${state.knowledgePoints}` : '';
   if (state.pendingMeal) {
-    elCardBalance.textContent = `💳 ¥${state.cardBalance.toFixed(2)}（待刷：${state.pendingMeal.dish} ¥${state.pendingMeal.effectivePrice.toFixed(1)}）${treatTag}`;
+    elCardBalance.textContent = `¥${state.cardBalance.toFixed(1)} (待刷 ¥${state.pendingMeal.effectivePrice.toFixed(1)})`;
   } else {
-    elCardBalance.textContent = `💳 校园卡 ¥${state.cardBalance.toFixed(2)}${treatTag}${kpTag}`;
+    elCardBalance.textContent = `¥${state.cardBalance.toFixed(1)}`;
   }
 }
 
 const classroomSystem = buildClassroomSystem(scene, world.classrooms, {
   onAnnouncement: showLectureSubtitle,
   onRollCallStart: (slot) => {
+    // High-freedom class attendance: ONLY show roll-call prompt if player actually chose to attend that classroom!
+    const inTargetRoom =
+      getPlayerRoomId() === slot.roomId ||
+      (state.isSeated && state.activeSeat && state.activeSeat.roomId === slot.roomId);
+    if (!inTargetRoom) return;
     state.rollCallActive = true;
-    elRollCallTitle.textContent = `📋 ${slot.roomId}教室点名：「1号同学！1号到了吗？」`;
+    elRollCallTitle.textContent = `📋 ${slot.roomId}点名：「1号同学到了吗？」`;
     elRollCallBanner.classList.remove('hidden');
     sound.playClick();
   },
@@ -197,7 +206,7 @@ const classroomSystem = buildClassroomSystem(scene, world.classrooms, {
   },
   onNPCRollCall: (roomId, studentNo, studentLabel, teacherName) => {
     npcManager.triggerNPCRollCall(roomId, studentNo);
-    if (getPlayerRoomId() === roomId || state.isSeated) {
+    if (getPlayerRoomId() === roomId || (state.isSeated && state.activeSeat?.roomId === roomId)) {
       showLectureSubtitle(teacherName, `点名：「${studentLabel}！」 ── ${studentLabel}：「到！！」`, false);
     }
   }
@@ -224,12 +233,52 @@ const playgroundSports = buildPlaygroundSports(scene, world, {
   }
 });
 
-// Refined 3rd-person Player Avatar
-const playerAvatar = createPersonMesh({
+// Swappable 3rd-person Player Avatar (supports Summer, Autumn & Winter wardrobe outfits!)
+let playerAvatar = createPersonMesh({
   model: 'cs_male.glb'
 });
 playerAvatar.visible = false;
 scene.add(playerAvatar);
+
+function attachPlayerLuckinCup() {
+  if (!state.hasLuckinCup || !playerAvatar) return;
+  if (playerAvatar.getObjectByName('__PlayerLuckinCup__')) return;
+  const cup = new THREE.Group();
+  cup.name = '__PlayerLuckinCup__';
+  const body = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.045, 0.035, 0.135, 12),
+    new THREE.MeshStandardMaterial({ color: 0x0022ab, roughness: 0.38 })
+  );
+  const lid = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.048, 0.048, 0.018, 12),
+    new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.35 })
+  );
+  lid.position.y = 0.075;
+  cup.add(body, lid);
+  if (playerAvatar.userData?.attachRightHandProp) {
+    playerAvatar.userData.attachRightHandProp(cup);
+  } else {
+    cup.position.set(-0.22, 0.84, 0.04);
+    playerAvatar.add(cup);
+  }
+}
+
+function swapPlayerOutfit(outfit) {
+  state.currentOutfitId = outfit.id;
+  scene.remove(playerAvatar);
+  playerAvatar = createPersonMesh({ model: outfit.model });
+  playerAvatar.position.copy(player.pos);
+  playerAvatar.rotation.y = player.avatarYaw;
+  if (!state.isSeated) {
+    state.thirdPerson = true;
+    playerAvatar.visible = true;
+    elBtnToggleView.textContent = '👁️ 第三人称';
+  } else {
+    playerAvatar.visible = false;
+  }
+  scene.add(playerAvatar);
+  attachPlayerLuckinCup();
+}
 
 const soccer = {
   vel: new THREE.Vector3(0, 0, 0)
@@ -256,38 +305,271 @@ function showLectureSubtitle(speaker, text, persistLonger = false) {
 }
 
 function updateQuestUI() {
-  const sportStats = playgroundSports.getStats();
-  const playedSports = sportStats.bballScore > 0 || sportStats.ppWins > 0 || sportStats.bmWins > 0;
-  const tasks = [
-    { done: state.checkedSchedule, text: '查看手机全天课表(可自由跳转时段)' },
-    { done: state.packedLaptop && state.packedBooks && state.washedUp, text: '收拾电脑教材并洗漱出门' },
-    { done: state.satIn501, text: '上午 08:00 501《C语言》听课点名' },
-    { done: state.satIn502, text: '上午 10:10 502《Python》听课点名' },
-    { done: state.mealsPaid > 0 || state.libraryVisits > 0, text: '逛至单餐厅/便利店/知新图书馆' },
-    { done: playedSports, text: '操场体验篮球/乒乓球/羽毛球抛物线' },
-    { done: state.satAfternoon, text: '下午 14:00 数据结构 / 16:10 离散数学' },
-    { done: state.satEvening, text: '晚课 19:00 Linux与Git实践(501)' },
-    { done: state.dismissedShown, text: '晚间回 101 床铺入睡结算一天' }
-  ];
+  // Serene minimalist HUD: punch-card quest checklist is intentionally suppressed for open-world immersion!
+}
 
-  let foundCurrent = false;
-  elQuestList.innerHTML = '';
-  tasks.forEach((t) => {
-    const li = document.createElement('li');
-    let cls = 'quest-item';
-    let icon = '○';
-    if (t.done) {
-      cls += ' done';
-      icon = '✦';
-    } else if (!foundCurrent) {
-      cls += ' current';
-      icon = '◈';
-      foundCurrent = true;
-    }
-    li.className = cls;
-    li.textContent = `${icon} ${t.text}`;
-    elQuestList.appendChild(li);
+// ==================== NEW MODALS: FOUR-SEASON WARDROBE, ELEVATORS, LUCKIN COFFEE & 2F/4F PRINTERS ====================
+const elWardrobeModal = document.getElementById('wardrobe-modal');
+const elWardrobeGrid = document.getElementById('wardrobe-items-grid');
+const elWardrobeStatus = document.getElementById('wardrobe-status');
+const elElevatorModal = document.getElementById('elevator-modal');
+const elElevatorTitle = document.getElementById('elevator-modal-title');
+const elElevatorLed = document.getElementById('elevator-led-screen');
+const elElevatorGrid = document.getElementById('elevator-buttons-grid');
+const elLuckinModal = document.getElementById('luckin-modal');
+const elLuckinGrid = document.getElementById('luckin-items-grid');
+const elLuckinStatus = document.getElementById('luckin-status');
+const elPrinterModal = document.getElementById('printer-modal');
+const elPrinterTitle = document.getElementById('printer-modal-title');
+const elPrinterGrid = document.getElementById('printer-items-grid');
+const elPrinterStatus = document.getElementById('printer-status');
+
+let activeWardrobeFilter = 'all';
+function renderWardrobeItems() {
+  if (!elWardrobeGrid) return;
+  elWardrobeGrid.innerHTML = '';
+  const list = SEASONAL_WARDROBE_OUTFITS.filter(
+    (o) => activeWardrobeFilter === 'all' || o.season === activeWardrobeFilter
+  );
+  list.forEach((outfit) => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = `vending-item-card ${state.currentOutfitId === outfit.id ? 'active-outfit' : ''}`.trim();
+    btn.innerHTML = `
+      <div class="outfit-season-badge">${outfit.seasonLabel}</div>
+      <div class="vending-item-icon">${outfit.icon}</div>
+      <div class="vending-item-name">${outfit.name}</div>
+      <div class="vending-item-price">${state.currentOutfitId === outfit.id ? '✅ 当前穿着' : '点击立即换穿'}</div>
+    `;
+    btn.addEventListener('click', () => {
+      sound.playBookPack();
+      swapPlayerOutfit(outfit);
+      renderWardrobeItems();
+      elWardrobeStatus.textContent = `✅ 已换上【${outfit.seasonLabel} · ${outfit.name}】（${outfit.desc}）！`;
+      showToast(`👕 已换装：【${outfit.name}】！`, 'success');
+    });
+    elWardrobeGrid.appendChild(btn);
   });
+}
+
+document.querySelectorAll('#wardrobe-season-tabs .season-tab').forEach((tab) => {
+  tab.addEventListener('click', () => {
+    document.querySelectorAll('#wardrobe-season-tabs .season-tab').forEach((t) => t.classList.remove('active'));
+    tab.classList.add('active');
+    activeWardrobeFilter = tab.dataset.season || 'all';
+    sound.playClick();
+    renderWardrobeItems();
+  });
+});
+
+function openWardrobeModal() {
+  state.pausedModal = true;
+  if (document.pointerLockElement) document.exitPointerLock();
+  renderWardrobeItems();
+  elWardrobeModal?.classList.remove('hidden');
+  sound.playClick();
+}
+function closeWardrobeModal() {
+  state.pausedModal = false;
+  elWardrobeModal?.classList.add('hidden');
+}
+document.getElementById('btn-close-wardrobe')?.addEventListener('click', closeWardrobeModal);
+document.getElementById('btn-open-wardrobe-hud')?.addEventListener('click', () => {
+  if (!state.started) return;
+  openWardrobeModal();
+});
+
+// Building Elevator System (理科楼 1F-5F & 山东大学图书馆 1F-4F)
+const ELEVATOR_SPECS = {
+  science: {
+    title: '🛗 理科楼电梯控制面板 (1F - 5F)',
+    floors: [
+      { f: 1, desc: '公共自习室 & 出口大厅', y: 0.0 },
+      { f: 2, desc: '大学物理与光学实验室', y: 4.0 },
+      { f: 3, desc: '嵌入式与机器人实验室', y: 8.0 },
+      { f: 4, desc: 'AI算力集群服务器机房', y: 12.0 },
+      { f: 5, desc: '501 / 502 专业课教室', y: 16.0 }
+    ],
+    arrive: (fy) => {
+      player.pos.set(144.9, fy, -41.4);
+      player.yaw = Math.PI; // Face South (+Z) into corridor!
+      player.pitch = -0.04;
+    }
+  },
+  library: {
+    title: '🛗 山东大学图书馆 · 中央电梯 (1F - 4F)',
+    floors: [
+      { f: 1, desc: '总大厅 · 瑞幸咖啡 · 选座阅览', y: 0.0 },
+      { f: 2, desc: '自然科学区 · 自助打印机', y: LIB_FLOOR_H * 1 },
+      { f: 3, desc: '计算机与人工智能文献区', y: LIB_FLOOR_H * 2 },
+      { f: 4, desc: '静音研讨区 · 自助打印机', y: LIB_FLOOR_H * 3 }
+    ],
+    arrive: (fy) => {
+      player.pos.set(161.8, fy, -126.0);
+      player.yaw = Math.PI / 2; // Face West (-X) out of central elevator passage!
+      player.pitch = -0.04;
+    }
+  }
+};
+
+function openElevatorModal(buildingKey, curFloor) {
+  const spec = ELEVATOR_SPECS[buildingKey];
+  if (!spec || !elElevatorModal) return;
+  state.pausedModal = true;
+  if (document.pointerLockElement) document.exitPointerLock();
+  elElevatorTitle.textContent = spec.title;
+  elElevatorLed.textContent = `LED FLOOR · ${curFloor}F`;
+  elElevatorGrid.innerHTML = '';
+
+  spec.floors.forEach((fl) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = `elevator-floor-btn ${fl.f === curFloor ? 'current-floor' : ''}`.trim();
+    b.innerHTML = `<span>${fl.f}F</span><small style="font-weight:600;opacity:0.78">${fl.desc}</small>`;
+    b.addEventListener('click', () => {
+      if (state.isSeated) standUpFromSeat();
+      if (state.ridingScooter) dismountScooter(true);
+      spec.arrive(fl.y);
+      closeElevatorModal();
+      sound.playBell();
+      showToast(`🛗 叮~ 电梯已平稳抵达 ${fl.f}F（${fl.desc}）`, 'success');
+    });
+    elElevatorGrid.appendChild(b);
+  });
+
+  elElevatorModal.classList.remove('hidden');
+  sound.playClick();
+}
+function closeElevatorModal() {
+  state.pausedModal = false;
+  elElevatorModal?.classList.add('hidden');
+}
+document.getElementById('btn-close-elevator')?.addEventListener('click', closeElevatorModal);
+
+// Luckin Coffee 1F Left Wing Menu
+const LUCKIN_DRINKS = [
+  { icon: '🥥', name: '招牌生椰拿铁 (热/冰)', price: 9.9, desc: '瑞幸王牌爆款，椰香浓郁提神！' },
+  { icon: '🥛', name: '北海道丝绒拿铁', price: 9.9, desc: '丝滑绵密奶香，自习幸福感拉满！' },
+  { icon: '🧊', name: '冰吸生椰拿铁', price: 9.9, desc: '清凉薄荷撞上椰香浓缩，瞬间清醒！' },
+  { icon: '🍊', name: '鲜萃橙C冰美式', price: 9.9, desc: '清爽果香美式，零负担赶走困意！' },
+  { icon: '🍫', name: '摩卡瑞纳冰', price: 11.9, desc: '浓郁可可冰沙顶奶油，超满足！' },
+  { icon: '🍰', name: '大福生巧提拉米苏', price: 6.5, desc: '图书馆下午茶绝配甜点~' }
+];
+function initLuckinUI() {
+  if (!elLuckinGrid) return;
+  elLuckinGrid.innerHTML = '';
+  LUCKIN_DRINKS.forEach((item) => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'vending-item-card';
+    btn.innerHTML = `
+      <div class="vending-item-icon">${item.icon}</div>
+      <div class="vending-item-name">${item.name}</div>
+      <div class="vending-item-price">🦌 券后 ¥${item.price.toFixed(1)}</div>
+    `;
+    btn.addEventListener('click', () => {
+      if (state.cardBalance < item.price) {
+        sound.playCardBeep(false);
+        elLuckinStatus.textContent = '⚠️ 校园卡余额不足！';
+        return;
+      }
+      state.cardBalance -= item.price;
+      state.mealsPaid++;
+      state.speedBuffTimer = 110;
+      state.hasLuckinCup = true;
+      attachPlayerLuckinCup();
+      sound.playCardBeep(true);
+      updateCardHUD();
+      elLuckinStatus.textContent = `✅ 取餐成功：【${item.name}】(-¥${item.price.toFixed(1)})！已握持瑞幸小蓝杯~`;
+      showToast(`🦌 瑞幸取餐：【${item.name}】！${item.desc}`, 'success');
+    });
+    elLuckinGrid.appendChild(btn);
+  });
+}
+initLuckinUI();
+
+function openLuckinModal() {
+  state.pausedModal = true;
+  if (document.pointerLockElement) document.exitPointerLock();
+  elLuckinModal?.classList.remove('hidden');
+  sound.playClick();
+}
+function closeLuckinModal() {
+  state.pausedModal = false;
+  elLuckinModal?.classList.add('hidden');
+}
+document.getElementById('btn-close-luckin')?.addEventListener('click', closeLuckinModal);
+
+// Library 2F & 4F Self-Service Laser Printer
+const PRINT_JOBS = [
+  { icon: '📑', name: '《数据结构与C语言》历年真题卷', price: 1.0, kp: 12 },
+  { icon: '📐', name: '《离散数学》图论与逻辑速记讲义', price: 0.8, kp: 10 },
+  { icon: '📄', name: 'IEEE / ACM 双栏学术论文文献打印', price: 1.5, kp: 15 },
+  { icon: '🪪', name: '个人实验报告与竞赛简历彩色激光打印', price: 1.2, kp: 8 }
+];
+function initPrinterUI() {
+  if (!elPrinterGrid) return;
+  elPrinterGrid.innerHTML = '';
+  PRINT_JOBS.forEach((job) => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'vending-item-card';
+    btn.innerHTML = `
+      <div class="vending-item-icon">${job.icon}</div>
+      <div class="vending-item-name">${job.name}</div>
+      <div class="vending-item-price">🖨️ 刷卡打印 ¥${job.price.toFixed(1)}</div>
+    `;
+    btn.addEventListener('click', () => {
+      if (state.cardBalance < job.price) {
+        sound.playCardBeep(false);
+        elPrinterStatus.textContent = '⚠️ 校园卡余额不足！';
+        return;
+      }
+      state.cardBalance -= job.price;
+      state.knowledgePoints += job.kp;
+      sound.playBookPack();
+      updateCardHUD();
+      elPrinterStatus.textContent = `✅ 激光打印完成：【${job.name}】(-¥${job.price.toFixed(1)})，温热的 A4 纸张已出纸！`;
+      showToast(`🖨️ 打印完成：拿到了【${job.name}】！`, 'success');
+    });
+    elPrinterGrid.appendChild(btn);
+  });
+}
+initPrinterUI();
+
+function openPrinterModal(floorNum = 2) {
+  state.pausedModal = true;
+  if (document.pointerLockElement) document.exitPointerLock();
+  if (elPrinterTitle) elPrinterTitle.textContent = `🖨️ 山东大学图书馆 ${floorNum}F · 自助刷卡文印一体机`;
+  elPrinterModal?.classList.remove('hidden');
+  sound.playClick();
+}
+function closePrinterModal() {
+  state.pausedModal = false;
+  elPrinterModal?.classList.add('hidden');
+}
+document.getElementById('btn-close-printer')?.addEventListener('click', closePrinterModal);
+
+// Player [V] Fighting / Sparring Action
+function triggerPlayerPunch() {
+  if (!state.started || state.pausedModal || state.isSeated) return;
+  if (state.ridingScooter) dismountScooter(true);
+  state.punchTimer = 0.48;
+  sound.playBookPack();
+  playerAvatar.userData.playAnim?.('Brawl', 0.08, 1.35);
+
+  const res = npcManager.throwPunchAtNearest(player.pos, player.yaw, (attackerName, pushX, pushZ) => {
+    // Counter-punch knockback from feisty NPC!
+    const nx = player.pos.x + pushX * 0.45;
+    const nz = player.pos.z + pushZ * 0.45;
+    if (!collidesAt(nx, player.pos.y, nz)) {
+      player.pos.x = nx;
+      player.pos.z = nz;
+    }
+    sound.playLock();
+    showToast(`💥 哎哟！【${attackerName}】反手回敬了你一拳！（按 V 继续反击或跑开）`, 'warn');
+  });
+  showToast(res.msg, res.hit ? 'success' : 'info');
 }
 
 // ==================== SHOPS: FACE VENDING MACHINE & BLUE-DEER CONVENIENCE KIOSK ====================
@@ -679,7 +961,7 @@ function updateCosmicIntro(dt) {
     const camY = THREE.MathUtils.lerp(145, player.eyeHeight + 0.6, ease);
     const camZ = THREE.MathUtils.lerp(18, player.pos.z, ease);
     camera.position.set(camX, camY, camZ);
-    camera.lookAt(-32.2, THREE.MathUtils.lerp(6, 1.1, ease), 96.6);
+    camera.lookAt(-33.6, THREE.MathUtils.lerp(6, 1.1, ease), 94.6);
 
     elCosmicSub.textContent = '🌠 穿越冬日云层 · 降落山大 1号学生公寓 101室...';
     if (t > 3.25) elCosmicFlash.style.opacity = '0.92';
@@ -701,9 +983,12 @@ function updateCosmicIntro(dt) {
       updateQuestUI();
       updateCardHUD();
       showToast(
-        '🌅 07:00 降落成功！可看【全天课表】自由选时段、骑共享小电驴、逛知新图书馆，或直接点【操场球类】打球！',
-        'success'
+        '🌅 欢迎来到高自由度山大校园！寝室衣柜可换夏/秋/冬装，沿理科楼往前就是四层主图书馆（刷脸进门·1F瑞幸·电梯·打印）~',
+        'info'
       );
+      setTimeout(() => {
+        document.getElementById('bottom-key-hint')?.classList.add('faded-hint');
+      }, 8500);
     }
   }
 }
@@ -764,6 +1049,10 @@ elBtnQuickSports?.addEventListener('click', () => {
     closeNotesModal();
     closeKioskModal();
     closeFaceVendingModal();
+    closeWardrobeModal();
+    closeElevatorModal();
+    closeLuckinModal();
+    closePrinterModal();
   }
   if (state.isSeated) standUpFromSeat();
   if (state.ridingScooter) dismountScooter(true);
@@ -840,7 +1129,11 @@ function standUpFromSeat() {
   world.refs.classroomDeskKit.visible = false;
   elBtnStandUp.classList.add('hidden');
   if (state.activeSeat) {
-    player.pos.set(state.activeSeat.seatPos.x - 0.55, 16.0, state.activeSeat.seatPos.z);
+    if (state.activeSeat.isLibrarySeat) {
+      player.pos.set(state.activeSeat.seatPos.x, state.activeSeat.seatPos.y, state.activeSeat.seatPos.z + 0.55);
+    } else {
+      player.pos.set(state.activeSeat.seatPos.x - 0.55, 16.0, state.activeSeat.seatPos.z);
+    }
   }
   playerAvatar.visible = state.thirdPerson;
   showToast('🚶 已从座位站起！可与同学交流、换教室，或下楼逛校园', 'info');
@@ -932,6 +1225,77 @@ function triggerInteraction(target) {
     case 'wash':
       performQuickWash();
       break;
+
+    case 'dormWardrobe':
+      openWardrobeModal();
+      break;
+
+    case 'buildingElevator':
+      openElevatorModal(target.elevatorBuilding || 'science', target.currentFloor || 1);
+      break;
+
+    case 'libraryFaceGate':
+      if (!state.swipedLibraryFace) {
+        state.swipedLibraryFace = true;
+        world.refs.sduLibrary.libFaceGateCollider.enabled = false;
+        sound.playFaceScan();
+        showToast('😊 滴！人脸识别通过：1号同学，欢迎进入山东大学图书馆（左转1F瑞幸，直行中央电梯，中左大楼梯）！', 'success');
+      } else {
+        showToast('✅ 刷脸闸机已开启，请直接入馆！', 'info');
+      }
+      break;
+
+    case 'luckinCoffee':
+      openLuckinModal();
+      break;
+
+    case 'librarySeatKiosk': {
+      const fNum = target.floorNum || 1;
+      const floorSeats = world.refs.sduLibrary.libraryStudySeats.filter((s) => s.floorNum === fNum);
+      const chosen = floorSeats[Math.floor(Math.random() * Math.max(1, floorSeats.length))];
+      sound.playCardBeep(true);
+      if (chosen) {
+        state.reservedLibSeatNo = chosen.seatNo;
+        world.refs.sduLibrary.libraryStudySeats.forEach((s) => {
+          s.mesh.material.color.setHex(s.seatNo === chosen.seatNo ? 0x4ade80 : 0x38bdf8);
+        });
+        showToast(`💳 刷卡选座成功！已为你分配【${fNum}F · ${chosen.seatNo}号绿色亮灯座位】，走过去点击即可入座自习！`, 'success');
+      }
+      break;
+    }
+
+    case 'librarySeat': {
+      if (state.ridingScooter) dismountScooter(true);
+      if (playgroundSports.getActiveMode()) playgroundSports.exitSport(true);
+      const lSeat = target.libSeatData;
+      state.isSeated = true;
+      state.activeSeat = { ...lSeat, isLibrarySeat: true };
+      state.libraryVisits++;
+      state.knowledgePoints += 12;
+      world.refs.classroomDeskKit.position.copy(lSeat.deskPos);
+      world.refs.deskLaptop.visible = true;
+      world.refs.deskBook.visible = true;
+      world.refs.classroomDeskKit.visible = true;
+      playerAvatar.visible = false;
+      player.pos.copy(lSeat.seatPos);
+      player.yaw = lSeat.lookYaw ?? 0;
+      player.pitch = -0.08;
+      elBtnStandUp.classList.remove('hidden');
+      sound.playClick();
+      showToast(`📖 已在山东大学图书馆 ${lSeat.floorNum}F（${lSeat.seatNo}号座）静心自习（按空格或右上角【站起】离开）`, 'success');
+      break;
+    }
+
+    case 'libraryPrinter':
+      openPrinterModal(target.floorNum || 2);
+      break;
+
+    case 'npcBrawlMediate': {
+      sound.playClick();
+      const msg = npcManager.mediateBrawl();
+      showToast(msg, 'success');
+      break;
+    }
 
     case 'dormBed':
       if (state.gameMinutes >= 1110) {
@@ -1253,6 +1617,22 @@ window.addEventListener('keydown', (e) => {
     return;
   }
 
+  if (e.code === 'KeyV') {
+    triggerPlayerPunch();
+    return;
+  }
+
+  if (e.code === 'KeyC') {
+    toggleCameraMode();
+    return;
+  }
+
+  if (e.code === 'Space' && state.isSeated && state.activeSeat?.isLibrarySeat) {
+    e.preventDefault();
+    standUpFromSeat();
+    return;
+  }
+
   if (e.code === 'KeyF') {
     if (state.ridingScooter) {
       dismountScooter(false);
@@ -1272,12 +1652,10 @@ window.addEventListener('keydown', (e) => {
         player.pos.x - world.refs.sensorPos.x,
         player.pos.z - world.refs.sensorPos.y
       );
-      if (!state.swipedGate && player.pos.x > -12 && player.pos.x < -5 && distPad <= 1.65) {
+      if (!state.swipedGate && player.pos.x > -12 && player.pos.x < -5 && distPad <= 1.85) {
         triggerInteraction({ id: 'gateReader' });
       }
     }
-  } else if (e.code === 'KeyV') {
-    toggleCameraMode();
   }
 });
 
@@ -1349,7 +1727,12 @@ window.addEventListener('mouseup', (e) => {
       return;
     }
     if (renderer.domElement.requestPointerLock) {
-      renderer.domElement.requestPointerLock();
+      try {
+        const lockPromise = renderer.domElement.requestPointerLock();
+        if (lockPromise && typeof lockPromise.catch === 'function') {
+          lockPromise.catch(() => {});
+        }
+      } catch (_) {}
     }
   }
 });
@@ -1411,24 +1794,24 @@ function updateHoverInteractable() {
       !target &&
       !state.lockedDoor &&
       player.pos.z >= 103.5 &&
-      player.pos.z < 105.6 &&
-      Math.abs(player.pos.x - -28.4) < 1.6
+      player.pos.z < 106.4 &&
+      Math.abs(player.pos.x - -28.65) < 1.8
     ) {
       target = world.interactables.find((it) => it.id === 'dormRoomDoor');
     }
 
-    if (player.pos.x > -12 && player.pos.x < -4.8 && player.pos.z > 100.5 && player.pos.z < 109.5) {
+    if (player.pos.x > -12 && player.pos.x < -4.8 && player.pos.z > 100.3 && player.pos.z < 111.7) {
       const distPad = Math.hypot(
         player.pos.x - world.refs.sensorPos.x,
         player.pos.z - world.refs.sensorPos.y
       );
-      if (!state.swipedGate && distPad <= 1.65) {
+      if (!state.swipedGate && distPad <= 1.85) {
         target = world.interactables.find((it) => it.id === 'gateReader');
       } else if (
         state.swipedGate &&
         !state.pushedMainDoor &&
-        player.pos.x > -6.6 &&
-        Math.abs(player.pos.z - 105.0) < 1.8
+        player.pos.x > -6.8 &&
+        Math.abs(player.pos.z - 106.0) < 2.2
       ) {
         target = world.interactables.find((it) => it.id === 'dormMainDoor');
       }
@@ -1558,7 +1941,10 @@ function updatePlayerMovement(dt) {
     player.avatarYaw = lerpAngle(player.avatarYaw, Math.atan2(vx, vz), Math.min(1, dt * 12));
     playerAvatar.rotation.y = player.avatarYaw;
 
-    if (state.ridingScooter) {
+    if (state.punchTimer > 0) {
+      state.punchTimer -= dt;
+      playerAvatar.userData.playAnim?.('Brawl', 0.1, 1.35);
+    } else if (state.ridingScooter) {
       playerAvatar.userData.playAnim?.('Idle', 0.2, 1.0);
     } else if (isRunning) {
       playerAvatar.userData.playAnim?.('Run', 0.18, speed / 5.15);
@@ -1567,7 +1953,12 @@ function updatePlayerMovement(dt) {
     }
   } else {
     playerAvatar.position.copy(player.pos);
-    playerAvatar.userData.playAnim?.('Idle', 0.22, 1.0);
+    if (state.punchTimer > 0) {
+      state.punchTimer -= dt;
+      playerAvatar.userData.playAnim?.('Brawl', 0.1, 1.35);
+    } else {
+      playerAvatar.userData.playAnim?.(state.hasLuckinCup ? 'Phone' : 'Idle', 0.22, 1.0);
+    }
   }
 
   // Keep mounted electric scooter smoothly aligned under player (-X front basket points along travel yaw!)
@@ -1584,15 +1975,15 @@ function updatePlayerMovement(dt) {
     updateQuestUI();
   }
 
-  // Gate sensor pad auto-induction
+  // Gate sensor pad auto-induction (Dorm 1 + SDU Library AI Face-Scan Turnstile!)
   if (!state.swipedGate && player.pos.x > -12 && player.pos.x < -5.2) {
     const distPad = Math.hypot(
       player.pos.x - world.refs.sensorPos.x,
       player.pos.z - world.refs.sensorPos.y
     );
-    if (distPad <= 1.55) {
+    if (distPad <= 1.65) {
       state.gateStandTimer = (state.gateStandTimer || 0) + dt;
-      if (state.gateStandTimer >= 0.32) {
+      if (state.gateStandTimer >= 0.28) {
         triggerInteraction({ id: 'gateReader' });
       }
     } else {
@@ -1600,8 +1991,17 @@ function updatePlayerMovement(dt) {
     }
   }
 
-  if (player.pos.x >= 142 && player.pos.y >= 15.5) {
+  if (!state.swipedLibraryFace && player.pos.y < 1.5 && player.pos.x > 143.0 && player.pos.x < 149.0) {
+    const fg = world.refs.sduLibrary.faceGatePos;
+    if (Math.hypot(player.pos.x - fg.x, player.pos.z - fg.y) <= 2.35) {
+      triggerInteraction({ id: 'libraryFaceGate' });
+    }
+  }
+
+  if (player.pos.x >= 142 && player.pos.y >= 15.5 && player.pos.z > -84) {
     elClassControls.classList.remove('hidden');
+  } else if (!state.isSeated) {
+    elClassControls.classList.add('hidden');
   }
 
   const jumpOffset = playgroundSports.getCameraJumpOffset();
@@ -1732,6 +2132,41 @@ function updateWorldAnimations(dt) {
     state.pushedMainDoor ? -Math.PI * 0.55 : 0,
     Math.min(1, dt * 7)
   );
+
+  // Animate SDU Library AI Face-Recognition Turnstile Flaps
+  const sduLib = world.refs.sduLibrary;
+  if (sduLib) {
+    sduLib.libGateFlapL.rotation.y = THREE.MathUtils.lerp(
+      sduLib.libGateFlapL.rotation.y,
+      state.swipedLibraryFace ? -Math.PI * 0.52 : 0,
+      Math.min(1, dt * 9)
+    );
+    sduLib.libGateFlapR.rotation.y = THREE.MathUtils.lerp(
+      sduLib.libGateFlapR.rotation.y,
+      state.swipedLibraryFace ? Math.PI * 0.52 : 0,
+      Math.min(1, dt * 9)
+    );
+  }
+
+  // Smoothly slide open stainless-steel Elevator Doors whenever player approaches within 3.6m!
+  const allElevDoors = [
+    ...(world.refs.scienceElevatorDoors || []).map((d) => ({ ...d, wx: 144.9, wz: -39.24, wy: (d.floor - 1) * 4.0 })),
+    ...(sduLib?.libraryElevatorDoors || []).map((d) => ({ ...d, wx: 164.1, wz: -126.0, wy: (d.floor - 1) * LIB_FLOOR_H }))
+  ];
+  for (let i = 0; i < allElevDoors.length; i++) {
+    const ed = allElevDoors[i];
+    const near =
+      Math.abs(player.pos.y - ed.wy) < 1.8 &&
+      Math.hypot(player.pos.x - ed.wx, player.pos.z - ed.wz) < 3.8;
+    const targetShift = near ? 0.72 : 0.0;
+    if (ed.axis === 'x') {
+      ed.doorL.position.x = THREE.MathUtils.lerp(ed.doorL.position.x, ed.closedXLeft - targetShift, Math.min(1, dt * 7));
+      ed.doorR.position.x = THREE.MathUtils.lerp(ed.doorR.position.x, ed.closedXRight + targetShift, Math.min(1, dt * 7));
+    } else {
+      ed.doorL.position.z = THREE.MathUtils.lerp(ed.doorL.position.z, ed.closedZLeft - targetShift, Math.min(1, dt * 7));
+      ed.doorR.position.z = THREE.MathUtils.lerp(ed.doorR.position.z, ed.closedZRight + targetShift, Math.min(1, dt * 7));
+    }
+  }
 
   world.refs.sensorPadMat.opacity = 0.35 + Math.sin(state.elapsed * 4.5) * 0.16;
 
@@ -1878,28 +2313,9 @@ function updateTimeSystem(dt) {
   elClock.textContent = info.clockText;
   elPhase.textContent = info.slot.label;
   elLocation.textContent = world.getLocationLabel(player.pos.x, player.pos.y, player.pos.z);
-
-  if (state.gameMinutes >= 720 && state.gameMinutes < 740 && !state.noonToastShown) {
-    state.noonToastShown = true;
-    updateQuestUI();
-    showToast('🎉 12:00 午休啦！可去至单餐厅午餐、操场打篮球/乒乓球/羽毛球，14:00 501上《数据结构》！', 'success');
-  }
-  if (state.gameMinutes >= 1080 && state.gameMinutes < 1100 && !state.afternoonToastShown) {
-    state.afternoonToastShown = true;
-    updateQuestUI();
-    showToast('🌇 18:00 下午下课啦！冬日晚霞超美，19:00 理科楼 501 还有《Linux与Git实践》晚课哦！', 'info');
-  }
-  if (state.gameMinutes >= 1250 && state.gameMinutes < 1270 && !state.eveningToastShown) {
-    state.eveningToastShown = true;
-    updateQuestUI();
-    showToast('🌙 20:50 全天 10 节课全部结束！路灯已亮起，夜游校园后可回 101 寝室床铺入睡结算~', 'success');
-  }
-  if (state.gameMinutes >= 1350 && !state.dismissedShown) {
-    openDaySummaryModal();
-  }
 }
 
-// ==================== CIRCULAR ICE-CRYSTAL COMPASS RENDERER ====================
+// ==================== SERENE MINI-COMPASS RENDERER (WITH EXTENDED LIBRARY AVENUE!) ====================
 function renderMinimap() {
   const ctx = minimapCtx;
   const W = minimapCanvas.width;
@@ -1914,83 +2330,59 @@ function renderMinimap() {
   ctx.arc(cx, cy, rad, 0, Math.PI * 2);
   ctx.clip();
 
-  const bgGrad = ctx.createRadialGradient(cx, cy, 10, cx, cy, rad);
-  bgGrad.addColorStop(0, 'rgba(15, 32, 64, 0.84)');
-  bgGrad.addColorStop(1, 'rgba(10, 18, 36, 0.94)');
+  const bgGrad = ctx.createRadialGradient(cx, cy, 8, cx, cy, rad);
+  bgGrad.addColorStop(0, 'rgba(15, 28, 54, 0.76)');
+  bgGrad.addColorStop(1, 'rgba(10, 18, 34, 0.88)');
   ctx.fillStyle = bgGrad;
   ctx.fillRect(0, 0, W, H);
 
-  ctx.strokeStyle = 'rgba(125, 211, 252, 0.14)';
-  ctx.lineWidth = 1;
-  [rad * 0.36, rad * 0.68].forEach((r) => {
-    ctx.beginPath();
-    ctx.arc(cx, cy, r, 0, Math.PI * 2);
-    ctx.stroke();
-  });
-
   function toMap(wx, wz) {
-    const mx = ((wx + 38) / 217) * (W - 28) + 14;
-    const my = ((wz + 92) / 214) * (H - 28) + 14;
+    const mx = ((wx + 52) / 256) * (W - 26) + 13;
+    const my = ((wz + 178) / 316) * (H - 26) + 13;
     return [mx, my];
   }
 
-  ctx.strokeStyle = 'rgba(148, 163, 184, 0.55)';
-  ctx.lineWidth = 6;
+  ctx.strokeStyle = 'rgba(148, 163, 184, 0.5)';
+  ctx.lineWidth = 4.5;
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
   ctx.beginPath();
   const [x0, y0] = toMap(0, 112);
   const [x1, y1] = toMap(0, 0);
   const [x2, y2] = toMap(130, 0);
-  const [x3, y3] = toMap(130, -85);
+  const [x3, y3] = toMap(130, -152);
   ctx.moveTo(x0, y0);
-  ctx.lineTo(x1, y1 + 8);
-  ctx.quadraticCurveTo(x1, y1, x1 + 8, y1);
-  ctx.lineTo(x2 - 8, y2);
-  ctx.quadraticCurveTo(x2, y2, x2, y2 - 8);
+  ctx.lineTo(x1, y1);
+  ctx.lineTo(x2, y2);
   ctx.lineTo(x3, y3);
   ctx.stroke();
 
   const [rx1, ry1] = toMap(10, -19);
   const [rx2, ry2] = toMap(112, -19);
-  ctx.strokeStyle = '#38bdf8';
-  ctx.lineWidth = 4.5;
+  ctx.strokeStyle = 'rgba(56, 189, 248, 0.75)';
+  ctx.lineWidth = 3.2;
   ctx.beginPath();
   ctx.moveTo(rx1, ry1);
-  ctx.bezierCurveTo((rx1 + rx2) * 0.35, ry1 - 4, (rx1 + rx2) * 0.65, ry1 + 4, rx2, ry2);
+  ctx.lineTo(rx2, ry2);
   ctx.stroke();
 
-  [38, 82].forEach((bx) => {
-    const [bmx, bmy] = toMap(bx, -19);
-    ctx.fillStyle = '#f8fafc';
-    ctx.beginPath();
-    ctx.arc(bmx, bmy, 3.0, 0, Math.PI * 2);
-    ctx.fill();
-  });
-
-  function drawNode(wx, wz, r, color, label, offY = -7) {
+  function drawNode(wx, wz, r, color, label, offY = -6) {
     const [lx, ly] = toMap(wx, wz);
     ctx.fillStyle = color;
     ctx.beginPath();
     ctx.arc(lx, ly, r, 0, Math.PI * 2);
     ctx.fill();
-    ctx.strokeStyle = 'rgba(255,255,255,0.65)';
-    ctx.lineWidth = 1.2;
-    ctx.stroke();
-
-    ctx.fillStyle = '#e0f2fe';
-    ctx.font = '600 9px "PingFang SC", sans-serif';
+    ctx.fillStyle = 'rgba(224, 242, 254, 0.92)';
+    ctx.font = '600 8.5px "PingFang SC", sans-serif';
     ctx.textAlign = 'center';
     ctx.fillText(label, lx, ly + offY);
   }
 
-  drawNode(-20, 103, 5.0, '#3b82f6', '1栋', -8);
-  drawNode(-22, -3, 5.0, '#ef4444', '餐厅', -8);
-  drawNode(15, 11, 4.2, '#0ea5e9', '便利店', 12);
-  drawNode(60, -44, 5.6, '#eab308', '知新馆', -8);
-  drawNode(58, 30, 5.8, '#10b981', '田径场', 14);
-  drawNode(108, 30, 5.2, '#f97316', '球类区', 14);
-  drawNode(156, -60, 6.4, '#22c55e', '理科楼', -9);
+  drawNode(-22, 102, 3.8, '#3b82f6', '1栋', -6);
+  drawNode(-22, -3, 3.8, '#ef4444', '餐厅', -6);
+  drawNode(58, 30, 4.2, '#10b981', '操场', 11);
+  drawNode(156, -60, 4.2, '#22c55e', '理科楼', 10);
+  drawNode(160, -126, 4.6, '#f59e0b', '图书馆', -6);
 
   const [px, py] = toMap(player.pos.x, player.pos.z);
   ctx.save();
@@ -1999,19 +2391,16 @@ function renderMinimap() {
   const fz = -Math.cos(player.yaw);
   ctx.rotate(Math.atan2(fz, fx));
 
-  const coneGrad = ctx.createRadialGradient(0, 0, 1, 0, 0, 22);
-  coneGrad.addColorStop(0, 'rgba(253, 224, 71, 0.55)');
-  coneGrad.addColorStop(1, 'rgba(253, 224, 71, 0)');
-  ctx.fillStyle = coneGrad;
+  ctx.fillStyle = 'rgba(253, 224, 71, 0.35)';
   ctx.beginPath();
   ctx.moveTo(0, 0);
-  ctx.arc(0, 0, 22, -0.45, 0.45);
+  ctx.arc(0, 0, 16, -0.45, 0.45);
   ctx.closePath();
   ctx.fill();
 
   ctx.fillStyle = '#fde047';
   ctx.beginPath();
-  ctx.arc(0, 0, 3.8, 0, Math.PI * 2);
+  ctx.arc(0, 0, 3.2, 0, Math.PI * 2);
   ctx.fill();
   ctx.restore();
 

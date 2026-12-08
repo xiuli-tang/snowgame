@@ -242,14 +242,25 @@ function isZoneOccluded(gx, gy, gz, px, py, pz) {
     if (d2 > 38 * 38) return true;
   }
 
-  // 3. Dorm 1 inner corridor & Room 101 (x in [-35.8, -12.1], z in [95.6, 106.6])
-  const objInDorm1Hall = gx >= -35.8 && gx <= -12.1 && gz >= 95.6 && gz <= 106.6;
-  const playerInDorm1 = px >= -36.5 && px <= -3.5 && pz >= 94.5 && pz <= 110.5;
+  // 3. Enlarged Dorm 1 inner corridor & Room 101 (x in [-39.2, -12.1], z in [93.1, 108.7])
+  const objInDorm1Hall = gx >= -39.2 && gx <= -12.1 && gz >= 93.1 && gz <= 108.7;
+  const playerInDorm1 = px >= -39.8 && px <= -3.5 && pz >= 92.2 && pz <= 112.5;
   if (objInDorm1Hall && !playerInDorm1) return true;
-  if (!objInDorm1Hall && px < -26.4 && pz > 95.5 && pz < 103.5) {
-    // Player is inside Room 101: cull outdoor characters beyond Dorm 1 window sightline
+  if (!objInDorm1Hall && px < -26.0 && pz > 93.1 && pz < 103.5) {
     const d2 = (gx - px) * (gx - px) + (gz - pz) * (gz - pz);
     if (d2 > 28 * 28) return true;
+  }
+
+  // 4. 4-Story SDU Main Library interior (x in [144.3, 178.0], z in [-152.0, -100.0])
+  const objInSduLib = gx >= 144.3 && gx <= 178.0 && gz >= -152.0 && gz <= -100.0;
+  const playerInSduLib = px >= 138.0 && px <= 179.0 && pz >= -153.5 && pz <= -98.5;
+  if (objInSduLib) {
+    if (!playerInSduLib) return true;
+    // Multi-floor slab occlusion (LIB_FLOOR_H = 4.2m)
+    if (Math.abs(gy - py) > 4.7) return true;
+  } else if (playerInSduLib && px >= 145.5) {
+    const d2 = (gx - px) * (gx - px) + (gz - pz) * (gz - pz);
+    if (d2 > 38 * 38) return true;
   }
 
   return false;
