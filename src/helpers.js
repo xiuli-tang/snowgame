@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
+import { attachGlbToGroup } from './modelLoader.js';
 
 export { RoundedBoxGeometry };
 
@@ -377,12 +378,16 @@ export function createCampusStreetLamp() {
   pole.castShadow = true;
   group.add(pole);
 
-  // Bell shade + glowing warm bulb
+  // Bell shade + glowing warm bulb + night streetlamp PointLight
   const shade = new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.22, 14), ironMat);
   shade.position.set(0, 4.46, 1.15);
   const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.14, 12, 12), glowMat);
   bulb.position.set(0, 4.32, 1.15);
-  group.add(shade, bulb);
+  const lampLight = new THREE.PointLight(0xffdfa0, 0.0, 18, 1.6);
+  lampLight.position.set(0, 4.15, 1.15);
+  group.add(shade, bulb, lampLight);
+  group.userData.lampLight = lampLight;
+  group.userData.bulbMat = glowMat;
 
   return group;
 }
@@ -493,270 +498,143 @@ export function createCurvedChairMesh(seatColor = 0x3b82f6) {
 }
 
 /**
- * Build an organic sculpted Snow Pine Tree with soft shadows
+ * High-detail Meshy 3D Winter Snow Pine Tree (.glb)
  */
 export function createSnowPineTree(scale = 1) {
   const group = new THREE.Group();
+  attachGlbToGroup(group, 'snow_pine.glb', {
+    scale,
+    rotationY: ((scale * 137.5) % 360) * (Math.PI / 180)
+  });
+  return group;
+}
 
-  const trunkMat = new THREE.MeshStandardMaterial({ color: 0x5c4033, roughness: 0.9 });
-  const pineMat = new THREE.MeshStandardMaterial({ color: 0x1d5b40, roughness: 0.8 });
-  const snowMat = new THREE.MeshStandardMaterial({ color: 0xf6faff, roughness: 0.85 });
+export const MALE_STUDENT_MODELS = [
+  'cs_male.glb',
+  'athlete_male.glb',
+  'hoodie_male.glb',
+  'coat_male.glb'
+];
 
-  const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.32, 1.9, 10), trunkMat);
-  trunk.position.y = 0.95;
-  trunk.castShadow = true;
-  group.add(trunk);
+export const FEMALE_STUDENT_MODELS = [
+  'female_student.glb',
+  'puffer_female.glb',
+  'sporty_female.glb'
+];
 
-  const layers = [
-    { y: 2.1, r: 1.6, h: 1.95 },
-    { y: 3.25, r: 1.28, h: 1.75 },
-    { y: 4.3, r: 0.92, h: 1.5 },
-    { y: 5.15, r: 0.55, h: 1.1 }
-  ];
+export const ALL_STUDENT_MODELS = [
+  'cs_male.glb',
+  'female_student.glb',
+  'athlete_male.glb',
+  'puffer_female.glb',
+  'hoodie_male.glb',
+  'sporty_female.glb',
+  'coat_male.glb'
+];
 
-  layers.forEach((l, idx) => {
-    const foliage = new THREE.Mesh(new THREE.ConeGeometry(l.r, l.h, 12), pineMat);
-    foliage.position.y = l.y;
-    foliage.rotation.y = idx * 0.4;
-    foliage.castShadow = true;
-    foliage.receiveShadow = true;
-    group.add(foliage);
+export const PET_SPECIES_MODELS = {
+  orange_cat: 'sdu_cat.glb',
+  tuxedo_cat: 'tuxedo_cat.glb',
+  calico_cat: 'calico_cat.glb',
+  shiba_dog: 'shiba_dog.glb',
+  corgi_dog: 'corgi_dog.glb'
+};
 
-    const snowCap = new THREE.Mesh(new THREE.ConeGeometry(l.r * 0.93, l.h * 0.46, 12), snowMat);
-    snowCap.position.y = l.y + l.h * 0.28;
-    snowCap.rotation.y = idx * 0.4;
-    group.add(snowCap);
+let autoVariantCounter = 0;
+
+/**
+ * High-detail Rigged 3D Character (.glb) with Natural Upright Standing & Zero-Clipping Seated Poses
+ * Supports all 11 distinct rigged human models!
+ */
+export function createPersonMesh({
+  model = null,
+  variant = null,
+  hairStyle = 0,
+  gender = null,
+  isTeacher = false,
+  isChef = false,
+  isGuard = false,
+  isSeated = false,
+  phaseOffset = undefined
+} = {}) {
+  const group = new THREE.Group();
+
+  let modelFile = model;
+  if (!modelFile) {
+    if (isChef) {
+      modelFile = 'cafeteria_chef.glb';
+    } else if (isGuard) {
+      modelFile = 'security_guard.glb';
+    } else if (isTeacher) {
+      modelFile = gender === 'female' ? 'teacher_female.glb' : 'cs_professor.glb';
+    } else if (typeof variant === 'string' && variant.endsWith('.glb')) {
+      modelFile = variant;
+    } else {
+      const idx = typeof variant === 'number' ? Math.abs(variant) : autoVariantCounter++;
+      if (gender === 'female') {
+        modelFile = FEMALE_STUDENT_MODELS[idx % FEMALE_STUDENT_MODELS.length];
+      } else if (gender === 'male') {
+        modelFile = MALE_STUDENT_MODELS[idx % MALE_STUDENT_MODELS.length];
+      } else if (hairStyle === 1) {
+        modelFile = FEMALE_STUDENT_MODELS[idx % FEMALE_STUDENT_MODELS.length];
+      } else {
+        modelFile = ALL_STUDENT_MODELS[idx % ALL_STUDENT_MODELS.length];
+      }
+    }
+  }
+
+  attachGlbToGroup(group, modelFile, {
+    initialClip: isSeated ? 'Sit' : 'Idle',
+    hitBox: isSeated ? [0.64, 1.38, 0.68] : [0.64, 1.78, 0.56],
+    phaseOffset: phaseOffset ?? Math.random() * 3.2
   });
 
-  group.scale.setScalar(scale);
+  group.userData.modelFile = modelFile;
+  group.userData.naturalWalkSpeed = modelFile.includes('female') ? 1.34 : 1.44;
+  group.userData.naturalRunSpeed = modelFile.includes('female') ? 4.75 : 5.15;
+
+  // Compatibility dummy pivots in case any external caller reads userData.parts
+  const dummy = () => ({ rotation: { x: 0, y: 0, z: 0 }, position: { x: 0, y: 0, z: 0 } });
+  group.userData.parts = {
+    leftLeg: dummy(),
+    rightLeg: dummy(),
+    leftArm: dummy(),
+    rightArm: dummy(),
+    head: dummy()
+  };
+
   return group;
 }
 
 /**
- * Refined stylized 3D character mesh (smooth capsule limbs, winter coat, scarf, hair styles, shoes & joint pivots)
+ * High-detail Rigged Quadruped SDU Campus Pet (.glb) — Cats & Dogs!
+ * Species: 'orange_cat' | 'tuxedo_cat' | 'calico_cat' | 'shiba_dog' | 'corgi_dog'
+ * Clips: Idle, Cute, Walk (+ Run for dogs)
  */
-export function createPersonMesh({
-  coatColor = 0x2563eb,
-  scarfColor = 0xef4444,
-  pantsColor = 0x1e293b,
-  hairColor = 0x1f2937,
-  hairStyle = 0,
-  hasBackpack = true,
-  hasGlasses = false,
-  isTeacher = false,
-  isChef = false,
-  isSeated = false
+export function createCampusPetMesh({
+  species = 'orange_cat',
+  initialClip = 'Idle',
+  scale = undefined,
+  phaseOffset = undefined
 } = {}) {
   const group = new THREE.Group();
+  const modelFile = PET_SPECIES_MODELS[species] || 'sdu_cat.glb';
+  const isDog = species.includes('dog');
+  const finalScale = scale ?? (isDog ? 1.06 : 1.15);
 
-  const skinMat = new THREE.MeshStandardMaterial({ color: 0xffe2c6, roughness: 0.7 });
-  const blushMat = new THREE.MeshBasicMaterial({ color: 0xfda4af });
-  const coatMat = new THREE.MeshStandardMaterial({ color: isChef ? 0xf8fafc : coatColor, roughness: 0.65 });
-  const trimMat = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.7 });
-  const scarfMat = new THREE.MeshStandardMaterial({ color: scarfColor, roughness: 0.75 });
-  const pantsMat = new THREE.MeshStandardMaterial({ color: pantsColor, roughness: 0.8 });
-  const shoeMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.6 });
-  const soleMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.7 });
-  const hairMat = new THREE.MeshStandardMaterial({ color: hairColor, roughness: 0.75 });
-  const bagMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.65 });
-  const bagPocketMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.65 });
-
-  function makeLeg(xOffset) {
-    const pivot = new THREE.Group();
-    if (isSeated) {
-      pivot.position.set(xOffset, 0.48, 0.02);
-      const thigh = new THREE.Mesh(new THREE.CapsuleGeometry(0.085, 0.28, 6, 10), pantsMat);
-      thigh.rotation.x = Math.PI / 2;
-      thigh.position.set(0, 0.0, 0.16);
-      pivot.add(thigh);
-
-      const calf = new THREE.Mesh(new THREE.CapsuleGeometry(0.078, 0.26, 6, 10), pantsMat);
-      calf.position.set(0, -0.2, 0.3);
-      pivot.add(calf);
-
-      const shoe = new THREE.Mesh(new RoundedBoxGeometry(0.15, 0.1, 0.24, 2, 0.03), shoeMat);
-      shoe.position.set(0, -0.39, 0.34);
-      pivot.add(shoe);
-    } else {
-      pivot.position.set(xOffset, 0.68, 0);
-      const legCyl = new THREE.Mesh(new THREE.CapsuleGeometry(0.085, 0.42, 6, 10), pantsMat);
-      legCyl.position.set(0, -0.28, 0);
-      legCyl.castShadow = true;
-      pivot.add(legCyl);
-
-      const shoe = new THREE.Mesh(new RoundedBoxGeometry(0.16, 0.11, 0.26, 2, 0.035), shoeMat);
-      shoe.position.set(0, -0.59, 0.04);
-      const sole = new THREE.Mesh(new RoundedBoxGeometry(0.17, 0.035, 0.27, 2, 0.01), soleMat);
-      sole.position.set(0, -0.65, 0.04);
-      pivot.add(shoe, sole);
-    }
-    return pivot;
-  }
-
-  const leftLeg = makeLeg(-0.13);
-  const rightLeg = makeLeg(0.13);
-  group.add(leftLeg, rightLeg);
-
-  const torsoY = isSeated ? 0.84 : 0.99;
-  const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.22, 0.32, 8, 16), coatMat);
-  torso.scale.set(1.06, 1, 0.82);
-  torso.position.y = torsoY;
-  torso.castShadow = true;
-  group.add(torso);
-
-  const zipper = new THREE.Mesh(new THREE.CapsuleGeometry(0.018, 0.5, 4, 8), trimMat);
-  zipper.position.set(0, torsoY, 0.182);
-  group.add(zipper);
-
-  if (!isTeacher && !isChef) {
-    const scarfRing = new THREE.Mesh(new THREE.TorusGeometry(0.16, 0.065, 10, 18), scarfMat);
-    scarfRing.rotation.x = Math.PI / 2;
-    scarfRing.position.set(0, torsoY + 0.31, 0.01);
-    group.add(scarfRing);
-
-    // Flowing curved scarf tail
-    const tailCurve = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(0.06, torsoY + 0.28, 0.18),
-      new THREE.Vector3(0.09, torsoY + 0.15, 0.22),
-      new THREE.Vector3(0.07, torsoY + 0.02, 0.2)
-    ]);
-    const scarfTail = new THREE.Mesh(new THREE.TubeGeometry(tailCurve, 10, 0.042, 8, false), scarfMat);
-    group.add(scarfTail);
-  } else if (isTeacher) {
-    const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.18, 0.08, 12), trimMat);
-    collar.position.y = torsoY + 0.31;
-    group.add(collar);
-    const tie = new THREE.Mesh(new RoundedBoxGeometry(0.07, 0.36, 0.035, 2, 0.01), scarfMat);
-    tie.position.set(0, torsoY + 0.08, 0.19);
-    group.add(tie);
-  }
-
-  const head = new THREE.Group();
-  head.position.set(0, torsoY + 0.36, 0);
-  group.add(head);
-
-  const skull = new THREE.Mesh(new THREE.SphereGeometry(0.205, 18, 16), skinMat);
-  skull.scale.set(1.0, 1.04, 0.96);
-  skull.position.y = 0.19;
-  skull.castShadow = true;
-  head.add(skull);
-
-  const earL = new THREE.Mesh(new THREE.SphereGeometry(0.045, 8, 8), skinMat);
-  const earR = earL.clone();
-  earL.position.set(-0.2, 0.18, 0);
-  earR.position.set(0.2, 0.18, 0);
-  head.add(earL, earR);
-
-  const eyeMat = new THREE.MeshBasicMaterial({ color: 0x0f172a });
-  const shineMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
-  [-0.075, 0.075].forEach((ex) => {
-    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.028, 8, 8), eyeMat);
-    eye.scale.set(1, 1.25, 0.6);
-    eye.position.set(ex, 0.195, 0.186);
-    head.add(eye);
-
-    const shine = new THREE.Mesh(new THREE.SphereGeometry(0.01, 6, 6), shineMat);
-    shine.position.set(ex + 0.01, 0.208, 0.198);
-    head.add(shine);
-
-    const cheek = new THREE.Mesh(new THREE.SphereGeometry(0.028, 8, 8), blushMat);
-    cheek.scale.set(1.2, 0.7, 0.4);
-    cheek.position.set(ex * 1.45, 0.15, 0.182);
-    head.add(cheek);
+  attachGlbToGroup(group, modelFile, {
+    scale: finalScale,
+    initialClip,
+    hitBox: isDog ? [0.66, 0.72, 0.92] : [0.58, 0.58, 0.78],
+    phaseOffset: phaseOffset ?? Math.random() * 2.5
   });
-
-  if (isTeacher || hasGlasses) {
-    const frameMat = new THREE.MeshBasicMaterial({ color: 0x1e293b });
-    const rimL = new THREE.Mesh(new THREE.TorusGeometry(0.048, 0.008, 6, 14), frameMat);
-    const rimR = rimL.clone();
-    rimL.position.set(-0.075, 0.198, 0.195);
-    rimR.position.set(0.075, 0.198, 0.195);
-    const bridge = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.01, 0.01), frameMat);
-    bridge.position.set(0, 0.2, 0.196);
-    head.add(rimL, rimR, bridge);
-  }
-
-  if (isChef) {
-    const band = new THREE.Mesh(new THREE.CylinderGeometry(0.21, 0.205, 0.12, 14), trimMat);
-    band.position.y = 0.34;
-    const puff = new THREE.Mesh(new THREE.SphereGeometry(0.24, 14, 12), soleMat);
-    puff.position.y = 0.47;
-    head.add(band, puff);
-  } else if (hairStyle === 2 && !isTeacher) {
-    const beanie = new THREE.Mesh(
-      new THREE.SphereGeometry(0.218, 14, 12, 0, Math.PI * 2, 0, Math.PI * 0.58),
-      scarfMat
-    );
-    beanie.position.y = 0.21;
-    const cuff = new THREE.Mesh(new THREE.TorusGeometry(0.198, 0.032, 8, 18), trimMat);
-    cuff.rotation.x = Math.PI / 2;
-    cuff.position.y = 0.27;
-    const pom = new THREE.Mesh(new THREE.SphereGeometry(0.055, 10, 10), trimMat);
-    pom.position.y = 0.44;
-    head.add(beanie, cuff, pom);
-  } else {
-    const hairCap = new THREE.Mesh(
-      new THREE.SphereGeometry(0.22, 16, 14, 0, Math.PI * 2, 0, Math.PI * 0.62),
-      hairMat
-    );
-    hairCap.position.set(0, 0.21, -0.015);
-    head.add(hairCap);
-
-    // Sculpted rounded bangs
-    const bangs = new THREE.Mesh(new THREE.CapsuleGeometry(0.045, 0.22, 6, 10), hairMat);
-    bangs.rotation.z = Math.PI / 2;
-    bangs.position.set(0, 0.31, 0.155);
-    head.add(bangs);
-
-    if (hairStyle === 1 && !isTeacher) {
-      const tail = new THREE.Mesh(new THREE.CapsuleGeometry(0.06, 0.18, 6, 10), hairMat);
-      tail.position.set(0, 0.2, -0.24);
-      tail.rotation.x = 0.45;
-      head.add(tail);
-    }
-  }
-
-  function makeArm(xOffset) {
-    const pivot = new THREE.Group();
-    pivot.position.set(xOffset, torsoY + 0.24, 0);
-
-    const sleeve = new THREE.Mesh(new THREE.CapsuleGeometry(0.072, 0.36, 6, 10), coatMat);
-    sleeve.position.set(0, -0.21, 0);
-    sleeve.castShadow = true;
-    pivot.add(sleeve);
-
-    const hand = new THREE.Mesh(new THREE.SphereGeometry(0.062, 10, 10), skinMat);
-    hand.position.set(0, -0.43, 0);
-    pivot.add(hand);
-
-    return pivot;
-  }
-
-  const leftArm = makeArm(-0.29);
-  const rightArm = makeArm(0.29);
-  group.add(leftArm, rightArm);
-
-  if (hasBackpack && !isTeacher && !isChef) {
-    const bagGroup = new THREE.Group();
-    bagGroup.position.set(0, torsoY + 0.02, -0.22);
-
-    const mainPack = new THREE.Mesh(new RoundedBoxGeometry(0.35, 0.43, 0.17, 3, 0.05), bagMat);
-    const pocket = new THREE.Mesh(new RoundedBoxGeometry(0.27, 0.2, 0.06, 2, 0.025), bagPocketMat);
-    pocket.position.set(0, -0.08, -0.1);
-    bagGroup.add(mainPack, pocket);
-
-    [-0.11, 0.11].forEach((sx) => {
-      const strap = new THREE.Mesh(new THREE.TorusGeometry(0.21, 0.022, 6, 16, Math.PI), bagPocketMat);
-      strap.rotation.y = Math.PI / 2;
-      strap.position.set(sx, 0.03, 0.08);
-      bagGroup.add(strap);
-    });
-
-    group.add(bagGroup);
-  }
-
-  group.userData.parts = { leftLeg, rightLeg, leftArm, rightArm, head };
+  group.userData.species = species;
+  group.userData.isDog = isDog;
   return group;
+}
+
+export function createCampusCatMesh(opts = {}) {
+  return createCampusPetMesh({ species: opts.species || 'orange_cat', ...opts });
 }
 
 /**

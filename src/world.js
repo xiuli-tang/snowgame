@@ -14,6 +14,7 @@ import {
   createLaptopMesh,
   createOuterSpaceStage
 } from './helpers.js';
+import { attachGlbToGroup } from './modelLoader.js';
 
 export function buildCampusWorld(scene) {
   const interactables = [];
@@ -91,7 +92,8 @@ export function buildCampusWorld(scene) {
   scene.background = new THREE.Color(0xd6e6f7);
   scene.fog = new THREE.FogExp2(0xd8e8f8, 0.0042);
 
-  scene.add(new THREE.HemisphereLight(0xf0f7ff, 0x8fa6c2, 1.05));
+  const hemiLight = new THREE.HemisphereLight(0xf0f7ff, 0x8fa6c2, 1.05);
+  scene.add(hemiLight);
   const dirLight = new THREE.DirectionalLight(0xfff8e7, 1.35);
   dirLight.position.set(85, 130, 70);
   dirLight.castShadow = true;
@@ -118,9 +120,8 @@ export function buildCampusWorld(scene) {
     [65, -145, 110, 20, 42], // North ridge (max z = -103, well north of Science Building at -82.5)
     [232, -35, 44, 19, 95], // East ridge (min x = 188, well east of Science Building at 170)
     [65, 178, 95, 16, 40], // South ridge (min z = 138, well south of Dorm 7 at 119)
-    // Gentle organic snowdrifts on open north riverbank lawn (clear of bridges x=38, 82)
+    // Gentle organic snowdrifts on open north riverbank lawn (clear of bridges x=38, 82 & Library x=60)
     [23, -31.5, 7.2, 0.85, 3.8],
-    [60, -31.8, 9.5, 1.05, 4.0],
     [98, -31.5, 7.2, 0.85, 3.8]
   ];
   const hillGeo = new THREE.SphereGeometry(1, 20, 14, 0, Math.PI * 2, 0, Math.PI * 0.55);
@@ -147,6 +148,10 @@ export function buildCampusWorld(scene) {
     if (x >= 141.6 && x <= 170.4 && z >= -83.2 && z <= -38.3) return 20.8;
     // Parking Canopy
     if (x >= 5.8 && x <= 13.2 && z >= 97.4 && z <= 106.6) return 3.2;
+    // 知新图书馆 Portico & Roof
+    if (x >= 48.2 && x <= 71.8 && z >= -51.2 && z <= -35.8) return 14.6;
+    // 暖冬便利店 & 蓝鹿咖啡驿站
+    if (x >= 10.1 && x <= 18.9 && z >= 8.3 && z <= 14.1) return 5.0;
     return -1;
   }
 
@@ -312,7 +317,35 @@ export function buildCampusWorld(scene) {
   buildBunkBed(-34.1, 102.6, 0x3b82f6, 0x0ea5e9);
   buildBunkBed(-31.3, 102.6, 0x10b981, 0x6366f1);
 
-  function buildLoftBed(cx, cz, quiltColor, ladderSide = 1) {
+  // Interactive Player Bed (#1 Lower Bunk at x = -31.3, z = 102.6) for Daytime Nap or Evening Sleep!
+  const playerBedMarker = createSignMesh({
+    text: '🛏️ 1号专属床铺',
+    subtext: '点击午休小憩 / 晚间睡觉结算一天',
+    width: 1.15,
+    height: 0.34,
+    bgColor: '#1e3a8a',
+    borderColor: '#fde047',
+    fontSize: 44
+  });
+  playerBedMarker.position.set(-31.3, 1.18, 102.02);
+  playerBedMarker.rotation.y = Math.PI;
+  scene.add(playerBedMarker);
+  const playerBedHit = new THREE.Mesh(
+    new THREE.BoxGeometry(1.95, 0.75, 1.02),
+    new THREE.MeshBasicMaterial({ visible: false })
+  );
+  playerBedHit.position.set(-31.3, 0.55, 102.6);
+  scene.add(playerBedHit);
+  [playerBedMarker, playerBedHit].forEach((m) => {
+    interactables.push({
+      id: 'dormBed',
+      mesh: m,
+      label: '🛏️ 在 1号床铺 休息小憩 / 晚间入睡',
+      maxDist: 3.8
+    });
+  });
+
+  function buildLoftBed(cx, cz, quiltColor, ladderOuterSide = -1) {
     [[-1.08, -0.5], [1.08, -0.5], [-1.08, 0.5], [1.08, 0.5]].forEach(([dx, dz]) => {
       const post = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.042, 2.58, 12), mats.bedFrame);
       post.position.set(cx + dx, 1.29, cz + dz);
@@ -329,22 +362,25 @@ export function buildCampusWorld(scene) {
     scene.add(qMesh, pMesh);
 
     const railCurve = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(cx - 0.75 * ladderSide, 1.98, cz + 0.52),
-      new THREE.Vector3(cx - 0.65 * ladderSide, 2.26, cz + 0.52),
-      new THREE.Vector3(cx + 0.35 * ladderSide, 2.26, cz + 0.52),
-      new THREE.Vector3(cx + 0.45 * ladderSide, 1.98, cz + 0.52)
+      new THREE.Vector3(cx - 0.85, 1.98, cz + 0.52),
+      new THREE.Vector3(cx - 0.75, 2.26, cz + 0.52),
+      new THREE.Vector3(cx + 0.75, 2.26, cz + 0.52),
+      new THREE.Vector3(cx + 0.85, 1.98, cz + 0.52)
     ]);
     scene.add(new THREE.Mesh(new THREE.TubeGeometry(railCurve, 18, 0.024, 8, false), mats.bedFrame));
+
+    // Place ladder rungs cleanly on the OUTER side end (x = cx + ladderOuterSide * 1.10) so they NEVER overhang or clip the study desk!
+    const ladderX = cx + ladderOuterSide * 1.10;
     for (let r = 0; r < 5; r++) {
-      const rung = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.36, 8), mats.bedFrame);
-      rung.rotation.z = Math.PI / 2;
-      rung.position.set(cx + 0.84 * ladderSide, 0.85 + r * 0.27, cz + 0.54);
+      const rung = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.76, 8), mats.bedFrame);
+      rung.rotation.x = Math.PI / 2;
+      rung.position.set(ladderX, 0.52 + r * 0.34, cz);
       scene.add(rung);
     }
   }
 
-  buildLoftBed(-33.9, 96.45, 0xf59e0b, 1);
-  buildLoftBed(-31.1, 96.45, 0xec4899, -1);
+  buildLoftBed(-33.9, 96.45, 0xf59e0b, -1); // Ladder at outer West end x = -35.0
+  buildLoftBed(-31.1, 96.45, 0xec4899, 1);  // Ladder at outer East end x = -30.0 (clear of all chairs/items!)
 
   // Rounded-edge 3-Seat Study Desk + Gooseneck Curved Desk Lamp + 3 Ergonomic Curved Chairs!
   const deskTop = new THREE.Mesh(new RoundedBoxGeometry(5.2, 0.08, 0.84, 3, 0.03), mats.woodFurniture);
@@ -570,56 +606,26 @@ export function buildCampusWorld(scene) {
   const fvGroup = new THREE.Group();
   fvGroup.position.set(-9.5, 0, 101.55);
   scene.add(fvGroup);
-  addCollider(-10.4, -8.6, 101.0, 102.1, 0, 2.4);
+  addCollider(-10.3, -8.7, 101.05, 102.05, 0, 2.3);
 
-  const fvBody = addBox(1.7, 2.28, 0.9, new THREE.MeshLambertMaterial({ color: 0x0f172a }), 0, 1.14, 0, fvGroup);
-  // Bright lit food display cabinet window
-  addBox(1.05, 1.38, 0.06, mats.warmWindow, -0.24, 1.35, 0.44, fvGroup);
-  // 3 shelves of colorful 3D packaged foods (sandwiches, milk, bread, sausages)
-  [0.92, 1.32, 1.72].forEach((sy, rIdx) => {
-    addBox(0.98, 0.04, 0.08, mats.metal, -0.24, sy, 0.46, fvGroup);
-    for (let c = 0; c < 4; c++) {
-      addBox(
-        0.18,
-        0.22,
-        0.08,
-        new THREE.MeshLambertMaterial({
-          color: [0xf97316, 0x38bdf8, 0xfacc15, 0xef4444][(rIdx + c) % 4]
-        }),
-        -0.6 + c * 0.24,
-        sy + 0.14,
-        0.46,
-        fvGroup
-      );
-    }
+  attachGlbToGroup(fvGroup, 'face_vending_machine.glb', {
+    scale: 1.12,
+    hitBox: [1.35, 2.25, 0.96]
   });
-
-  // Glowing AI Face-Recognition Screen Terminal on right panel of machine
-  const faceTerminalSign = createSignMesh({
-    text: '😊 AI刷脸售货机',
-    subtext: '面包 / 烤肠 / 热牛奶 (点击刷脸购买)',
-    width: 0.52,
-    height: 0.92,
-    bgColor: '#0284c7',
-    borderColor: '#4ade80',
-    fontSize: 44
-  });
-  faceTerminalSign.position.set(0.54, 1.42, 0.45);
-  fvGroup.add(faceTerminalSign);
 
   const fvTopBanner = createSignMesh({
-    text: '🥪 宿舍门禁内 · 智能刷脸能量站',
-    subtext: '无需掏卡 · 看一眼摄像头秒买早点零食',
+    text: '🥪 宿舍门禁内 · AI刷脸售货机',
+    subtext: '面包 / 烤肠 / 热牛奶 · 点击即可刷脸购买',
     width: 1.75,
     height: 0.44,
     bgColor: '#065f46',
     borderColor: '#34d399',
     fontSize: 40
   });
-  fvTopBanner.position.set(0, 2.52, 0.42);
+  fvTopBanner.position.set(0, 2.42, 0.42);
   fvGroup.add(fvTopBanner);
 
-  [fvBody, faceTerminalSign, fvTopBanner].forEach((m) => {
+  [fvGroup, fvTopBanner].forEach((m) => {
     interactables.push({
       id: 'faceVending',
       mesh: m,
@@ -814,30 +820,26 @@ export function buildCampusWorld(scene) {
   parkingSign.rotation.y = -Math.PI / 2;
   scene.add(parkingSign);
 
+  const campusScooters = [];
   for (let i = 0; i < 4; i++) {
     const vz = 99.3 + i * 1.75;
-    const sMat = new THREE.MeshStandardMaterial({
-      color: [0x3b82f6, 0xf59e0b, 0x10b981, 0xef4444][i],
-      roughness: 0.35,
-      metalness: 0.3
+    const scooterGroup = new THREE.Group();
+    scooterGroup.position.set(9.4, 0.08, vz);
+    attachGlbToGroup(scooterGroup, 'campus_scooter.glb', {
+      scale: 1.15,
+      hitBox: [1.55, 1.25, 0.72]
     });
-    const scooterBody = new THREE.Mesh(new THREE.CapsuleGeometry(0.22, 0.85, 8, 14), sMat);
-    scooterBody.rotation.z = Math.PI / 2;
-    scooterBody.position.set(9.4, 0.48, vz);
-    scene.add(scooterBody);
-    addCollider(8.7, 10.1, vz - 0.32, vz + 0.32, 0, 1.1);
-
-    // Round wheels + curved handlebar
-    [-0.48, 0.48].forEach((wx) => {
-      const wheel = new THREE.Mesh(new THREE.TorusGeometry(0.19, 0.055, 8, 16), mats.serverBlack);
-      wheel.position.set(9.4 + wx, 0.24, vz);
-      scene.add(wheel);
+    scene.add(scooterGroup);
+    const scCollider = addCollider(8.65, 10.15, vz - 0.34, vz + 0.34, 0, 1.25);
+    const scooterRec = { index: i + 1, mesh: scooterGroup, collider: scCollider };
+    campusScooters.push(scooterRec);
+    interactables.push({
+      id: 'vehicle',
+      mesh: scooterGroup,
+      scooterData: scooterRec,
+      label: `🛵 骑上校园共享小电驴 #${i + 1}（极速畅游校园）`,
+      maxDist: 4.2
     });
-    const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.65, 8), mats.metal);
-    stem.position.set(8.92, 0.82, vz);
-    stem.rotation.z = -0.22;
-    scene.add(stem);
-    interactables.push({ id: 'vehicle', mesh: scooterBody, label: '🛵 选择载具', maxDist: 4.2 });
   }
 
   // ==================== 6. FULLY DEVELOPED CANTEEN: 餐厅1 · 至单餐厅 (6 WINDOWS + POS CARD PAYMENT) ====================
@@ -935,15 +937,15 @@ export function buildCampusWorld(scene) {
     // Dish food mound
     addBox(0.36, 0.16, 0.65, mats.hazardOrange, -30.1, 1.24, win.z - 0.35);
 
-    // Chef NPC behind counter wearing tall white chef hat!
+    // Chef NPC behind counter wearing crisp white chef uniform & hat (.glb)
     const chef = createPersonMesh({
       isChef: true,
-      pantsColor: 0x1e293b,
       hasBackpack: false
     });
     chef.position.set(-31.7, 0, win.z);
     chef.rotation.y = Math.PI / 2;
     scene.add(chef);
+    win.chefMesh = chef;
 
     // Yellow Campus Card POS Machine on counter right beside tray!
     const posTerminal = addBox(0.28, 0.36, 0.32, mats.hazardYellow, -29.85, 1.22, win.z + 0.58);
@@ -1064,41 +1066,129 @@ export function buildCampusWorld(scene) {
   buildBridge(38, '一号桥 · 听雪拱桥');
   buildBridge(82, '二号桥 · 凌波拱桥');
 
-  // ==================== 8. FULLY DEVELOPED PLAYGROUND (田径操场 · 足球射门 · 篮球投篮 · 晨跑打卡) ====================
-  // Open Entrance Gate at (x = 62, z = 9.5) — no gate collider blocking entry!
+  // ==================== 7B. NEW CAMPUS LANDMARKS: 知新图书馆 & 暖冬便利店咖啡站 & 校园保安亭 ====================
+  // 1) 山大知新中心图书馆 (North Riverbank Academic Plaza x = 60, z = -43.5, facing +Z toward river & bridges!)
+  addBox(50.0, 0.045, 5.2, mats.road, 60.0, 0.006, -30.2); // North Riverbank Promenade linking Bridge 1 (38) & Bridge 2 (82)
+  addBox(14.0, 0.05, 6.2, mats.road, 60.0, 0.008, -34.2);  // Library entrance forecourt
+
+  const libraryGroup = new THREE.Group();
+  libraryGroup.position.set(60.0, 0, -43.5);
+  attachGlbToGroup(libraryGroup, 'campus_library.glb', {
+    hitBox: [23.6, 14.2, 15.2]
+  });
+  scene.add(libraryGroup);
+  // Solid building collider (leaving front grand steps approachable up to z = -37.2)
+  addCollider(48.3, 71.7, -50.8, -37.2, 0, 14.5);
+
+  const libSign = createSignMesh({
+    text: '🏛️ 山大知新中心图书馆',
+    subtext: '全天开放 · 沉浸自习 +平时分 / 借阅CS神书',
+    width: 5.4,
+    height: 1.2,
+    bgColor: '#1e3a8a',
+    borderColor: '#fde047',
+    fontSize: 44
+  });
+  libSign.position.set(60.0, 3.6, -35.4);
+  scene.add(libSign);
+  const libLight = new THREE.PointLight(0xffe7a8, 1.3, 24);
+  libLight.position.set(60.0, 5.0, -34.5);
+  scene.add(libLight);
+
+  [libraryGroup, libSign].forEach((m) => {
+    interactables.push({
+      id: 'libraryStudy',
+      mesh: m,
+      label: '📖 进入【山大知新图书馆】沉浸自习 / 借阅专业典籍',
+      maxDist: 7.5
+    });
+  });
+
+  // 2) 山大暖冬便利店 & 蓝鹿热饮咖啡驿站 (Corner Plaza at x = 14.5, z = 11.2, facing -Z toward Main Road!)
+  addBox(10.8, 0.045, 9.6, mats.road, 14.5, 0.006, 9.8);
+  const kioskGroup = new THREE.Group();
+  kioskGroup.position.set(14.5, 0, 11.2);
+  attachGlbToGroup(kioskGroup, 'campus_kiosk.glb', {
+    rotationY: Math.PI, // Striped blue/cream awning & coffee counter face North (-Z) toward Main Road!
+    hitBox: [8.8, 4.8, 5.8]
+  });
+  scene.add(kioskGroup);
+  addCollider(10.3, 18.7, 8.7, 13.9, 0, 4.9);
+
+  const kioskSign = createSignMesh({
+    text: '🏪 暖冬便利店 · 蓝鹿热饮站',
+    subtext: '生椰拿铁 / 关东煮 / 萌宠猫粮狗粮',
+    width: 4.2,
+    height: 0.95,
+    bgColor: '#1d4ed8',
+    borderColor: '#93c5fd',
+    fontSize: 42
+  });
+  kioskSign.position.set(14.5, 3.85, 8.2);
+  kioskSign.rotation.y = Math.PI;
+  scene.add(kioskSign);
+  const kioskLight = new THREE.PointLight(0xffedd5, 1.15, 16);
+  kioskLight.position.set(14.5, 3.3, 7.6);
+  scene.add(kioskLight);
+
+  [kioskGroup, kioskSign].forEach((m) => {
+    interactables.push({
+      id: 'campusKiosk',
+      mesh: m,
+      label: '☕ 光顾【暖冬便利店 · 蓝鹿热饮站】（买热拿铁 / 关东煮 / 猫狗零食）',
+      maxDist: 5.5
+    });
+  });
+
+  // 3) 校园门卫保安亭 (East Main Avenue Junction at x = 127.0, z = 9.0, facing North -Z)
+  const boothGroup = new THREE.Group();
+  boothGroup.position.set(127.0, 0, 9.2);
+  attachGlbToGroup(boothGroup, 'security_booth.glb', {
+    rotationY: Math.PI,
+    hitBox: [3.5, 3.3, 3.0]
+  });
+  scene.add(boothGroup);
+  addCollider(125.3, 128.7, 7.7, 10.7, 0, 3.4);
+
+  // ==================== 8. ZERO-CLIPPING EXPANDED PLAYGROUND & MULTI-SPORT ARENA (田径 + 足球 + 篮球 + 乒乓球 + 羽毛球) ====================
+  // Stadium perimeter expanded to x in [21.8, 123.5], z in [9.5, 51.5] so 400m track & ball courts NEVER overlap!
+  // Open Entrance Gate at (x = 62, z = 9.5) + East Sports Gate at (x = 104, z = 9.5)!
   addBox(36, 1.8, 0.25, mats.metal, 40, 0.9, 9.5, scene, true);
-  addBox(36, 1.8, 0.25, mats.metal, 84, 0.9, 9.5, scene, true);
+  addBox(34, 1.8, 0.25, mats.metal, 83, 0.9, 9.5, scene, true);
+  addBox(15.5, 1.8, 0.25, mats.metal, 115.75, 0.9, 9.5, scene, true);
+  addBox(6.5, 0.045, 5.0, mats.road, 104.0, 0.005, 7.2); // East walkway directly into Ball Courts Plaza!
+
   // Side & back stadium perimeter fences
   addBox(0.3, 1.8, 42, mats.metal, 21.8, 0.9, 30.5, scene, true);
-  addBox(0.3, 1.8, 42, mats.metal, 102.2, 0.9, 30.5, scene, true);
-  addBox(80.6, 1.8, 0.3, mats.metal, 62.0, 0.9, 51.5, scene, true);
+  addBox(0.3, 1.8, 42, mats.metal, 123.5, 0.9, 30.5, scene, true);
+  addBox(101.9, 1.8, 0.3, mats.metal, 72.65, 0.9, 51.5, scene, true);
 
   addBox(0.55, 4.0, 0.55, mats.sciencePillar, 58, 2.0, 9.5, scene, true);
   addBox(0.55, 4.0, 0.55, mats.sciencePillar, 66, 2.0, 9.5, scene, true);
   const pgSign = createSignMesh({
-    text: '🏃 田径运动场（全面开放）',
-    subtext: '400m跑道打卡 · 绿茵足球射门 · 篮球投篮',
-    width: 5.4,
-    height: 1.15,
+    text: '🏟️ 综合田径与球类运动场（全面开放）',
+    subtext: '400m跑道 · 足球 · 篮球抛物线投篮 · 乒乓球对打 · 羽毛球高远扣杀',
+    width: 6.4,
+    height: 1.2,
     bgColor: '#15803d',
-    borderColor: '#bbf7d0'
+    borderColor: '#bbf7d0',
+    fontSize: 40
   });
   pgSign.position.set(62, 4.1, 9.5);
   pgSign.rotation.y = Math.PI;
   scene.add(pgSign);
 
-  // Red Running Track + White Track Border Lines + Inner Green Soccer Pitch
-  addBox(78, 0.04, 38, mats.trackRed, 62, 0.01, 30);
-  addBox(54, 0.05, 22, mats.turfGreen, 62, 0.02, 30);
-  // Center circle & midfield white line on soccer field
-  addBox(0.18, 0.055, 22, mats.snowPure, 62, 0.025, 30);
+  // A) West Zone (x: 24..92): 400m Red Running Track + Inner Green Soccer Pitch (x: 34..82) — completely clear of East ball courts!
+  addBox(68, 0.04, 38, mats.trackRed, 58, 0.01, 30);
+  addBox(48, 0.05, 22, mats.turfGreen, 58, 0.02, 30);
+  addBox(0.18, 0.055, 22, mats.snowPure, 58, 0.025, 30);
 
-  // Bleachers on South edge (z = 47.5)
+  // Bleachers on South edge of track (x = 58, z = 47.5)
   for (let step = 0; step < 3; step++) {
-    addBox(36, 0.45 * (step + 1), 1.2, mats.stone, 62, 0.22 * (step + 1), 46.2 + step * 1.25, scene, true);
+    addBox(34, 0.45 * (step + 1), 1.2, mats.stone, 58, 0.22 * (step + 1), 46.2 + step * 1.25, scene, true);
   }
 
-  // Morning Run Check-in Kiosk at (x = 56, z = 14)
+  // Morning Run Check-in Kiosk at (x = 56, z = 12.2, outside track lanes z = 14.5..44.0!)
   const runKiosk = createSignMesh({
     text: '⏱️ 校园步道打卡桩',
     subtext: '点击进行冬日运动打卡',
@@ -1107,9 +1197,9 @@ export function buildCampusWorld(scene) {
     bgColor: '#0284c7',
     borderColor: '#bae6fd'
   });
-  runKiosk.position.set(56, 1.2, 13.5);
+  runKiosk.position.set(56, 1.2, 11.8);
   runKiosk.rotation.y = Math.PI;
-  addBox(0.25, 1.2, 0.25, mats.metal, 56, 0.6, 13.5, scene, true);
+  addBox(0.25, 1.2, 0.25, mats.metal, 56, 0.6, 11.8, scene, true);
   scene.add(runKiosk);
   interactables.push({
     id: 'trackCheckin',
@@ -1118,20 +1208,21 @@ export function buildCampusWorld(scene) {
     maxDist: 4.0
   });
 
-  // 3D Soccer Goalposts (West x=36, East x=88, z=30) + Interactive Kickable 3D Soccer Ball!
-  [36, 88].forEach((gx) => {
-    const dir = gx < 62 ? -1 : 1;
+  // 3D Soccer Goalposts inside pitch at x = 35.5 & x = 80.5 (leaving track lanes x = 28.5 & 87.5 100% obstacle-free!)
+  [35.5, 80.5].forEach((gx) => {
+    const dir = gx < 58 ? -1 : 1;
     addBox(0.18, 2.5, 0.18, mats.snowPure, gx, 1.25, 27.3, scene, true);
     addBox(0.18, 2.5, 0.18, mats.snowPure, gx, 1.25, 32.7, scene, true);
     addBox(0.18, 0.18, 5.6, mats.snowPure, gx, 2.5, 30.0);
-    addBox(1.4, 2.4, 5.4, mats.glass, gx + dir * 0.7, 1.2, 30.0); // Goal net visual
+    addBox(1.3, 2.4, 5.4, mats.glass, gx + dir * 0.65, 1.2, 30.0);
   });
 
   const soccerBall = new THREE.Mesh(
-    new THREE.SphereGeometry(0.28, 16, 16),
-    new THREE.MeshLambertMaterial({ color: 0xffffff })
+    new THREE.SphereGeometry(0.26, 16, 16),
+    new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.45 })
   );
-  soccerBall.position.set(52, 0.31, 30);
+  soccerBall.position.set(52, 0.28, 30);
+  soccerBall.castShadow = true;
   scene.add(soccerBall);
   interactables.push({
     id: 'soccerBall',
@@ -1140,33 +1231,179 @@ export function buildCampusWorld(scene) {
     maxDist: 4.2
   });
 
-  // Outdoor Basketball Court on East Zone of Playground (x = 95.5, z = 30)
-  addBox(9.5, 0.05, 16, mats.courtBlue, 95.5, 0.02, 30);
-  // Basketball hoop post, backboard & orange rim at (x = 95.5, z = 22.4)
-  addBox(0.22, 3.2, 0.22, mats.sciencePillar, 95.5, 1.6, 22.0, scene, true);
-  const backboard = addBox(1.8, 1.15, 0.1, mats.snowPure, 95.5, 3.05, 22.45);
-  const hoopRim = new THREE.Mesh(new THREE.TorusGeometry(0.28, 0.03, 8, 18), mats.hazardOrange);
-  hoopRim.rotation.x = Math.PI / 2;
-  hoopRim.position.set(95.5, 2.75, 22.8);
-  scene.add(hoopRim);
+  // B) East Multi-Sport Courts Plaza (x: 93.5..122.5, z: 11.5..49.5)
+  addBox(29.0, 0.035, 38.5, mats.stairFloor, 108.0, 0.008, 30.5);
+
+  // 1. 🏀 Regulation Half-Court Basketball Arena (center x = 101.5, z: 13.0..30.5)
+  addBox(12.2, 0.05, 17.5, mats.courtBlue, 101.5, 0.022, 21.75);
+  // White court lines: baseline, sidelines, free-throw key & 3-point arc
+  addBox(11.8, 0.056, 0.12, mats.snowPure, 101.5, 0.028, 13.4);
+  addBox(11.8, 0.056, 0.12, mats.snowPure, 101.5, 0.028, 30.1);
+  addBox(0.12, 0.056, 16.8, mats.snowPure, 95.6, 0.028, 21.75);
+  addBox(0.12, 0.056, 16.8, mats.snowPure, 107.4, 0.028, 21.75);
+  addBox(3.6, 0.056, 0.12, mats.snowPure, 101.5, 0.028, 19.6); // Free-throw line
+  addBox(0.12, 0.056, 6.2, mats.snowPure, 99.7, 0.028, 16.5);
+  addBox(0.12, 0.056, 6.2, mats.snowPure, 103.3, 0.028, 16.5);
+  const threePtArc = new THREE.Mesh(
+    new THREE.RingGeometry(5.65, 5.78, 36, 1, 0, Math.PI),
+    new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide })
+  );
+  threePtArc.rotation.x = -Math.PI / 2;
+  threePtArc.position.set(101.5, 0.034, 14.35);
+  scene.add(threePtArc);
+
+  // Real Blender-modeled sport_hoop.glb (rim at exact local (0, 3.05, 0), backboard at local z = -0.415!)
+  const hoopGroup = new THREE.Group();
+  hoopGroup.position.set(101.5, 0.02, 14.35);
+  attachGlbToGroup(hoopGroup, 'sport_hoop.glb', {
+    hitBox: [1.9, 3.95, 2.4]
+  });
+  scene.add(hoopGroup);
+  addCollider(100.9, 102.1, 12.3, 13.3, 0, 3.8);
+
+  const bballCourtSign = createSignMesh({
+    text: '🏀 篮球场 · 抛物线投篮控制',
+    subtext: '点击进入可控角度/力度抛物线投篮模式',
+    width: 2.9,
+    height: 0.72,
+    bgColor: '#c2410c',
+    borderColor: '#fed7aa',
+    fontSize: 38
+  });
+  bballCourtSign.position.set(96.3, 1.55, 13.5);
+  scene.add(bballCourtSign);
 
   const basketball = new THREE.Mesh(
-    new THREE.SphereGeometry(0.22, 14, 14),
-    mats.hazardOrange
+    new THREE.SphereGeometry(0.125, 18, 18),
+    new THREE.MeshStandardMaterial({ color: 0xea580c, roughness: 0.55 })
   );
-  basketball.position.set(95.5, 0.25, 27.2);
+  basketball.position.set(101.5, 0.16, 19.6);
+  basketball.castShadow = true;
   scene.add(basketball);
-  interactables.push({
-    id: 'basketball',
-    mesh: basketball,
-    label: '🏀 点击投出三分球！',
-    maxDist: 4.5
+
+  [basketball, hoopGroup, bballCourtSign].forEach((m) => {
+    interactables.push({
+      id: 'sportBasketball',
+      mesh: m,
+      label: '🏀 进入【篮球自由投篮模式】（按钮调节抛物线仰角/蓄力/三分挑战）',
+      maxDist: 7.5
+    });
   });
-  interactables.push({
-    id: 'basketball',
-    mesh: backboard,
-    label: '🏀 点击投出三分球！',
-    maxDist: 6.5
+
+  // 2. 🏓 Table Tennis / Ping-Pong Arena (South-Center Plaza x = 101.5, z = 41.0)
+  addBox(11.6, 0.045, 14.5, new THREE.MeshStandardMaterial({ color: 0x991b1b, roughness: 0.78 }), 101.5, 0.02, 41.2);
+  const pingPongTableMain = new THREE.Group();
+  pingPongTableMain.position.set(102.6, 0.02, 41.2);
+  attachGlbToGroup(pingPongTableMain, 'sport_pingpong.glb', {
+    hitBox: [1.85, 0.96, 2.8]
+  });
+  scene.add(pingPongTableMain);
+  addCollider(101.8, 103.4, 39.8, 42.6, 0, 0.9);
+
+  const pingPongTableSide = new THREE.Group();
+  pingPongTableSide.position.set(98.2, 0.02, 41.2);
+  attachGlbToGroup(pingPongTableSide, 'sport_pingpong.glb', {
+    hitBox: [1.85, 0.96, 2.8]
+  });
+  scene.add(pingPongTableSide);
+  addCollider(97.4, 99.0, 39.8, 42.6, 0, 0.9);
+
+  const ppSign = createSignMesh({
+    text: '🏓 乒乓球台 · 旋球对打',
+    subtext: '发球 / 正手上旋抽球 / 削球高吊 / 扣杀',
+    width: 2.8,
+    height: 0.72,
+    bgColor: '#1d4ed8',
+    borderColor: '#93c5fd',
+    fontSize: 38
+  });
+  ppSign.position.set(100.4, 1.45, 35.2);
+  scene.add(ppSign);
+
+  [pingPongTableMain, pingPongTableSide, ppSign].forEach((m) => {
+    interactables.push({
+      id: 'sportPingPong',
+      mesh: m,
+      label: '🏓 进入【乒乓球对打模式】（按钮控制发球/上旋抽球/下旋削球/扣杀）',
+      maxDist: 6.5
+    });
+  });
+
+  // 3. 🏸 Regulation Badminton Court (East Plaza x = 115.8, z = 30.5, 6.1m x 13.4m)
+  const bmGreenMat = new THREE.MeshStandardMaterial({ color: 0x059669, roughness: 0.72 });
+  addBox(8.6, 0.05, 16.4, bmGreenMat, 115.8, 0.022, 30.5);
+  // White BWF court boundary & service lines (6.1m x 13.4m -> x: 112.75..118.85, z: 23.8..37.2)
+  addBox(6.1, 0.056, 0.08, mats.snowPure, 115.8, 0.028, 23.8);
+  addBox(6.1, 0.056, 0.08, mats.snowPure, 115.8, 0.028, 37.2);
+  addBox(6.1, 0.056, 0.06, mats.snowPure, 115.8, 0.028, 28.52); // North short service line (-1.98m)
+  addBox(6.1, 0.056, 0.06, mats.snowPure, 115.8, 0.028, 32.48); // South short service line (+1.98m)
+  addBox(0.08, 0.056, 13.4, mats.snowPure, 112.75, 0.028, 30.5);
+  addBox(0.08, 0.056, 13.4, mats.snowPure, 118.85, 0.028, 30.5);
+  addBox(0.06, 0.056, 4.72, mats.snowPure, 115.8, 0.028, 26.16);
+  addBox(0.06, 0.056, 4.72, mats.snowPure, 115.8, 0.028, 34.84);
+
+  const badmintonNetGroup = new THREE.Group();
+  badmintonNetGroup.position.set(115.8, 0.02, 30.5);
+  attachGlbToGroup(badmintonNetGroup, 'sport_badminton.glb', {
+    hitBox: [6.5, 1.62, 0.45]
+  });
+  // Crisp woven badminton net mesh underneath the 1.524m top white tape!
+  const netCanvas = document.createElement('canvas');
+  netCanvas.width = 256;
+  netCanvas.height = 64;
+  const nctx = netCanvas.getContext('2d');
+  nctx.clearRect(0, 0, 256, 64);
+  nctx.strokeStyle = 'rgba(241, 245, 249, 0.72)';
+  nctx.lineWidth = 1.5;
+  for (let x = 0; x <= 256; x += 8) {
+    nctx.beginPath(); nctx.moveTo(x, 0); nctx.lineTo(x, 64); nctx.stroke();
+  }
+  for (let y = 0; y <= 64; y += 8) {
+    nctx.beginPath(); nctx.moveTo(0, y); nctx.lineTo(256, y); nctx.stroke();
+  }
+  const netTex = new THREE.CanvasTexture(netCanvas);
+  netTex.wrapS = netTex.wrapT = THREE.RepeatWrapping;
+  netTex.repeat.set(6, 1);
+  const netPlane = new THREE.Mesh(
+    new THREE.PlaneGeometry(6.06, 0.76),
+    new THREE.MeshBasicMaterial({ map: netTex, transparent: true, side: THREE.DoubleSide, depthWrite: false })
+  );
+  netPlane.position.set(0, 1.14, 0);
+  badmintonNetGroup.add(netPlane);
+  scene.add(badmintonNetGroup);
+  addCollider(112.5, 112.9, 30.3, 30.7, 0, 1.6);
+  addCollider(118.7, 119.1, 30.3, 30.7, 0, 1.6);
+
+  const bmSign = createSignMesh({
+    text: '🏸 羽毛球场 · 气动阻尼抛物线',
+    subtext: '高远球 / 网前吊球 / 跳起扣杀 · 自由跑位对拉',
+    width: 3.1,
+    height: 0.72,
+    bgColor: '#047857',
+    borderColor: '#6ee7b7',
+    fontSize: 38
+  });
+  bmSign.position.set(115.8, 1.48, 22.0);
+  scene.add(bmSign);
+
+  [badmintonNetGroup, bmSign].forEach((m) => {
+    interactables.push({
+      id: 'sportBadminton',
+      mesh: m,
+      label: '🏸 进入【羽毛球对拉模式】（按钮控制发球/高远球/吊球/跳杀 + 场地自由移动）',
+      maxDist: 7.5
+    });
+  });
+
+  // Evening Stadium Floodlights illuminating the ball courts at night!
+  const courtFloodLights = [];
+  [[96, 13], [116, 13], [116, 48]].forEach(([fx, fz]) => {
+    addBox(0.22, 6.2, 0.22, mats.metal, fx, 3.1, fz);
+    addBox(0.9, 0.35, 0.35, mats.warmWindow, fx, 6.25, fz);
+    const fl = new THREE.PointLight(0xfff6d6, 0.15, 36);
+    fl.position.set(fx, 6.0, fz);
+    scene.add(fl);
+    courtFloodLights.push(fl);
   });
 
   // ==================== 9. STRAIGHT END: 还在施工，请左转 ====================
@@ -1533,9 +1770,16 @@ export function buildCampusWorld(scene) {
     cLight.position.set(160, Y5 + 3.6, zCenter);
     scene.add(cLight);
 
-    // Podium & Teacher Lectern
+    // Podium Stage & Meshy 3D Multimedia Lecture Podium (.glb)
     addBox(3.0, 0.24, 11.5, mats.woodFurniture, 167.6, Y5 + 0.12, zCenter, scene, true);
-    addBox(1.0, 1.05, 2.0, mats.woodDark, 166.7, Y5 + 0.72, zCenter + 2.4, scene, true);
+    const podiumGroup = new THREE.Group();
+    podiumGroup.position.set(166.7, Y5 + 0.24, zCenter + 2.4);
+    attachGlbToGroup(podiumGroup, 'lecture_podium.glb', {
+      scale: 1.22,
+      rotationY: -Math.PI / 2
+    });
+    scene.add(podiumGroup);
+    addCollider(166.15, 167.25, zCenter + 1.55, zCenter + 3.25, Y5, Y5 + 1.45);
 
     // Large High-Res 3D Green Chalkboard (1280x512 CanvasTexture for crisp C / Python code!)
     addBox(0.14, 2.55, 6.8, mats.woodDark, 169.5, Y5 + 2.2, zCenter - 2.3);
@@ -1659,8 +1903,8 @@ export function buildCampusWorld(scene) {
 
   buildClassroomInterior({
     roomId: '501',
-    roomTitle: '501 教室（C语言）',
-    courseHint: '08:00 - 09:50《C语言程序设计》两节课',
+    roomTitle: '501 教室（C / 数据结构 / Linux）',
+    courseHint: '早 08:00 C语言 · 午 14:00 数据结构 · 晚 19:00 Linux/Git',
     zMin: -65.3,
     zMax: -49.0,
     doorZ: -53.2
@@ -1668,8 +1912,8 @@ export function buildCampusWorld(scene) {
 
   buildClassroomInterior({
     roomId: '502',
-    roomTitle: '502 教室（Python）',
-    courseHint: '10:10 - 12:00《Python程序设计》两节课',
+    roomTitle: '502 教室（Python / 离散数学）',
+    courseHint: '早 10:10 Python程序设计 · 午 16:10 离散数学',
     zMin: -82.2,
     zMax: -65.7,
     doorZ: -69.2
@@ -1678,9 +1922,10 @@ export function buildCampusWorld(scene) {
   // ==================== 12. WINTER PINE TREES ====================
   const treeCoords = [
     [-7.5, 92.8], [-7.5, 79], [-7.5, 63], [-7.5, 47], [-7.5, 31], [-7.5, 14],
-    [7.5, 91], [7.5, 79], [7.5, 63], [7.5, 47], [7.5, 31], [7.5, 14],
+    [7.5, 91], [7.5, 79], [7.5, 63], [7.5, 47], [7.5, 31], [7.5, 17],
     [-6.5, -16.8], [16, -9], [28, -9], [52, -9], [68, -9], [96, -9], [116, -9],
-    [14, 8], [30, 7.5], [112, 8], [122, 8],
+    [24, 7.5], [30, 7.5], [96, 7.5], [113, 7.5],
+    [46, -34], [74, -34],
     [121, -15], [121, -30], [121, -45], [121, -60], [121, -75],
     [138, -15], [138, -28]
   ];
@@ -1690,7 +1935,7 @@ export function buildCampusWorld(scene) {
     scene.add(tree);
   });
 
-  // Swan-Neck Curved Campus Streetlamps lining Dorm Avenue, Riverbank & Science Avenue!
+  // Swan-Neck Curved Campus Streetlamps lining Dorm Avenue, Riverbank, Library & Science Avenue!
   const lampSpecs = [
     [-5.6, 93.2, Math.PI / 2],
     [5.6, 82, -Math.PI / 2],
@@ -1700,14 +1945,18 @@ export function buildCampusWorld(scene) {
     [22, -5.6, 0],
     [54, -5.6, 0],
     [96, -5.6, 0],
+    [52, -32.2, 0],
+    [68, -32.2, 0],
     [124.5, -18, Math.PI / 2],
     [124.5, -44, Math.PI / 2]
   ];
+  const streetLamps = [];
   lampSpecs.forEach(([lx, lz, rotY]) => {
     const lamp = createCampusStreetLamp();
     lamp.position.set(lx, 0, lz);
     lamp.rotation.y = rotY;
     scene.add(lamp);
+    streetLamps.push(lamp);
   });
 
   // ==================== 13. FLOOR ELEVATION & LOCATION RESOLVER ====================
@@ -1793,7 +2042,10 @@ export function buildCampusWorld(scene) {
     if (x >= -35.8 && x < -12.0 && z >= 103.4 && z <= 106.7) return '📍 山大宿舍 1栋 · 一楼寝室长走廊(101~110)';
     if (x >= -12.0 && x < -4.8 && z > 100.5 && z < 109.5) return '📍 山大宿舍 1栋 · 门禁大厅(刷脸售货机)';
     if (x >= -34.2 && x <= -9.8 && z >= -14.2 && z <= 8.2) return '📍 餐厅1 · 至单餐厅（营业中）';
-    if (x >= 21.5 && x <= 102.5 && z >= 9.5 && z <= 52) return '📍 校园田径运动场 & 球场';
+    if (x >= 9.5 && x <= 19.5 && z >= 6.5 && z <= 14.8) return '📍 暖冬便利店 & 蓝鹿热饮驿站';
+    if (x >= 46.5 && x <= 73.5 && z >= -52.5 && z <= -32.0) return '📍 山大知新中心图书馆';
+    if (x >= 94.0 && x <= 123.5 && z >= 9.5 && z <= 52) return '📍 操场综合球类区（篮球 / 乒乓球 / 羽毛球）';
+    if (x >= 21.5 && x < 94.0 && z >= 9.5 && z <= 52) return '📍 校园田径运动场 & 绿茵足球场';
     if (x >= 142 && x <= 170 && z >= -83 && z <= -38.5) {
       const floorNum = Math.min(5, Math.max(1, Math.round(y / 4) + 1));
       if (z < -49) {
@@ -1848,7 +2100,38 @@ export function buildCampusWorld(scene) {
       mainDoorRightPivot,
       mainDoorCollider,
       soccerBall,
-      basketball
+      basketball,
+      campusScooters,
+      hemiLight,
+      dirLight,
+      streetLamps,
+      courtFloodLights,
+      sportsCourts: {
+        basketball: {
+          hoopRim: new THREE.Vector3(101.5, 3.05, 14.35),
+          backboardZ: 13.92,
+          bounds: { minX: 95.8, maxX: 107.2, minZ: 14.8, maxZ: 30.0 },
+          defaultPlayerPos: new THREE.Vector3(101.5, 0, 20.6)
+        },
+        pingpong: {
+          tableCenter: new THREE.Vector3(102.6, 0.76, 41.2),
+          tableLength: 2.74,
+          tableWidth: 1.525,
+          netHeight: 0.1525,
+          bounds: { minX: 100.6, maxX: 104.6, minZ: 42.75, maxZ: 45.2 },
+          defaultPlayerPos: new THREE.Vector3(102.6, 0, 43.1),
+          opponentPos: new THREE.Vector3(102.6, 0, 39.25)
+        },
+        badminton: {
+          courtCenter: new THREE.Vector3(115.8, 0, 30.5),
+          netY: 1.524,
+          courtWidth: 6.1,
+          courtLength: 13.4,
+          bounds: { minX: 112.6, maxX: 119.0, minZ: 31.1, maxZ: 37.4 },
+          defaultPlayerPos: new THREE.Vector3(115.8, 0, 34.4),
+          opponentPos: new THREE.Vector3(115.8, 0, 26.6)
+        }
+      }
     }
   };
 }

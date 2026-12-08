@@ -186,11 +186,24 @@
       <!-- Top-Right Seamless Flowing Glass Capsule Dock -->
       <div class="fluid-capsule-dock">
         <button id="btn-wash-quick" class="dock-item highlight-item">🪥 洗漱</button>
-        <button id="btn-view-schedule" class="dock-item">📱 课表</button>
+        <button id="btn-view-schedule" class="dock-item">📱 全天课表</button>
         <button id="btn-open-notes" class="dock-item">📘 笔记/自测</button>
+        <button id="btn-throw-snowball" class="dock-item" title="快捷键 G">❄️ 掷雪球(G)</button>
+        <button id="btn-quick-sports" class="dock-item">🏀 操场球类</button>
         <button id="btn-toggle-view" class="dock-item">👁️ 第一人称</button>
+        <button id="btn-dismount-scooter" class="dock-item highlight-item hidden">🛵 下车(F)</button>
         <button id="btn-stand-up" class="dock-item hidden">🚶 站起</button>
       </div>
+    </div>
+
+    <!-- Interactive Playground Ball Sports Control Dock (Basketball / Ping-Pong / Badminton) -->
+    <div id="sports-control-dock" class="sports-control-dock hidden">
+      <div class="sports-dock-head">
+        <span id="sports-dock-title" class="sports-dock-title">🏀 篮球自由投篮</span>
+        <span id="sports-dock-score" class="sports-dock-score">得分 0</span>
+      </div>
+      <div id="sports-dock-telemetry" class="sports-dock-telemetry">仰角 52° · 力度 100%</div>
+      <div id="sports-dock-buttons" class="sports-dock-buttons"></div>
     </div>
 
     <!-- Classroom Time Speed Stream -->
@@ -239,7 +252,21 @@
     <div id="toast-container" class="toast-container"></div>
 
     <div class="bottom-tip">
-      点击画面转视角（<kbd>ESC</kbd> 释放鼠标） · <kbd>WASD</kbd> 移动（<kbd>Shift</kbd>小跑） · <kbd>E</kbd>/点击互动
+      点击转视角（<kbd>ESC</kbd> 释放鼠标） · <kbd>WASD</kbd> 移动（<kbd>Shift</kbd>跑步） · <kbd>E</kbd>/点击互动 · <kbd>G</kbd> 掷雪球 · <kbd>F</kbd> 骑/停小电驴
+    </div>
+  </div>
+
+  <!-- Campus Convenience Store & Blue-Deer Coffee Kiosk Modal -->
+  <div id="kiosk-modal" class="modal-overlay hidden">
+    <div class="modal-box vending-modal-box">
+      <div class="modal-header">
+        <h2>🏪 山大暖冬便利店 · 蓝鹿热饮驿站</h2>
+        <button id="btn-close-kiosk" class="close-btn">✕</button>
+      </div>
+      <div class="timetable-note" id="kiosk-status">
+        ☕ 热饮暖手提神，购买【萌宠冻干零食包】后去摸摸校园猫咪或柴犬、柯基，它们就会跟着你一起逛校园哦！
+      </div>
+      <div class="vending-items-grid" id="kiosk-items-grid"></div>
     </div>
   </div>
 
@@ -272,66 +299,88 @@
       <div class="phone-notch"></div>
       <div class="phone-header">
         <div>
-          <div class="phone-app-tag">📱 山大教务 App · CS专业 学号 01</div>
-          <h2>CS人 · 周一课程表</h2>
+          <div class="phone-app-tag">📱 山大教务 App · CS专业 学号 01（支持自由选时段跳转）</div>
+          <h2>CS人 · 周一全天课程表 (07:00 - 22:30)</h2>
         </div>
         <button id="btn-close-timetable" class="close-btn">✕</button>
       </div>
       <div class="phone-body">
         <div class="timetable-note">
-          💡 提示：记得带上桌上的<strong>笔记本电脑</strong>和<strong>《C程序设计语言》《Python核心编程》</strong>去上课！
+          💡 <strong>高自由度体验</strong>：既可按时上课答到、去<strong>知新图书馆</strong>自习，也可随时去<strong>骑小电驴</strong>、<strong>撸猫遛狗</strong>或去操场<strong>打篮球/乒乓球/羽毛球</strong>！点击下方时段按钮可自由穿越时间：
         </div>
-        <table class="schedule-table">
-          <thead>
-            <tr>
-              <th>时间</th>
-              <th>教室</th>
-              <th>课程安排（每节 50 分钟）</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr>
-              <td>08:00 - 08:50</td>
-              <td><strong>理科楼 501</strong></td>
-              <td><strong>《C语言程序设计》(第1节)</strong> · 考勤点名 + 指针与解引用</td>
-            </tr>
-            <tr class="break-row">
-              <td>08:50 - 09:00</td>
-              <td>501 课间</td>
-              <td>☕ 课间休息 10 分钟（与先后进班的同学互动）</td>
-            </tr>
-            <tr>
-              <td>09:00 - 09:50</td>
-              <td><strong>理科楼 501</strong></td>
-              <td><strong>《C语言程序设计》(第2节)</strong> · 数组退化与指针算术</td>
-            </tr>
-            <tr class="break-row big-break">
-              <td>09:50 - 10:10</td>
-              <td><strong>501 → 502</strong></td>
-              <td>🚶 大课间 20 分钟 · <strong>换去隔壁 502 教室选座！</strong></td>
-            </tr>
-            <tr>
-              <td>10:10 - 11:00</td>
-              <td><strong>理科楼 502</strong></td>
-              <td><strong>《Python程序设计》(第1节)</strong> · 考勤点名 + 列表推导式与浅拷贝陷阱</td>
-            </tr>
-            <tr class="break-row">
-              <td>11:00 - 11:10</td>
-              <td>502 课间</td>
-              <td>☕ 课间休息 10 分钟</td>
-            </tr>
-            <tr>
-              <td>11:10 - 12:00</td>
-              <td><strong>理科楼 502</strong></td>
-              <td><strong>《Python程序设计》(第2节)</strong> · dict哈希表 O(1) 与 yield 生成器</td>
-            </tr>
-            <tr class="dismiss-row">
-              <td>12:00</td>
-              <td>自由活动</td>
-              <td>🎉 中午放学！（可去至单餐厅刷卡吃饭 / 操场踢球投篮）</td>
-            </tr>
-          </tbody>
-        </table>
+        <div class="time-jump-row" id="time-jump-row">
+          <button type="button" class="time-jump-btn" data-jump="476">🌅 07:56 早八C语言</button>
+          <button type="button" class="time-jump-btn" data-jump="606">🐍 10:06 Python课</button>
+          <button type="button" class="time-jump-btn" data-jump="725">☀️ 12:05 午休/运动</button>
+          <button type="button" class="time-jump-btn" data-jump="836">🌲 13:56 数据结构</button>
+          <button type="button" class="time-jump-btn" data-jump="966">📐 16:06 离散数学</button>
+          <button type="button" class="time-jump-btn" data-jump="1055">🌇 17:35 冬日晚霞</button>
+          <button type="button" class="time-jump-btn" data-jump="1136">🐧 18:56 晚课Linux</button>
+          <button type="button" class="time-jump-btn" data-jump="1265">🌙 21:05 雪夜漫游</button>
+        </div>
+        <div class="schedule-scroll-wrap">
+          <table class="schedule-table">
+            <thead>
+              <tr>
+                <th>时间</th>
+                <th>地点</th>
+                <th>全天课程与自由安排（共 10 节硬核专业课）</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>08:00 - 09:50</td>
+                <td><strong>理科楼 501</strong></td>
+                <td><strong>《C语言程序设计》(第1-2节)</strong> · 指针解引用 & 数组退化步长</td>
+              </tr>
+              <tr class="break-row big-break">
+                <td>09:50 - 10:10</td>
+                <td><strong>501 → 502</strong></td>
+                <td>🚶 大课间 20 分钟 · 换去隔壁 502 教室选座</td>
+              </tr>
+              <tr>
+                <td>10:10 - 12:00</td>
+                <td><strong>理科楼 502</strong></td>
+                <td><strong>《Python程序设计》(第3-4节)</strong> · 浅拷贝陷阱 & dict哈希/yield</td>
+              </tr>
+              <tr class="dismiss-row">
+                <td>12:00 - 14:00</td>
+                <td>午间自由</td>
+                <td>🍲 至单餐厅午餐 · 🏀 操场篮球/乒乓/羽毛球 · 🛏️ 寝室午休</td>
+              </tr>
+              <tr>
+                <td>14:00 - 15:50</td>
+                <td><strong>理科楼 501</strong></td>
+                <td><strong>《数据结构》(第5-6节)</strong> · 单链表指针操作 & 二叉搜索树 BST</td>
+              </tr>
+              <tr class="break-row big-break">
+                <td>15:50 - 16:10</td>
+                <td><strong>501 → 502</strong></td>
+                <td>☕ 下午大课间 · 暖冬便利店买生椰拿铁提神</td>
+              </tr>
+              <tr>
+                <td>16:10 - 18:00</td>
+                <td><strong>理科楼 502</strong></td>
+                <td><strong>《离散数学》(第7-8节)</strong> · 命题逻辑蕴含 & 图论欧拉一笔画</td>
+              </tr>
+              <tr class="dismiss-row">
+                <td>18:00 - 19:00</td>
+                <td>晚霞晚餐</td>
+                <td>🌇 落日晚霞 · 便利店关东煮 · 🐶 投喂柴犬柯基伴随散步</td>
+              </tr>
+              <tr>
+                <td>19:00 - 20:50</td>
+                <td><strong>理科楼 501</strong></td>
+                <td><strong>《Linux与Git实践》(第9-10节)</strong> · 权限管道 & Git分支快进合并</td>
+              </tr>
+              <tr class="dismiss-row">
+                <td>20:50 - 22:30</td>
+                <td>雪夜漫游</td>
+                <td>🌙 路灯亮起 · 知新图书馆夜读 · 回 101 床铺入睡结算一天</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
       </div>
       <div class="modal-footer">
         <button id="btn-confirm-timetable" class="primary-modal-btn">收起手机，带上电脑课本出发！</button>
@@ -343,7 +392,7 @@
   <div id="notes-modal" class="modal-overlay hidden">
     <div class="modal-box notes-box">
       <div class="modal-header">
-        <h2>📘 CS人课堂干货笔记 & 随堂自测（C语言 + Python）</h2>
+        <h2>📘 CS人全天课堂干货笔记 & 随堂自测（C / Python / 数据结构 / 离散数学 / Linux & Git）</h2>
         <button id="btn-close-notes" class="close-btn">✕</button>
       </div>
       <div id="notes-content" class="notes-content"></div>
@@ -353,18 +402,18 @@
     </div>
   </div>
 
-  <!-- Noon Dismissal Victory Modal -->
+  <!-- Full-Day Sleep & Summary Modal -->
   <div id="dismissal-modal" class="modal-overlay hidden">
     <div class="modal-box victory-box">
-      <div class="victory-icon">🎓❄️</div>
-      <h2>12:00 中午放学啦！山大CS人周一上午圆满结课</h2>
+      <div class="victory-icon">🌙❄️</div>
+      <h2>山大冬日充实的一天 · 圆满收官！</h2>
       <p class="victory-desc">
-        你从早上 07:00 降落 101 宿舍开启新的一天，完成了 501 两节《C语言》与 502 两节《Python》！现在可以去至单餐厅刷卡吃午饭，或去操场踢球、逛 1-4 楼实验室！
+        从清晨 07:00 降落 101 寝室，到走过风雪林荫、听雪拱桥、知新图书馆、球场挥拍与早中晚课堂，愿你在山大的每一天都自由而闪耀！
       </p>
       <div class="victory-stats" id="victory-stats"></div>
       <div class="modal-footer victory-actions">
-        <button id="btn-continue-roam" class="primary-modal-btn">去至单餐厅干饭 / 自由逛校园</button>
-        <button id="btn-replay" class="secondary-modal-btn">再次穿越回 07:00</button>
+        <button id="btn-continue-roam" class="primary-modal-btn">继续雪夜自由漫游校园</button>
+        <button id="btn-replay" class="secondary-modal-btn">新的一天（回到 07:00）</button>
       </div>
     </div>
   </div>

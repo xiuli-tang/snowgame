@@ -1,0 +1,14 @@
+{
+  "mcpServers": {
+    "studio-3d-modeling-mcp": {
+      "command": "/usr/local/bin/node",
+      "args": [
+        "/Users/orange/Documents/Projects/snowgame/.agents/plugins/studio-3d-modeling/server/index.mjs"
+      ],
+      "env": {
+        "BLENDER_BIN": "/opt/homebrew/bin/blender",
+        "PATH": "/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin"
+      }
+    }
+  }
+}

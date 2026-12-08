@@ -1,0 +1,14 @@
+{
+  "name": "studio-3d-modeling-mcp-server",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@gltf-transform/core": "^4.1.0",
+    "@gltf-transform/extensions": "^4.1.0",
+    "@gltf-transform/functions": "^4.1.0",
+    "@modelcontextprotocol/sdk": "^1.10.0",
+    "meshoptimizer": "^0.22.0",
+    "zod": "^3.24.0"
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "name": "studio-3d-modeling",
+  "displayName": "3D Asset Studio (Blender + glTF)",
+  "version": "1.0.0",
+  "description": "On-demand 3D modeling skill and MCP server powered by headless Blender (bpy) and glTF-Transform: build beveled/subdivided/rigged .glb assets, render 4-view previews, audit clipping, and optimize meshes for Three.js.",
+  "logo": "assets/logo.svg",
+  "suggestedPrompts": [
+    "Model a rigged winter college student character GLB with walk and wave animations",
+    "Model a detailed 6-person dorm loft bed with desk and export to public/models/",
+    "Render a 4-view preview of a GLB model and optimize it for Three.js"
+  ]
+}

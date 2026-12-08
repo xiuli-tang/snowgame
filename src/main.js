@@ -1,9 +1,18 @@
 import * as THREE from 'three';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { buildCampusWorld } from './world.js';
 import { buildNPCManager } from './npc.js';
 import { buildClassroomSystem, KNOWLEDGE_CARDS } from './classroom.js';
+import { buildPlaygroundSports } from './sports.js';
 import { createPersonMesh } from './helpers.js';
+import { updateAllGlbMixers } from './modelLoader.js';
 import { sound } from './audio.js';
+
+function lerpAngle(a, b, t) {
+  let d = ((b - a + Math.PI) % (Math.PI * 2)) - Math.PI;
+  if (d < -Math.PI) d += Math.PI * 2;
+  return a + d * t;
+}
 
 // ==================== GAME STATE ====================
 const state = {
@@ -16,14 +25,20 @@ const state = {
   isSeated: false,
   activeSeat: null,
 
-  // Campus Account & Food
+  // Campus Account, Food, Pet Treats & CS Mastery
   cardBalance: 100.0,
   pendingMeal: null,
   mealsPaid: 0,
+  petTreats: 1, // Start with 1 complimentary pet snack in pocket!
+  petsFed: 0,
+  knowledgePoints: 0,
+  libraryVisits: 0,
+  snowballsThrown: 0,
+  eventsTriggered: 0,
   greetedCount: 0,
   rollCallsAnswered: 0,
 
-  // Morning progression (Starts at 07:00 AM = 420 mins!)
+  // Progression & Freedom Flags (Starts at 07:00 AM = 420 mins -> Full Day 22:30+)
   checkedSchedule: false,
   packedLaptop: false,
   packedBooks: false,
@@ -34,7 +49,19 @@ const state = {
   pushedMainDoor: false,
   satIn501: false,
   satIn502: false,
+  satAfternoon: false,
+  satEvening: false,
+  noonToastShown: false,
+  afternoonToastShown: false,
+  eveningToastShown: false,
   dismissedShown: false,
+
+  // Mobility & Dynamic Random Events
+  ridingScooter: null,
+  speedBuffTimer: 0,
+  canteenDiscountTimer: 0,
+  snowFlurryTimer: 0,
+  nextRandomEventIn: 34,
 
   gameMinutes: 420, // 07:00 AM!
   timeMultiplier: 1.0,
@@ -55,55 +82,26 @@ renderer.toneMappingExposure = 1.05;
 container.appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
+const pmremGenerator = new THREE.PMREMGenerator(renderer);
+scene.environment = pmremGenerator.fromScene(new RoomEnvironment(), 0.04).texture;
+scene.environmentIntensity = 0.68;
+pmremGenerator.dispose();
+
 const camera = new THREE.PerspectiveCamera(68, window.innerWidth / window.innerHeight, 0.1, 600);
 camera.rotation.order = 'YXZ';
 
 const world = buildCampusWorld(scene);
 const npcManager = buildNPCManager(scene, world.classrooms, world.interactables);
 
-const classroomSystem = buildClassroomSystem(scene, world.classrooms, {
-  onAnnouncement: showLectureSubtitle,
-  onRollCallStart: (slot) => {
-    state.rollCallActive = true;
-    elRollCallTitle.textContent = `📋 ${slot.roomId}教室点名：「1号同学！1号到了吗？」`;
-    elRollCallBanner.classList.remove('hidden');
-    sound.playClick();
-  },
-  onRollCallEnd: () => {
-    state.rollCallActive = false;
-    elRollCallBanner.classList.add('hidden');
-  },
-  onNPCRollCall: (roomId, studentNo, studentLabel, teacherName) => {
-    npcManager.triggerNPCRollCall(roomId, studentNo);
-    if (getPlayerRoomId() === roomId || state.isSeated) {
-      showLectureSubtitle(teacherName, `点名：「${studentLabel}！」 ── ${studentLabel}：「到！！」`, false);
-    }
-  }
-});
-
-// Refined 3rd-person Player Avatar
-const playerAvatar = createPersonMesh({
-  coatColor: 0x1d4ed8,
-  scarfColor: 0xfacc15,
-  hairStyle: 0,
-  hasBackpack: true
-});
-playerAvatar.visible = false;
-scene.add(playerAvatar);
-
-// Spawn inside 6-person Room 101 (-31.8, 0, 99.8) facing the 3-seat desk (Phone + Laptop + Named Textbooks)
+// Spawn inside 6-person Room 101 (-31.8, 0, 99.8) facing the 3-seat desk
 const player = {
   pos: new THREE.Vector3(-31.8, 0.0, 99.8),
   yaw: 0.06,
   pitch: -0.18,
+  avatarYaw: 0.06,
   radius: 0.34,
   eyeHeight: 1.65,
   stepAccum: 0
-};
-
-const sports = {
-  soccerVel: new THREE.Vector3(0, 0, 0),
-  bballAnim: null
 };
 
 // ==================== DOM ELEMENTS ====================
@@ -124,6 +122,9 @@ const elTimetableModal = document.getElementById('timetable-modal');
 const elFaceVendingModal = document.getElementById('face-vending-modal');
 const elVendingGrid = document.getElementById('vending-items-grid');
 const elFaceScanStatus = document.getElementById('face-scan-status');
+const elKioskModal = document.getElementById('kiosk-modal');
+const elKioskGrid = document.getElementById('kiosk-items-grid');
+const elKioskStatus = document.getElementById('kiosk-status');
 const elNotesModal = document.getElementById('notes-modal');
 const elNotesContent = document.getElementById('notes-content');
 const elDismissalModal = document.getElementById('dismissal-modal');
@@ -131,7 +132,10 @@ const elVictoryStats = document.getElementById('victory-stats');
 const elBtnWashQuick = document.getElementById('btn-wash-quick');
 const elBtnViewSchedule = document.getElementById('btn-view-schedule');
 const elBtnOpenNotes = document.getElementById('btn-open-notes');
+const elBtnThrowSnowball = document.getElementById('btn-throw-snowball');
+const elBtnQuickSports = document.getElementById('btn-quick-sports');
 const elBtnToggleView = document.getElementById('btn-toggle-view');
+const elBtnDismountScooter = document.getElementById('btn-dismount-scooter');
 const elBtnStandUp = document.getElementById('btn-stand-up');
 const elClassControls = document.getElementById('class-time-controls');
 const elRollCallBanner = document.getElementById('rollcall-banner');
@@ -162,16 +166,59 @@ function showToast(message, type = 'info') {
     div.style.opacity = '0';
     div.style.transition = 'opacity 0.28s ease';
     setTimeout(() => div.remove(), 300);
-  }, 3300);
+  }, 3500);
 }
 
 function updateCardHUD() {
+  const treatTag = state.petTreats > 0 ? ` · 🍖宠粮×${state.petTreats}` : '';
+  const kpTag = state.knowledgePoints > 0 ? ` · 🧠学力${state.knowledgePoints}` : '';
   if (state.pendingMeal) {
-    elCardBalance.textContent = `💳 校园账户：¥${state.cardBalance.toFixed(2)}（待刷卡：${state.pendingMeal.dish} ¥${state.pendingMeal.price.toFixed(1)}）`;
+    elCardBalance.textContent = `💳 ¥${state.cardBalance.toFixed(2)}（待刷：${state.pendingMeal.dish} ¥${state.pendingMeal.effectivePrice.toFixed(1)}）${treatTag}`;
   } else {
-    elCardBalance.textContent = `💳 校园账户：¥${state.cardBalance.toFixed(2)}`;
+    elCardBalance.textContent = `💳 校园卡 ¥${state.cardBalance.toFixed(2)}${treatTag}${kpTag}`;
   }
 }
+
+const classroomSystem = buildClassroomSystem(scene, world.classrooms, {
+  onAnnouncement: showLectureSubtitle,
+  onRollCallStart: (slot) => {
+    state.rollCallActive = true;
+    elRollCallTitle.textContent = `📋 ${slot.roomId}教室点名：「1号同学！1号到了吗？」`;
+    elRollCallBanner.classList.remove('hidden');
+    sound.playClick();
+  },
+  onRollCallEnd: () => {
+    state.rollCallActive = false;
+    elRollCallBanner.classList.add('hidden');
+  },
+  onNPCRollCall: (roomId, studentNo, studentLabel, teacherName) => {
+    npcManager.triggerNPCRollCall(roomId, studentNo);
+    if (getPlayerRoomId() === roomId || state.isSeated) {
+      showLectureSubtitle(teacherName, `点名：「${studentLabel}！」 ── ${studentLabel}：「到！！」`, false);
+    }
+  }
+});
+
+const playgroundSports = buildPlaygroundSports(scene, world, {
+  player,
+  showToast,
+  onRewardCard: (amount, msg) => {
+    state.cardBalance += amount;
+    updateCardHUD();
+    showToast(msg, 'success');
+  }
+});
+
+// Refined 3rd-person Player Avatar
+const playerAvatar = createPersonMesh({
+  model: 'cs_male.glb'
+});
+playerAvatar.visible = false;
+scene.add(playerAvatar);
+
+const soccer = {
+  vel: new THREE.Vector3(0, 0, 0)
+};
 
 function getPlayerRoomId() {
   if (player.pos.y >= 15.2 && player.pos.x >= 150.0) {
@@ -194,16 +241,18 @@ function showLectureSubtitle(speaker, text, persistLonger = false) {
 }
 
 function updateQuestUI() {
+  const sportStats = playgroundSports.getStats();
+  const playedSports = sportStats.bballScore > 0 || sportStats.ppWins > 0 || sportStats.bmWins > 0;
   const tasks = [
-    { done: state.checkedSchedule, text: '点桌上手机查看今日课表' },
-    { done: state.packedLaptop, text: '带上桌上的笔记本电脑' },
-    { done: state.packedBooks, text: '将C与Python教材装入书包' },
-    { done: state.washedUp, text: '点击“一键洗漱”完成洗漱' },
-    { done: state.lockedDoor && state.pushedMainDoor, text: '锁门 → 走过宿舍长廊 → 刷门禁' },
-    { done: state.mealsPaid > 0, text: '(可选) 刷脸售货机或至单餐厅买食物' },
-    { done: state.satIn501, text: '08:00 理科楼501上C语言(含1号点名)' },
-    { done: state.satIn502, text: '10:10 换去502上Python(含1号点名)' },
-    { done: state.gameMinutes >= 720, text: '12:00 完成上午四节课放学' }
+    { done: state.checkedSchedule, text: '查看手机全天课表(可自由跳转时段)' },
+    { done: state.packedLaptop && state.packedBooks && state.washedUp, text: '收拾电脑教材并洗漱出门' },
+    { done: state.satIn501, text: '上午 08:00 501《C语言》听课点名' },
+    { done: state.satIn502, text: '上午 10:10 502《Python》听课点名' },
+    { done: state.mealsPaid > 0 || state.libraryVisits > 0, text: '逛至单餐厅/便利店/知新图书馆' },
+    { done: playedSports, text: '操场体验篮球/乒乓球/羽毛球抛物线' },
+    { done: state.satAfternoon, text: '下午 14:00 数据结构 / 16:10 离散数学' },
+    { done: state.satEvening, text: '晚课 19:00 Linux与Git实践(501)' },
+    { done: state.dismissedShown, text: '晚间回 101 床铺入睡结算一天' }
   ];
 
   let foundCurrent = false;
@@ -226,7 +275,7 @@ function updateQuestUI() {
   });
 }
 
-// ==================== AI FACE-RECOGNITION VENDING MACHINE BUILDER ====================
+// ==================== SHOPS: FACE VENDING MACHINE & BLUE-DEER CONVENIENCE KIOSK ====================
 const VENDING_FOODS = [
   { icon: '🥪', name: '全麦培根鸡蛋三明治', price: 5.5 },
   { icon: '🌭', name: '爆汁芝士烤肠面包', price: 4.5 },
@@ -234,6 +283,15 @@ const VENDING_FOODS = [
   { icon: '🍙', name: '照烧鸡排加热饭团', price: 5.0 },
   { icon: '🍫', name: '榛果黑巧威化能量棒', price: 3.0 },
   { icon: '⚡', name: '早八无糖气泡能量饮', price: 6.0 }
+];
+
+const KIOSK_ITEMS = [
+  { icon: '☕', name: '蓝鹿招牌热生椰拿铁', price: 6.5, buff: 'speed', desc: '暖手提神，步履轻快！' },
+  { icon: '🍢', name: '暖冬日式关东煮全家桶', price: 8.0, buff: 'meal', desc: '萝卜昆布鱼籽福袋超满足！' },
+  { icon: '🍖', name: '萌宠冻干猫狗零食包(×3)', price: 5.0, buff: 'treats', desc: '喂校园猫咪或柴犬柯基，让它跟你走！' },
+  { icon: '🍠', name: '流蜜糖心炭烤红薯', price: 4.5, buff: 'meal', desc: '冬日雪天捧在手里超幸福~' },
+  { icon: '🍵', name: '桂花乌龙热奶茶', price: 6.0, buff: 'speed', desc: '香气扑鼻，学习效率 UP！' },
+  { icon: '📘', name: 'CS期末速通口袋手账', price: 4.0, buff: 'kp', desc: '随手翻阅学力 +10！' }
 ];
 
 function initFaceVendingUI() {
@@ -258,12 +316,51 @@ function initFaceVendingUI() {
       updateCardHUD();
       updateQuestUI();
       elFaceScanStatus.innerHTML = `✅ 刷脸支付成功 (-¥${food.price.toFixed(1)})！<br/><span>已出货：${food.icon} ${food.name}，余额 ¥${state.cardBalance.toFixed(2)}</span>`;
-      showToast(`😊 滴！刷脸识别成功，买到了热乎的【${food.name}】(-¥${food.price.toFixed(1)})！`, 'success');
+      showToast(`😊 滴！刷脸买到了热乎的【${food.name}】(-¥${food.price.toFixed(1)})！`, 'success');
     });
     elVendingGrid.appendChild(btn);
   });
 }
 initFaceVendingUI();
+
+function initKioskUI() {
+  if (!elKioskGrid) return;
+  elKioskGrid.innerHTML = '';
+  KIOSK_ITEMS.forEach((item) => {
+    const btn = document.createElement('button');
+    btn.className = 'vending-item-card';
+    btn.innerHTML = `
+      <div class="vending-item-icon">${item.icon}</div>
+      <div class="vending-item-name">${item.name}</div>
+      <div class="vending-item-price">💳 校园卡 ¥${item.price.toFixed(1)}</div>
+    `;
+    btn.addEventListener('click', () => {
+      if (state.cardBalance < item.price) {
+        sound.playCardBeep(false);
+        elKioskStatus.textContent = '⚠️ 校园卡余额不足啦！去操场连中投篮或触发校园奇遇可赢奖励哦~';
+        return;
+      }
+      state.cardBalance -= item.price;
+      sound.playCardBeep(true);
+      if (item.buff === 'treats') {
+        state.petTreats += 3;
+      } else if (item.buff === 'speed') {
+        state.speedBuffTimer = 90;
+        state.mealsPaid++;
+      } else if (item.buff === 'kp') {
+        state.knowledgePoints += 10;
+      } else {
+        state.mealsPaid++;
+      }
+      updateCardHUD();
+      updateQuestUI();
+      elKioskStatus.textContent = `✅ 已购买【${item.name}】(-¥${item.price.toFixed(1)})：${item.desc}（当前宠粮 ×${state.petTreats}）`;
+      showToast(`${item.icon} 购买成功：【${item.name}】！${item.desc}`, 'success');
+    });
+    elKioskGrid.appendChild(btn);
+  });
+}
+initKioskUI();
 
 function openFaceVendingModal() {
   state.pausedModal = true;
@@ -272,17 +369,29 @@ function openFaceVendingModal() {
   elFaceVendingModal.classList.remove('hidden');
   sound.playClick();
 }
-
 function closeFaceVendingModal() {
   state.pausedModal = false;
   elFaceVendingModal.classList.add('hidden');
 }
 document.getElementById('btn-close-vending').addEventListener('click', closeFaceVendingModal);
 
+function openKioskModal() {
+  state.pausedModal = true;
+  if (document.pointerLockElement) document.exitPointerLock();
+  elKioskModal.classList.remove('hidden');
+  sound.playClick();
+}
+function closeKioskModal() {
+  state.pausedModal = false;
+  elKioskModal.classList.add('hidden');
+}
+document.getElementById('btn-close-kiosk')?.addEventListener('click', closeKioskModal);
+
 // ==================== STUDY NOTES & INTERACTIVE QUIZ BUILDER ====================
+const completedQuizSet = new Set();
 function renderNotesModalContent() {
   elNotesContent.innerHTML = '';
-  KNOWLEDGE_CARDS.forEach((card) => {
+  KNOWLEDGE_CARDS.forEach((card, cIdx) => {
     const cardEl = document.createElement('div');
     cardEl.className = 'note-card';
     cardEl.innerHTML = `
@@ -310,6 +419,11 @@ function renderNotesModalContent() {
           btn.classList.add('correct');
           explainEl.textContent = `✅ ${card.quiz.explain}`;
           explainEl.style.color = '#15803d';
+          if (!completedQuizSet.has(cIdx)) {
+            completedQuizSet.add(cIdx);
+            state.knowledgePoints += 10;
+            updateCardHUD();
+          }
           sound.playCardBeep(true);
         } else {
           btn.classList.add('wrong');
@@ -327,12 +441,163 @@ function renderNotesModalContent() {
 }
 renderNotesModalContent();
 
-// ==================== LANDING SCREEN CAT & COSMIC OUTER-SPACE DIVE ====================
+// ==================== RIDEABLE CAMPUS ELECTRIC SCOOTER ====================
+function mountScooter(scooterRec) {
+  if (!scooterRec || state.isSeated) return;
+  if (playgroundSports.getActiveMode()) playgroundSports.exitSport(true);
+  if (state.ridingScooter) dismountScooter(true);
+
+  state.ridingScooter = scooterRec;
+  scooterRec.collider.enabled = false;
+  player.pos.set(scooterRec.mesh.position.x, 0, scooterRec.mesh.position.z);
+  elBtnDismountScooter?.classList.remove('hidden');
+  sound.playCardBeep(true);
+  showToast(`🛵 已骑上共享小电驴 #${scooterRec.index}！WASD 极速畅行校园，按 [F] 或点右上角按钮随时停车！`, 'success');
+}
+
+function dismountScooter(silent = false) {
+  const sc = state.ridingScooter;
+  if (!sc) return;
+  state.ridingScooter = null;
+  // Park scooter neatly beside player so player doesn't get stuck inside its collider
+  const parkX = player.pos.x + Math.cos(player.yaw) * 0.85;
+  const parkZ = player.pos.z - Math.sin(player.yaw) * 0.85;
+  sc.mesh.position.set(parkX, player.pos.y + 0.06, parkZ);
+  sc.collider.minX = parkX - 0.65;
+  sc.collider.maxX = parkX + 0.65;
+  sc.collider.minZ = parkZ - 0.35;
+  sc.collider.maxZ = parkZ + 0.35;
+  sc.collider.enabled = true;
+  elBtnDismountScooter?.classList.add('hidden');
+  if (!silent) {
+    sound.playLock();
+    showToast('🛵 小电驴已稳稳停好！随时可再次骑乘~', 'info');
+  }
+}
+elBtnDismountScooter?.addEventListener('click', () => dismountScooter(false));
+
+// ==================== 3D PARABOLIC SNOWBALL THROWING (KeyG / HUD Button) ====================
+const activeSnowballs = [];
+const snowPuffs = [];
+const snowballGeo = new THREE.SphereGeometry(0.085, 12, 12);
+const snowballMat = new THREE.MeshStandardMaterial({ color: 0xf8fbff, roughness: 0.7 });
+
+function throwParabolicSnowball() {
+  if (!state.started || state.pausedModal || state.isSeated) return;
+  const isIndoors = world.getIndoorRoofY(player.pos.x, player.pos.z) > 0 && player.pos.y < 1;
+  if (isIndoors && player.pos.z > 95) {
+    showToast('❄️ 寝室里别打雪仗哈哈，出门到雪地里尽情扔雪球吧！', 'info');
+    return;
+  }
+
+  const dir = new THREE.Vector3(0, 0, -1).applyEuler(new THREE.Euler(player.pitch, player.yaw, 0, 'YXZ')).normalize();
+  const start = new THREE.Vector3(player.pos.x, player.pos.y + 1.48, player.pos.z).addScaledVector(dir, 0.55);
+  const vel = dir.multiplyScalar(15.5);
+  vel.y += 3.1; // Crisp upward parabolic arc!
+
+  const mesh = new THREE.Mesh(snowballGeo, snowballMat);
+  mesh.position.copy(start);
+  mesh.castShadow = true;
+  scene.add(mesh);
+
+  activeSnowballs.push({ mesh, vel, life: 3.5 });
+  state.snowballsThrown++;
+  sound.playBookPack();
+}
+elBtnThrowSnowball?.addEventListener('click', throwParabolicSnowball);
+
+function spawnSnowBurst(pos) {
+  for (let i = 0; i < 12; i++) {
+    const puff = new THREE.Mesh(
+      new THREE.SphereGeometry(0.045, 8, 8),
+      new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.9 })
+    );
+    puff.position.copy(pos);
+    scene.add(puff);
+    snowPuffs.push({
+      mesh: puff,
+      vel: new THREE.Vector3((Math.random() - 0.5) * 3.6, 1.2 + Math.random() * 2.4, (Math.random() - 0.5) * 3.6),
+      life: 0.55
+    });
+  }
+}
+
+function updateSnowballs(dt) {
+  for (let i = activeSnowballs.length - 1; i >= 0; i--) {
+    const sb = activeSnowballs[i];
+    sb.life -= dt;
+    sb.vel.y -= 9.81 * dt;
+    sb.mesh.position.addScaledVector(sb.vel, dt);
+
+    const floorY = world.resolveFloorY(sb.mesh.position.x, sb.mesh.position.z, sb.mesh.position.y);
+    if (sb.mesh.position.y <= floorY + 0.08 || sb.life <= 0) {
+      const hitPos = sb.mesh.position.clone();
+      hitPos.y = Math.max(floorY + 0.1, hitPos.y);
+      spawnSnowBurst(hitPos);
+      const hitNpc = npcManager.notifySnowballHitNear(hitPos);
+      if (hitNpc) {
+        showToast(`❄️ 噗！雪球落在【${hitNpc}】脚边，引发欢乐冬日互动！`, 'info');
+      }
+      scene.remove(sb.mesh);
+      activeSnowballs.splice(i, 1);
+    }
+  }
+
+  for (let i = snowPuffs.length - 1; i >= 0; i--) {
+    const pf = snowPuffs[i];
+    pf.life -= dt;
+    pf.vel.y -= 7.5 * dt;
+    pf.mesh.position.addScaledVector(pf.vel, dt);
+    pf.mesh.material.opacity = Math.max(0, pf.life / 0.55);
+    if (pf.life <= 0) {
+      scene.remove(pf.mesh);
+      snowPuffs.splice(i, 1);
+    }
+  }
+}
+
+// ==================== DYNAMIC RANDOM CAMPUS EVENTS ENGINE ====================
+function triggerRandomCampusEvent() {
+  state.eventsTriggered++;
+  const events = [
+    () => {
+      state.snowFlurryTimer = 28;
+      showToast('🌨️【随机校园奇遇 · 瑞雪纷飞】冬日暖阳映照鹅毛瑞雪，漫步校园格外浪漫！', 'info');
+    },
+    () => {
+      state.canteenDiscountTimer = 95;
+      showToast('🍲【随机校园奇遇 · 至单餐厅限时特惠】广播通知：餐厅全场菜品限时 7 折优惠！', 'success');
+    },
+    () => {
+      state.cardBalance += 4.5;
+      updateCardHUD();
+      showToast('🐶【随机校园奇遇 · 萌犬送福】路过的校园小柴犬在雪地里刨出一枚幸运纪念章，兑换奖励 +¥4.5！', 'success');
+    },
+    () => {
+      state.knowledgePoints += 12;
+      updateCardHUD();
+      showToast('📚【随机校园奇遇 · 学霸笔记】偶遇知新图书馆 ACM 学长分享《指针与红黑树速记卡》，学力 +12！', 'success');
+    },
+    () => {
+      state.petTreats += 1;
+      updateCardHUD();
+      showToast('🐱【随机校园奇遇 · 爱猫社团派发】校园动保社学姐送了你 1 份【萌宠冻干零食】，快去投喂猫狗吧！', 'success');
+    },
+    () => {
+      state.speedBuffTimer = 60;
+      showToast('☕【随机校园奇遇 · 舍友顺路投喂】103 舍友阿泽塞给你一杯热美式，步履生风活力满满！', 'success');
+    }
+  ];
+  const fn = events[Math.floor(Math.random() * events.length)];
+  fn();
+}
+
+// ==================== LANDING SCREEN & COSMIC DIVE ====================
 document.querySelector('.campus-cat-wrap').addEventListener('click', () => {
   sound.ensure();
   sound.playClick();
   elCatBubbleMsg.innerHTML =
-    '喵呜~ 呼噜呼噜~ 冬天的山大最美啦，快点下面的 <strong>Become CS人</strong> 穿越回早上7点的宿舍吧！';
+    '喵呜~ 呼噜呼噜~ 全天早中晚 10 节专业课 + 图书馆 + 操场篮球/乒乓/羽毛球 + 柴犬柯基都在等你啦！';
 });
 
 document.querySelectorAll('.major-pill').forEach((pill) => {
@@ -341,11 +606,11 @@ document.querySelectorAll('.major-pill').forEach((pill) => {
     if (pill.dataset.major === 'cs') {
       sound.playClick();
       elCatBubbleMsg.innerHTML =
-        '喵~ 已选定 <strong>CS专业</strong>！早八C语言 + Python满课充实的一天等着你哦~';
+        '喵~ 已选定 <strong>CS专业</strong>！早八C语言、Python、下午数据结构与离散数学、晚课Linux/Git全天开放~';
     } else {
       sound.playCardBeep(false);
       const name = pill.textContent.trim();
-      elCatBubbleMsg.innerHTML = `喵呜~ <strong>${name}</strong> 的课表程序猿还在建设中，先体验超好玩的 <strong>CS专业</strong> 吧！`;
+      elCatBubbleMsg.innerHTML = `喵呜~ <strong>${name}</strong> 的课表程序猿还在建设中，先体验高自由度的 <strong>CS专业</strong> 吧！`;
     }
   });
 });
@@ -355,7 +620,6 @@ document.getElementById('btn-become-cs').addEventListener('click', () => {
   sound.ensure();
   sound.playCosmicDrop();
 
-  // Start 4.0s Cosmic Dive from Outer Space -> Earth -> SDU Campus -> Room 101 at 07:00 AM!
   state.introPlaying = true;
   state.introTimer = 0;
   world.refs.spaceStage.stage.visible = true;
@@ -371,7 +635,6 @@ function updateCosmicIntro(dt) {
   const t = state.introTimer;
   const sp = world.refs.spaceStage;
 
-  // Phase 1 (0.0s -> 1.85s): Outer Space Orbit & Hyperspace Dive toward 3D Earth!
   if (t < 1.85) {
     const p = t / 1.85;
     const ease = p * p * (3 - 2 * p);
@@ -381,7 +644,6 @@ function updateCosmicIntro(dt) {
     sp.earthMesh.rotation.y = -0.35 + p * 0.45;
     sp.beacon.scale.setScalar(1 + Math.sin(t * 14) * 0.25);
 
-    // Fly camera from orbital vantage (18, 1428, 66) through warp rings right into East Asia beacon!
     const camX = THREE.MathUtils.lerp(18, 6.8, ease);
     const camY = THREE.MathUtils.lerp(1428, 1411.5, ease);
     const camZ = THREE.MathUtils.lerp(66, 23.2, ease);
@@ -390,14 +652,13 @@ function updateCosmicIntro(dt) {
 
     elCosmicSub.textContent = '🪐 正在从外太空锁定地球 · 东经 117° 北纬 36° 山东大学';
   } else if (t < 3.55) {
-    // Phase 2 (1.85s -> 3.55s): Plunge through winter clouds over 3D Snowy SDU Campus into Dorm 1!
     const p = (t - 1.85) / 1.7;
     const ease = 1 - Math.pow(1 - p, 3);
 
     sp.stage.visible = false;
     const skyCol = new THREE.Color(0x0f2547).lerp(new THREE.Color(0xd6e6f7), ease);
     scene.background.copy(skyCol);
-    scene.fog.density = THREE.MathUtils.lerp(0.001, 0.0046, ease);
+    scene.fog.density = THREE.MathUtils.lerp(0.001, 0.0042, ease);
 
     const camX = THREE.MathUtils.lerp(42, player.pos.x, ease);
     const camY = THREE.MathUtils.lerp(145, player.eyeHeight + 0.6, ease);
@@ -406,16 +667,12 @@ function updateCosmicIntro(dt) {
     camera.lookAt(-32.2, THREE.MathUtils.lerp(6, 1.1, ease), 96.6);
 
     elCosmicSub.textContent = '🌠 穿越冬日云层 · 降落山大 1号学生公寓 101室...';
-
-    if (t > 3.25) {
-      elCosmicFlash.style.opacity = '0.92';
-    }
+    if (t > 3.25) elCosmicFlash.style.opacity = '0.92';
   } else {
-    // Phase 3: Landed inside Dorm Room 101 at 07:00 AM!
     elCosmicFlash.style.opacity = '0';
     sp.stage.visible = false;
     scene.background.setHex(0xd6e6f7);
-    scene.fog.density = 0.0046;
+    scene.fog.density = 0.0042;
 
     camera.position.set(player.pos.x, player.eyeHeight, player.pos.z);
     camera.rotation.set(player.pitch, player.yaw, 0, 'YXZ');
@@ -423,20 +680,32 @@ function updateCosmicIntro(dt) {
     if (t >= 4.0) {
       state.introPlaying = false;
       state.started = true;
-      state.portalFadeTimer = 3.2; // Keep glowing magic landing circle pulsing under feet for 3.2s
+      state.portalFadeTimer = 3.2;
       elCosmicOverlay.classList.add('hidden');
       elHud.classList.remove('hidden');
       updateQuestUI();
       updateCardHUD();
       showToast(
-        '🌅 早上 07:00 降落成功！开启山大 CS人的一天：先看桌上【手机课表】，带上【电脑】和【两本教材】吧！',
+        '🌅 07:00 降落成功！可看【全天课表】自由选时段、骑共享小电驴、逛知新图书馆，或直接点【操场球类】打球！',
         'success'
       );
     }
   }
 }
 
-// ==================== HUD MODALS & ACTIONS ====================
+// ==================== HUD MODALS, TIME JUMP & QUICK SPORTS ====================
+function ensureDormExitUnlocked() {
+  state.dormDoorOpen = true;
+  state.lockedDoor = true;
+  state.swipedGate = true;
+  state.pushedMainDoor = true;
+  world.refs.dormDoorCollider.enabled = false;
+  world.refs.gateCollider.enabled = false;
+  world.refs.mainDoorCollider.enabled = false;
+  world.refs.gateLedMat.color.setHex(0x22c55e);
+  elBtnWashQuick.classList.add('hidden');
+}
+
 function openTimetableModal() {
   state.pausedModal = true;
   if (document.pointerLockElement) document.exitPointerLock();
@@ -445,7 +714,6 @@ function openTimetableModal() {
     state.checkedSchedule = true;
     sound.playClick();
     updateQuestUI();
-    showToast('📱 已在手机查看课表：8:00-9:50 C语言(501)，10:10-12:00 Python(502)！', 'success');
   }
 }
 
@@ -457,6 +725,41 @@ function closeTimetableModal() {
 document.getElementById('btn-close-timetable').addEventListener('click', closeTimetableModal);
 document.getElementById('btn-confirm-timetable').addEventListener('click', closeTimetableModal);
 elBtnViewSchedule.addEventListener('click', openTimetableModal);
+
+// Time-Jump buttons inside Smartphone Timetable Modal!
+document.querySelectorAll('.time-jump-btn[data-jump]').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    const targetMin = parseFloat(btn.dataset.jump);
+    if (!Number.isFinite(targetMin)) return;
+    state.gameMinutes = targetMin;
+    state.checkedSchedule = true;
+    closeTimetableModal();
+    sound.playBell();
+    updateDayNightLighting(state.gameMinutes);
+    updateQuestUI();
+    showToast(`⏩ 已穿越至 ${classroomSystem.formatClock(targetMin)}！高自由度校园任你探索~`, 'success');
+  });
+});
+
+// Quick Playground Sports HUD Button!
+elBtnQuickSports?.addEventListener('click', () => {
+  if (!state.started) return;
+  if (state.pausedModal) {
+    closeTimetableModal();
+    closeNotesModal();
+    closeKioskModal();
+    closeFaceVendingModal();
+  }
+  if (state.isSeated) standUpFromSeat();
+  if (state.ridingScooter) dismountScooter(true);
+  ensureDormExitUnlocked();
+
+  const cur = playgroundSports.getActiveMode();
+  const nextMode = cur === 'basketball' ? 'pingpong' : cur === 'pingpong' ? 'badminton' : 'basketball';
+  player.pos.y = 0;
+  playgroundSports.enterSport(nextMode);
+  updateQuestUI();
+});
 
 function openNotesModal() {
   state.pausedModal = true;
@@ -480,7 +783,7 @@ function performQuickWash() {
   state.washedUp = true;
   sound.playWash();
   elBtnWashQuick.textContent = '✅ 已洗漱';
-  elBtnWashQuick.classList.remove('highlight-btn');
+  elBtnWashQuick.classList.remove('highlight-btn', 'highlight-item');
   elBtnWashQuick.classList.add('done-btn');
   updateQuestUI();
   showToast('🪥 一键洗漱完成！精神饱满准备出门！', 'success');
@@ -493,9 +796,11 @@ function handleRollCallAnswer() {
   const res = classroomSystem.answerRollCall(roomId);
   if (res && res.ok) {
     state.rollCallsAnswered++;
+    state.knowledgePoints += 8;
     sound.playCardBeep(true);
+    updateCardHUD();
     updateQuestUI();
-    showToast('🙋‍♂️ 1号同学答：“到！！” —— 考勤签到成功！', 'success');
+    showToast('🙋‍♂️ 1号同学答：“到！！” —— 考勤签到成功（学力 +8）！', 'success');
   } else if (res && res.reason) {
     sound.playCardBeep(false);
     showToast(res.reason, 'warn');
@@ -523,7 +828,7 @@ function standUpFromSeat() {
     player.pos.set(state.activeSeat.seatPos.x - 0.55, 16.0, state.activeSeat.seatPos.z);
   }
   playerAvatar.visible = state.thirdPerson;
-  showToast('🚶 已收好电脑课本从座位站起！可与同学互动，或换去隔壁 502 教室', 'info');
+  showToast('🚶 已从座位站起！可与同学交流、换教室，或下楼逛校园', 'info');
 }
 elBtnStandUp.addEventListener('click', standUpFromSeat);
 
@@ -540,23 +845,37 @@ document.getElementById('btn-skip-node').addEventListener('click', () => {
   const slot = classroomSystem.getSlotForTime(state.gameMinutes);
   if (!slot || slot.end >= 9000) return;
 
-  if (slot.id === 'CHANGE_ROOM_BREAK' && (!state.isSeated || state.activeSeat?.roomId !== '502')) {
-    showToast('⚠️ 10:10 要在【502 教室】上 Python 并点名！请先起身走到隔壁 502 入座再快进哦', 'warn');
-    return;
-  }
-
   if (slot.isClass) {
     const midPoint = slot.start + (slot.end - slot.start) * 0.4;
     if (state.gameMinutes < midPoint - 2) {
       state.gameMinutes = midPoint;
       sound.playClick();
-      showToast('⏩ 已快进至本节课【黑板代码 & 内存 Video 详解】阶段', 'info');
+      showToast('⏩ 已快进至本节课【黑板代码 & 动态投影详解】阶段', 'info');
       return;
     }
   }
-  state.gameMinutes = slot.end + 0.05;
+  state.gameMinutes = Math.min(1380, slot.end + 0.1);
   sound.playClick();
 });
+
+function openDaySummaryModal() {
+  state.dismissedShown = true;
+  state.pausedModal = true;
+  if (document.pointerLockElement) document.exitPointerLock();
+  updateQuestUI();
+  const spStats = playgroundSports.getStats();
+  elVictoryStats.innerHTML = `
+    <div>🪪 学子身份：<strong>山东大学 CS专业 · 1号</strong></div>
+    <div>⏰ 当前时刻：<strong>${classroomSystem.formatClock(state.gameMinutes)}</strong></div>
+    <div>🧠 专业学力：<strong>${state.knowledgePoints} 点（图书馆 ${state.libraryVisits} 次）</strong></div>
+    <div>🙋 课堂点名：<strong>答到 ${state.rollCallsAnswered} 次</strong></div>
+    <div>🏀 球场战绩：<strong>篮球 ${spStats.bballScore}分 · 乒乓 ${spStats.ppWins}分 · 羽球 ${spStats.bmWins}分</strong></div>
+    <div>🐾 校园奇遇：<strong>互动 ${state.greetedCount} 次 · 投喂萌宠 ${state.petsFed} 次</strong></div>
+    <div>❄️ 冬日玩雪：<strong>掷雪球 ${state.snowballsThrown} 次 · 随机事件 ${state.eventsTriggered} 次</strong></div>
+    <div>💳 校园卡余额：<strong>¥${state.cardBalance.toFixed(2)}（美食消费 ${state.mealsPaid} 次）</strong></div>
+  `;
+  elDismissalModal.classList.remove('hidden');
+}
 
 document.getElementById('btn-continue-roam').addEventListener('click', () => {
   elDismissalModal.classList.add('hidden');
@@ -583,7 +902,7 @@ function triggerInteraction(target) {
       world.refs.dormLaptop.visible = false;
       sound.playBookPack();
       updateQuestUI();
-      showToast('💻 已将笔记本电脑装入书包！到教室入座后会自动摆在课桌上同步敲代码！', 'success');
+      showToast('💻 已将笔记本电脑装入书包！到教室入座后会自动摆在课桌上！', 'success');
       break;
 
     case 'books':
@@ -592,42 +911,48 @@ function triggerInteraction(target) {
       world.refs.booksGroup.visible = false;
       sound.playBookPack();
       updateQuestUI();
-      showToast('📚 已将精装《C程序设计语言》与《Python核心编程》装进书包！', 'success');
+      showToast('📚 已将《C程序设计语言》与《Python核心编程》等教材装进书包！', 'success');
       break;
 
     case 'wash':
       performQuickWash();
       break;
 
+    case 'dormBed':
+      if (state.gameMinutes >= 1110) {
+        sound.playBell();
+        openDaySummaryModal();
+      } else {
+        state.gameMinutes = Math.min(1135, state.gameMinutes + 25);
+        state.speedBuffTimer = 60;
+        sound.playWash();
+        showToast(`🛏️ 在 101 温暖的床铺小憩 25 分钟（当前 ${classroomSystem.formatClock(state.gameMinutes)}），精神百倍！`, 'success');
+      }
+      break;
+
     case 'dormRoomDoor':
-      // Inside Room 101 is z < 103.5; Outside in Long Corridor is z >= 103.5!
+      // High-freedom exit: opens anytime while reminding if items are still on desk!
       if (player.pos.z < 103.5) {
         const missing = [];
-        if (!state.checkedSchedule) missing.push('点手机看课表');
-        if (!state.packedLaptop) missing.push('带上桌上的电脑');
-        if (!state.packedBooks) missing.push('把两本教材装进书包');
-        if (!state.washedUp) missing.push('一键洗漱');
-        if (missing.length > 0) {
-          sound.playCardBeep(false);
-          showToast(`⚠️ 出门前请先完成：${missing.join('、')}！`, 'warn');
-          return;
-        }
+        if (!state.packedLaptop) missing.push('电脑');
+        if (!state.packedBooks) missing.push('教材');
+        if (!state.washedUp) missing.push('洗漱');
         state.dormDoorOpen = true;
         world.refs.dormDoorCollider.enabled = false;
         sound.playDoorOpen();
-        showToast('🚪 101寝室门已打开！走入走廊后记得转身【锁门】，再沿走廊经过其他宿舍去门禁！', 'info');
-      } else {
-        if (!state.lockedDoor) {
-          state.dormDoorOpen = false;
-          if (player.pos.z < 104.05) player.pos.z = 104.05;
-          world.refs.dormDoorCollider.enabled = true;
-          state.lockedDoor = true;
-          sound.playLock();
-          updateQuestUI();
-          showToast('🔒 咔哒！101寝室门已锁好！沿着走廊往东走，门禁内还有刷脸自动售货机哦~', 'success');
+        if (missing.length > 0) {
+          showToast(`🚪 101寝室门已打开！（自由模式：未拿${missing.join('/')}也可直接出门，或回桌前收拾）`, 'info');
         } else {
-          showToast('🔒 101寝室门已经锁好啦！', 'info');
+          showToast('🚪 101寝室门已打开！走入走廊后可锁门，经过门禁刷脸售货机出楼~', 'success');
         }
+      } else {
+        state.dormDoorOpen = false;
+        if (player.pos.z < 104.05) player.pos.z = 104.05;
+        world.refs.dormDoorCollider.enabled = true;
+        state.lockedDoor = true;
+        sound.playLock();
+        updateQuestUI();
+        showToast('🔒 咔哒！101寝室门已锁好！', 'success');
       }
       break;
 
@@ -640,47 +965,48 @@ function triggerInteraction(target) {
       openFaceVendingModal();
       break;
 
+    case 'campusKiosk':
+      openKioskModal();
+      break;
+
+    case 'libraryStudy': {
+      state.libraryVisits++;
+      state.knowledgePoints += 15;
+      state.gameMinutes = Math.min(1360, state.gameMinutes + 20);
+      sound.playBookPack();
+      updateCardHUD();
+      updateQuestUI();
+      const books = [
+        '《深入理解计算机系统 CS:APP》虚拟内存与缓存局部性',
+        '《算法导论 CLRS》红黑树旋转与摊还分析',
+        '《UNIX环境高级编程》进程间管道与信号机制',
+        '《离散数学及其应用》欧拉图与哈密顿回路证明'
+      ];
+      const pick = books[(state.libraryVisits - 1) % books.length];
+      showToast(`🏛️ 在【知新图书馆】沉浸研读 ${pick}（+20分钟 · 专业学力 +15）！`, 'success');
+      break;
+    }
+
     case 'gateReader': {
       if (state.swipedGate) {
         showToast('💳 门禁已刷开，请直接向前推开玻璃大门！', 'info');
         return;
       }
       if (!state.lockedDoor) {
-        sound.playCardBeep(false);
-        showToast('⚠️ 还没锁 101 寝室门呢！请沿走廊回去把 101 房门锁好再来刷门禁！', 'warn');
-        return;
-      }
-      const distToPad = Math.hypot(
-        player.pos.x - world.refs.sensorPos.x,
-        player.pos.z - world.refs.sensorPos.y
-      );
-      if (distToPad > 1.55) {
-        sound.playCardBeep(false);
-        showToast('⚠️ 刷卡失败：需要站到地面【绿色门禁感应区】内才能刷出！', 'warn');
-        return;
+        state.lockedDoor = true; // Auto-assist lock so player is never tediously forced back down the hall!
       }
       state.swipedGate = true;
       world.refs.gateCollider.enabled = false;
       world.refs.gateLedMat.color.setHex(0x22c55e);
       sound.playCardBeep(true);
       updateQuestUI();
-      showToast('💳 滴！门禁刷卡成功，请向前推门走出宿舍楼！', 'success');
+      showToast('💳 滴！宿舍门禁刷卡成功，请向前推门走出宿舍楼！', 'success');
       break;
     }
 
     case 'dormMainDoor': {
       if (!state.swipedGate) {
-        const distToPad = Math.hypot(
-          player.pos.x - world.refs.sensorPos.x,
-          player.pos.z - world.refs.sensorPos.y
-        );
-        if (distToPad <= 1.55) {
-          triggerInteraction({ id: 'gateReader' });
-          return;
-        }
-        sound.playCardBeep(false);
-        showToast('⚠️ 请先站到地面【绿色门禁感应区】刷门禁，才能推门出去！', 'warn');
-        return;
+        triggerInteraction({ id: 'gateReader' });
       }
       if (!state.pushedMainDoor) {
         state.pushedMainDoor = true;
@@ -688,23 +1014,31 @@ function triggerInteraction(target) {
         elBtnWashQuick.classList.add('hidden');
         sound.playDoorOpen();
         updateQuestUI();
-        showToast('❄️ 推门出楼！沿路可逛至单餐厅、操场、理科楼1-4F实验室，8点前到501上C语言！', 'success');
+        showToast('❄️ 走出1栋！右边载具棚可骑【共享小电驴】，前方可逛便利店、餐厅、图书馆与综合球场！', 'success');
       }
       break;
     }
 
     case 'vehicle':
-      sound.playCardBeep(false);
-      showToast('程序猿还未开发，暂时不允许使用载具', 'warn');
+      if (state.ridingScooter) {
+        dismountScooter(false);
+      } else {
+        mountScooter(target.scooterData || world.refs.campusScooters[0]);
+      }
       break;
 
     case 'canteenWindow': {
       const win = target.windowData;
-      state.pendingMeal = win;
+      const discount = state.canteenDiscountTimer > 0 ? 0.7 : 1.0;
+      const effPrice = Math.round(win.price * discount * 10) / 10;
+      state.pendingMeal = { ...win, effectivePrice: effPrice };
+      win.chefMesh?.userData?.playAnim?.('Wave', 0.18, 1.0);
+      setTimeout(() => win.chefMesh?.userData?.playAnim?.('Idle', 0.3, 1.0), 2600);
       sound.playClick();
       updateCardHUD();
+      const discTxt = discount < 1 ? '（特惠7折！）' : '';
       showToast(
-        `🍲 已在【${win.title}】选好：${win.dish}（¥${win.price.toFixed(1)}），请点击柜台上的【黄色POS机】刷卡支付！`,
+        `🍲 已在【${win.title}】选好：${win.dish} ¥${effPrice.toFixed(1)}${discTxt}，请点柜台【黄色POS机】刷卡！`,
         'info'
       );
       break;
@@ -717,77 +1051,95 @@ function triggerInteraction(target) {
         return;
       }
       const meal = state.pendingMeal;
-      if (state.cardBalance < meal.price) {
+      const cost = meal.effectivePrice ?? meal.price;
+      if (state.cardBalance < cost) {
         sound.playCardBeep(false);
         showToast('⚠️ 校园账户余额不足！', 'warn');
         return;
       }
-      state.cardBalance -= meal.price;
+      state.cardBalance -= cost;
       state.pendingMeal = null;
       state.mealsPaid++;
       sound.playCardBeep(true);
       updateCardHUD();
       updateQuestUI();
-      showToast(
-        `💳 滴！刷卡支付 ¥${meal.price.toFixed(1)} 成功！热腾腾的【${meal.dish}】超美味，精神百倍！`,
-        'success'
-      );
+      showToast(`💳 滴！刷卡 ¥${cost.toFixed(1)} 成功！热腾腾的【${meal.dish}】超暖胃！`, 'success');
       break;
     }
 
     case 'trackCheckin':
+      state.cardBalance += 1.0;
       sound.playCardBeep(true);
-      showToast('🏃 滴！田径操场冬日运动打卡成功！今日活力值 +100！', 'success');
+      updateCardHUD();
+      showToast('🏃 滴！田径操场冬日运动打卡成功！阳光体育奖励 +¥1.0！', 'success');
       break;
 
     case 'soccerBall': {
       const ball = world.refs.soccerBall;
-      const targetGoalX = ball.position.x > 62 ? 89.2 : 34.8;
+      const targetGoalX = ball.position.x > 58 ? 81.2 : 34.8;
       const dir = new THREE.Vector3(
         targetGoalX - ball.position.x,
         0,
-        30 + (Math.random() - 0.5) * 2.8 - ball.position.z
+        30 + (Math.random() - 0.5) * 2.6 - ball.position.z
       ).normalize();
-      sports.soccerVel.copy(dir.multiplyScalar(18.5));
+      soccer.vel.copy(dir.multiplyScalar(18.0));
       sound.playBookPack();
       showToast('⚽ 砰！大力抽射直奔球门！', 'info');
       break;
     }
 
-    case 'basketball': {
-      if (sports.bballAnim) return;
-      sports.bballAnim = { t: 0, start: world.refs.basketball.position.clone() };
-      sound.playBookPack();
+    case 'sportBasketball':
+      if (state.ridingScooter) dismountScooter(true);
+      playgroundSports.enterSport('basketball');
+      updateQuestUI();
       break;
-    }
+
+    case 'sportPingPong':
+      if (state.ridingScooter) dismountScooter(true);
+      playgroundSports.enterSport('pingpong');
+      updateQuestUI();
+      break;
+
+    case 'sportBadminton':
+      if (state.ridingScooter) dismountScooter(true);
+      playgroundSports.enterSport('badminton');
+      updateQuestUI();
+      break;
 
     case 'vending':
       if (state.cardBalance >= 3.5) {
         state.cardBalance -= 3.5;
+        state.speedBuffTimer = 60;
         sound.playCardBeep(true);
         updateCardHUD();
-        showToast('☕ 滴！理科楼1F售货机刷卡 -¥3.5，获得一杯热美式，写C指针绝不犯困！', 'success');
+        showToast('☕ 滴！理科楼1F售货机刷卡 -¥3.5，获得热美式，精神焕发！', 'success');
       }
       break;
 
     case 'labPhysics':
+      state.knowledgePoints += 4;
+      updateCardHUD();
       sound.playClick();
-      showToast('🔬【2F 物理光学实验】白光经三棱镜因不同波长折射率 n(λ) 不同而色散成光谱！', 'info');
+      showToast('🔬【2F 物理光学实验】白光经三棱镜因折射率 n(λ) 不同色散成光谱（学力 +4）！', 'info');
       break;
 
     case 'labRobot':
+      state.knowledgePoints += 4;
+      updateCardHUD();
       sound.playClick();
-      showToast('🤖【3F 嵌入式实验室】STM32 通过红外阵列采集偏差 e(t)，用 PID 算法实时调节左右轮 PWM！', 'info');
+      showToast('🤖【3F 嵌入式实验室】STM32 通过红外偏差 e(t) 用 PID 实时调节 PWM（学力 +4）！', 'info');
       break;
 
     case 'labAI':
+      state.knowledgePoints += 4;
+      updateCardHUD();
       sound.playClick();
-      showToast('🖥️【4F AI算力机房】GPU 拥有数千个 Tensor Core，可将矩阵乘法 C = A×B 并行吞吐提升百倍！', 'info');
+      showToast('🖥️【4F AI算力机房】GPU Tensor Core 将矩阵乘加 C = A×B 并行吞吐提升百倍（学力 +4）！', 'info');
       break;
 
     case 'construction':
       sound.playCardBeep(false);
-      showToast('还在施工，请左转', 'warn');
+      showToast('🚧 前方冬日管网维护，请左转前往【理科楼 1F-5F】', 'warn');
       break;
 
     case 'npcGreet': {
@@ -798,16 +1150,35 @@ function triggerInteraction(target) {
       break;
     }
 
+    case 'campusCat': {
+      sound.playFaceScan();
+      state.greetedCount++;
+      const catLine = npcManager.petCampusCat(target.catData, player.pos, () => {
+        if (state.petTreats > 0 && !target.catData.following) {
+          state.petTreats--;
+          state.petsFed++;
+          updateCardHUD();
+          return true;
+        }
+        return false;
+      });
+      showToast(catLine, 'success');
+      break;
+    }
+
     case 'seat': {
+      if (state.ridingScooter) dismountScooter(true);
+      if (playgroundSports.getActiveMode()) playgroundSports.exitSport(true);
       const seat = target.seatData;
       state.isSeated = true;
       state.activeSeat = seat;
       if (seat.roomId === '501') state.satIn501 = true;
       if (seat.roomId === '502') state.satIn502 = true;
+      if (state.gameMinutes >= 830 && state.gameMinutes < 1090) state.satAfternoon = true;
+      if (state.gameMinutes >= 1130) state.satEvening = true;
 
       npcManager.notifyPlayerEnteredClassroom(seat.roomId);
 
-      // Place player's Laptop & Textbook right onto their classroom desk!
       if (state.packedLaptop || state.packedBooks) {
         world.refs.classroomDeskKit.position.set(seat.seatPos.x + 0.62, 16.765, seat.seatPos.z);
         world.refs.deskLaptop.visible = state.packedLaptop;
@@ -824,16 +1195,14 @@ function triggerInteraction(target) {
       sound.playClick();
       updateQuestUI();
 
-      if (state.gameMinutes < 590 && seat.roomId === '502') {
-        showToast('⚠️ 08:00-09:50 第一二节是《C语言》，在隔壁【501 教室】上课点名哦！', 'warn');
-      } else if (state.gameMinutes >= 590 && state.gameMinutes < 720 && seat.roomId === '501') {
-        showToast('⚠️ 10:10-12:00 第三四节是《Python》，请站起换去隔壁【502 教室】上课哦！', 'warn');
+      const nextCls = classroomSystem.getNextClass(state.gameMinutes);
+      const curSlot = classroomSystem.getSlotForTime(state.gameMinutes);
+      if (curSlot.isClass && curSlot.roomId && curSlot.roomId !== seat.roomId) {
+        showToast(`⚠️ 当前《${curSlot.course}》正在隔壁【${curSlot.roomId} 教室】上课点名哦！`, 'warn');
+      } else if (!curSlot.isClass && nextCls && nextCls.roomId !== seat.roomId && nextCls.start - state.gameMinutes < 30) {
+        showToast(`💡 提示：下一节《${nextCls.course}》将在【${nextCls.roomId} 教室】上课哦！`, 'info');
       } else {
-        const gearHint = state.packedLaptop ? '已将你的笔记本电脑与教材摆上课桌，' : '';
-        showToast(
-          `🪑 已在 ${seat.roomTitle}（第${seat.row}排${seat.col}座）入座！${gearHint}准备上课！`,
-          'success'
-        );
+        showToast(`🪑 已在 ${seat.roomTitle}（第${seat.row}排${seat.col}座）入座！可调节课堂流速或听讲答到`, 'success');
       }
       break;
     }
@@ -855,6 +1224,31 @@ window.addEventListener('keydown', (e) => {
     return;
   }
 
+  // Delegate sport hotkeys (Space / R / T / J / K / L / Z / X / C / Q) when active!
+  if (playgroundSports.getActiveMode()) {
+    if (playgroundSports.handleKeyDown(e.code)) {
+      e.preventDefault();
+      updateQuestUI();
+      return;
+    }
+  }
+
+  if (e.code === 'KeyG') {
+    throwParabolicSnowball();
+    return;
+  }
+
+  if (e.code === 'KeyF') {
+    if (state.ridingScooter) {
+      dismountScooter(false);
+      return;
+    }
+    if (activeHoverTarget && activeHoverTarget.id === 'vehicle') {
+      triggerInteraction(activeHoverTarget);
+      return;
+    }
+  }
+
   if (e.code === 'KeyE') {
     if (activeHoverTarget) {
       triggerInteraction(activeHoverTarget);
@@ -863,9 +1257,8 @@ window.addEventListener('keydown', (e) => {
         player.pos.x - world.refs.sensorPos.x,
         player.pos.z - world.refs.sensorPos.y
       );
-      if (!state.swipedGate && player.pos.x > -12 && player.pos.x < -5 && distPad <= 1.55) {
-        const readerTarget = world.interactables.find((it) => it.id === 'gateReader');
-        triggerInteraction(readerTarget);
+      if (!state.swipedGate && player.pos.x > -12 && player.pos.x < -5 && distPad <= 1.65) {
+        triggerInteraction({ id: 'gateReader' });
       }
     }
   } else if (e.code === 'KeyV') {
@@ -962,6 +1355,7 @@ function pickInteractableAtNDC(ndc) {
     if (item.id === 'seat' && state.isSeated) continue;
     if (item.id === 'dormMainDoor' && !state.swipedGate) continue;
     if (item.id === 'gateReader' && state.swipedGate) continue;
+    if (item.id === 'vehicle' && state.ridingScooter && item.scooterData === state.ridingScooter) continue;
 
     const hits = raycaster.intersectObject(item.mesh, true);
     if (hits.length > 0) {
@@ -980,9 +1374,7 @@ function pickInteractableAtNDC(ndc) {
 function updateHoverInteractable() {
   let target = pickInteractableAtNDC(new THREE.Vector2(0, 0));
 
-  // Proximity helpers in Dorm 1 Corridor & Access Lobby
   if (!state.isSeated) {
-    // Near 101 room door from outside in corridor before locking
     if (
       !target &&
       !state.lockedDoor &&
@@ -993,13 +1385,12 @@ function updateHoverInteractable() {
       target = world.interactables.find((it) => it.id === 'dormRoomDoor');
     }
 
-    // In Access Gate Lobby
     if (player.pos.x > -12 && player.pos.x < -4.8 && player.pos.z > 100.5 && player.pos.z < 109.5) {
       const distPad = Math.hypot(
         player.pos.x - world.refs.sensorPos.x,
         player.pos.z - world.refs.sensorPos.y
       );
-      if (!state.swipedGate && distPad <= 1.55) {
+      if (!state.swipedGate && distPad <= 1.65) {
         target = world.interactables.find((it) => it.id === 'gateReader');
       } else if (
         state.swipedGate &&
@@ -1021,21 +1412,13 @@ function updateHoverInteractable() {
         labelText = state.dormDoorOpen ? '🚪 走出 101 寝室' : '🚪 打开 101 寝室门';
       }
     } else if (target.id === 'gateReader') {
-      const distPad = Math.hypot(
-        player.pos.x - world.refs.sensorPos.x,
-        player.pos.z - world.refs.sensorPos.y
-      );
-      if (state.swipedGate) {
-        labelText = '✅ 门禁已刷开，请推门';
-      } else if (!state.lockedDoor) {
-        labelText = '⚠️ 请先回走廊锁好 101 寝室门，再来刷门禁';
-      } else if (distPad <= 1.55) {
-        labelText = '💳 已站到感应区！点击或按 [E] 刷门禁';
-      } else {
-        labelText = '⚠️ 请先站到绿色圆圈感应区内再刷门禁';
-      }
+      labelText = state.swipedGate ? '✅ 门禁已刷开，请推门' : '💳 点击或按 [E] 刷门禁出楼';
     } else if (target.id === 'canteenPOS' && state.pendingMeal) {
-      labelText = `💳 刷校园卡支付【${state.pendingMeal.dish}】¥${state.pendingMeal.price.toFixed(1)}`;
+      labelText = `💳 刷校园卡支付【${state.pendingMeal.dish}】¥${state.pendingMeal.effectivePrice.toFixed(1)}`;
+    } else if (target.id === 'campusCat' && state.petTreats > 0 && !target.catData.following) {
+      labelText = `🍖 投喂宠粮并摸摸【${target.catData.name}】（让它跟着你！）`;
+    } else if (target.id === 'dormBed') {
+      labelText = state.gameMinutes >= 1110 ? '🌙 在 1号床铺 入睡并查看今日总结' : '🛏️ 在 1号床铺 午休小憩 (+25分钟)';
     }
 
     activeHoverTarget = target;
@@ -1047,9 +1430,9 @@ function updateHoverInteractable() {
   }
 }
 
-// ==================== MOVEMENT & COLLISION ====================
+// ==================== MOVEMENT (NATURAL HUMAN STRIDE + RIDEABLE SCOOTER!) ====================
 function collidesAt(nx, ny, nz) {
-  const r = player.radius;
+  const r = state.ridingScooter ? 0.44 : player.radius;
   for (const c of world.colliders) {
     if (!c.enabled) continue;
     if (ny + 1.65 < c.minY || ny + 0.15 > c.maxY) continue;
@@ -1068,6 +1451,8 @@ function updatePlayerMovement(dt) {
     return;
   }
 
+  if (state.speedBuffTimer > 0) state.speedBuffTimer -= dt;
+
   let moveForward = 0;
   let moveRight = 0;
   if (keys['KeyW'] || keys['ArrowUp']) moveForward += 1;
@@ -1076,7 +1461,15 @@ function updatePlayerMovement(dt) {
   if (keys['KeyA'] || keys['ArrowLeft']) moveRight -= 1;
 
   const isRunning = keys['ShiftLeft'] || keys['ShiftRight'];
-  const speed = isRunning ? 10.6 : 6.6;
+  const buffMul = state.speedBuffTimer > 0 ? 1.16 : 1.0;
+
+  // Calibrated natural human speeds (3.25 m/s brisk walk, 5.45 m/s run) + fast 11.8 / 14.5 m/s electric scooter!
+  let speed;
+  if (state.ridingScooter) {
+    speed = isRunning ? 14.5 : 11.8;
+  } else {
+    speed = (isRunning ? 5.45 : 3.25) * buffMul;
+  }
 
   if (moveForward !== 0 || moveRight !== 0) {
     const len = Math.hypot(moveForward, moveRight);
@@ -1103,13 +1496,21 @@ function updatePlayerMovement(dt) {
     const targetY = world.resolveFloorY(player.pos.x, player.pos.z, player.pos.y);
     player.pos.y = THREE.MathUtils.lerp(player.pos.y, targetY, Math.min(1, dt * 22));
 
-    player.stepAccum += Math.hypot(vx, vz);
-    if (player.stepAccum > 2.3) {
-      player.stepAccum = 0;
-      const isIndoors = world.getIndoorRoofY(player.pos.x, player.pos.z) > 0;
-      sound.playStep(!isIndoors);
+    // Auto-dismount scooter if entering Science Building stairwell
+    if (state.ridingScooter && player.pos.x >= 141.5 && player.pos.y > 0.35) {
+      dismountScooter(false);
     }
 
+    if (!state.ridingScooter) {
+      player.stepAccum += Math.hypot(vx, vz);
+      if (player.stepAccum > (isRunning ? 2.45 : 1.85)) {
+        player.stepAccum = 0;
+        const isIndoors = world.getIndoorRoofY(player.pos.x, player.pos.z) > 0;
+        sound.playStep(!isIndoors);
+      }
+    }
+
+    // Dribble/kick soccer ball on contact
     const ball = world.refs.soccerBall;
     const dBall = Math.hypot(player.pos.x - ball.position.x, player.pos.z - ball.position.z);
     if (player.pos.y < 1 && dBall < 0.85) {
@@ -1118,43 +1519,49 @@ function updatePlayerMovement(dt) {
         0,
         ball.position.z - player.pos.z
       ).normalize();
-      sports.soccerVel.copy(pushDir.multiplyScalar(speed * 1.45));
+      soccer.vel.copy(pushDir.multiplyScalar(Math.min(16, speed * 1.65)));
     }
 
     playerAvatar.position.copy(player.pos);
-    playerAvatar.rotation.y = Math.atan2(vx, vz);
-    const swing = Math.sin(state.elapsed * (isRunning ? 13 : 9)) * 0.52;
-    const parts = playerAvatar.userData.parts;
-    parts.leftLeg.rotation.x = swing;
-    parts.rightLeg.rotation.x = -swing;
-    parts.leftArm.rotation.x = -swing * 0.78;
-    parts.rightArm.rotation.x = swing * 0.78;
+    player.avatarYaw = lerpAngle(player.avatarYaw, Math.atan2(vx, vz), Math.min(1, dt * 12));
+    playerAvatar.rotation.y = player.avatarYaw;
+
+    if (state.ridingScooter) {
+      playerAvatar.userData.playAnim?.('Idle', 0.2, 1.0);
+    } else if (isRunning) {
+      playerAvatar.userData.playAnim?.('Run', 0.18, speed / 5.15);
+    } else {
+      playerAvatar.userData.playAnim?.('Walk', 0.18, speed / 2.25);
+    }
   } else {
     playerAvatar.position.copy(player.pos);
+    playerAvatar.userData.playAnim?.('Idle', 0.22, 1.0);
   }
 
-  // Auto-close Room 101 door behind player once they step out into the corridor (z > 104.25)
+  // Keep mounted electric scooter smoothly aligned under player (-X front basket points along travel yaw!)
+  if (state.ridingScooter) {
+    const scMesh = state.ridingScooter.mesh;
+    scMesh.position.set(player.pos.x, player.pos.y + 0.05, player.pos.z);
+    scMesh.rotation.y = player.yaw - Math.PI / 2;
+  }
+
+  // Auto-close Room 101 door behind player once they step out into the corridor
   if (state.dormDoorOpen && !state.lockedDoor && player.pos.z > 104.25) {
     state.dormDoorOpen = false;
     world.refs.dormDoorCollider.enabled = true;
     updateQuestUI();
-    showToast('🚪 已走出 101 寝室，请转身点击房门【锁门】！', 'info');
   }
 
-  // Gate sensor pad auto-induction when lockedDoor === true
+  // Gate sensor pad auto-induction
   if (!state.swipedGate && player.pos.x > -12 && player.pos.x < -5.2) {
     const distPad = Math.hypot(
       player.pos.x - world.refs.sensorPos.x,
       player.pos.z - world.refs.sensorPos.y
     );
-    if (distPad <= 1.45) {
-      if (!state.lockedDoor) {
-        showToast('⚠️ 还没锁 101 寝室门！请先回走廊把 101 木门【锁门】！', 'warn');
-      } else {
-        state.gateStandTimer = (state.gateStandTimer || 0) + dt;
-        if (state.gateStandTimer >= 0.38) {
-          triggerInteraction({ id: 'gateReader' });
-        }
+    if (distPad <= 1.55) {
+      state.gateStandTimer = (state.gateStandTimer || 0) + dt;
+      if (state.gateStandTimer >= 0.32) {
+        triggerInteraction({ id: 'gateReader' });
       }
     } else {
       state.gateStandTimer = 0;
@@ -1165,25 +1572,94 @@ function updatePlayerMovement(dt) {
     elClassControls.classList.remove('hidden');
   }
 
+  const jumpOffset = playgroundSports.getCameraJumpOffset();
+  const rideEyeBoost = state.ridingScooter ? 0.14 : 0;
+
   if (!state.thirdPerson) {
-    camera.position.set(player.pos.x, player.pos.y + player.eyeHeight, player.pos.z);
+    camera.position.set(player.pos.x, player.pos.y + player.eyeHeight + rideEyeBoost + jumpOffset, player.pos.z);
     camera.rotation.set(player.pitch, player.yaw, 0, 'YXZ');
   } else {
-    const camDist = 3.2;
+    const camDist = state.ridingScooter ? 3.8 : 3.2;
     const lookX = player.pos.x;
-    const lookY = player.pos.y + 1.45;
+    const lookY = player.pos.y + 1.45 + jumpOffset;
     const lookZ = player.pos.z;
     const offsetX = Math.sin(player.yaw) * Math.cos(player.pitch) * camDist;
     const offsetZ = Math.cos(player.yaw) * Math.cos(player.pitch) * camDist;
     const offsetY = Math.max(0.4, -Math.sin(player.pitch) * camDist + 1.5);
-    camera.position.set(lookX + offsetX, player.pos.y + offsetY, lookZ + offsetZ);
+    camera.position.set(lookX + offsetX, player.pos.y + offsetY + jumpOffset, lookZ + offsetZ);
     camera.lookAt(lookX, lookY, lookZ);
   }
 }
 
-// ==================== WORLD, PORTAL, SNOW & SPORTS ANIMATIONS ====================
+// ==================== DYNAMIC FULL-DAY SKY, SUNSET & NIGHT STREETLAMP LIGHTING ====================
+const skyMorning = new THREE.Color(0xd6e6f7);
+const skyNoon = new THREE.Color(0xc9e2ff);
+const skySunset = new THREE.Color(0xf4a27e);
+const skyNight = new THREE.Color(0x0c1933);
+const sunDayCol = new THREE.Color(0xfff8e7);
+const sunSunsetCol = new THREE.Color(0xff9e64);
+const sunMoonCol = new THREE.Color(0x8ab4f8);
+const workSky = new THREE.Color();
+const workSun = new THREE.Color();
+
+function updateDayNightLighting(mins) {
+  // mins: 420 (07:00) -> 780 (13:00) -> 1050 (17:30 sunset) -> 1140 (19:00 night) -> 1380 (23:00)
+  let lampPower = 0;
+  if (mins < 660) {
+    // 07:00 - 11:00 Crisp Winter Morning
+    const t = THREE.MathUtils.clamp((mins - 420) / 240, 0, 1);
+    workSky.copy(skyMorning).lerp(skyNoon, t);
+    workSun.copy(sunDayCol);
+    world.refs.dirLight.intensity = THREE.MathUtils.lerp(1.18, 1.42, t);
+    world.refs.hemiLight.intensity = THREE.MathUtils.lerp(0.95, 1.12, t);
+    world.refs.dirLight.position.set(95 - t * 25, 95 + t * 45, 75);
+  } else if (mins < 975) {
+    // 11:00 - 16:15 Bright Snowy Afternoon
+    workSky.copy(skyNoon);
+    workSun.copy(sunDayCol);
+    world.refs.dirLight.intensity = 1.38;
+    world.refs.hemiLight.intensity = 1.1;
+    world.refs.dirLight.position.set(45, 138, 65);
+  } else if (mins < 1105) {
+    // 16:15 - 18:25 Golden Winter Sunset Glow!
+    const t = (mins - 975) / 130;
+    if (t < 0.55) {
+      workSky.copy(skyNoon).lerp(skySunset, t / 0.55);
+      workSun.copy(sunDayCol).lerp(sunSunsetCol, t / 0.55);
+    } else {
+      workSky.copy(skySunset).lerp(skyNight, (t - 0.55) / 0.45);
+      workSun.copy(sunSunsetCol).lerp(sunMoonCol, (t - 0.55) / 0.45);
+    }
+    world.refs.dirLight.intensity = THREE.MathUtils.lerp(1.35, 0.52, t);
+    world.refs.hemiLight.intensity = THREE.MathUtils.lerp(1.05, 0.48, t);
+    world.refs.dirLight.position.set(-85 * t + 30, THREE.MathUtils.lerp(115, 42, t), 70);
+    lampPower = THREE.MathUtils.clamp((t - 0.35) / 0.65, 0, 1);
+  } else {
+    // 18:25 - 23:30 Cozy Starlit Snowy Campus Night with Glowing Streetlamps!
+    workSky.copy(skyNight);
+    workSun.copy(sunMoonCol);
+    world.refs.dirLight.intensity = 0.48;
+    world.refs.hemiLight.intensity = 0.44;
+    world.refs.dirLight.position.set(-60, 95, 55);
+    lampPower = 1.0;
+  }
+
+  scene.background.copy(workSky);
+  scene.fog.color.copy(workSky);
+  world.refs.dirLight.color.copy(workSun);
+
+  world.refs.streetLamps.forEach((lamp) => {
+    if (lamp.userData.lampLight) {
+      lamp.userData.lampLight.intensity = lampPower * 1.65;
+    }
+  });
+  world.refs.courtFloodLights.forEach((fl) => {
+    fl.intensity = 0.15 + lampPower * 2.1;
+  });
+}
+
+// ==================== WORLD, SNOW & SOCCER ANIMATIONS ====================
 function updateWorldAnimations(dt) {
-  // Room 101 door swings inward (+Y rotation moves +X panel toward -Z into Room 101)
   world.refs.dormDoorPivot.rotation.y = THREE.MathUtils.lerp(
     world.refs.dormDoorPivot.rotation.y,
     state.dormDoorOpen ? Math.PI * 0.55 : 0,
@@ -1207,25 +1683,26 @@ function updateWorldAnimations(dt) {
 
   world.refs.sensorPadMat.opacity = 0.35 + Math.sin(state.elapsed * 4.5) * 0.16;
 
-  // Portal landing magic circle spin & fade-out after 07:00 cosmic arrival
   if (world.refs.portalGroup.visible) {
     world.refs.portalGroup.rotation.y += dt * 1.8;
     if (state.started && state.portalFadeTimer > 0) {
       state.portalFadeTimer -= dt;
       const s = 1 + (3.2 - state.portalFadeTimer) * 0.25;
       world.refs.portalGroup.scale.setScalar(s);
-      if (state.portalFadeTimer <= 0) {
-        world.refs.portalGroup.visible = false;
-      }
+      if (state.portalFadeTimer <= 0) world.refs.portalGroup.visible = false;
     }
   }
 
-  // Snowflakes (strictly outdoors only!)
+  // Snowflakes (boosted speed during random snow flurry event!)
+  if (state.snowFlurryTimer > 0) state.snowFlurryTimer -= dt;
+  const fallMult = state.snowFlurryTimer > 0 ? 1.85 : 1.0;
+  world.snowParticles.material.size = state.snowFlurryTimer > 0 ? 0.34 : 0.25;
+
   const posAttr = world.snowParticles.geometry.attributes.position;
   const arr = posAttr.array;
   for (let i = 0; i < arr.length; i += 3) {
-    arr[i + 1] -= dt * 2.5;
-    arr[i] += Math.sin(state.elapsed * 0.8 + i) * dt * 0.42;
+    arr[i + 1] -= dt * 2.5 * fallMult;
+    arr[i] += Math.sin(state.elapsed * 0.8 + i) * dt * 0.45 * fallMult;
 
     const roofY = world.getIndoorRoofY(arr[i], arr[i + 2]);
     const minY = roofY > 0 ? roofY + 0.35 : 0;
@@ -1235,13 +1712,8 @@ function updateWorldAnimations(dt) {
   }
   posAttr.needsUpdate = true;
 
-  // Animate 3D Flowing Wind-Snow Ribbons & Flowing River Streamlines!
-  if (world.windRibbons) {
-    world.windRibbons.update(dt, state.elapsed);
-  }
-  if (world.textures && world.textures.riverFlowTex) {
-    world.textures.riverFlowTex.offset.x -= dt * 0.16;
-  }
+  if (world.windRibbons) world.windRibbons.update(dt, state.elapsed);
+  if (world.textures?.riverFlowTex) world.textures.riverFlowTex.offset.x -= dt * 0.16;
 
   world.animatedLabProps.forEach((p) => {
     if (p.type === 'spin') {
@@ -1253,76 +1725,66 @@ function updateWorldAnimations(dt) {
     }
   });
 
-  if (sports.soccerVel.lengthSq() > 0.01) {
+  // Soccer ball physics (aligned to updated goalposts x = 35.5 & 80.5!)
+  if (soccer.vel.lengthSq() > 0.01) {
     const ball = world.refs.soccerBall;
-    ball.position.x += sports.soccerVel.x * dt;
-    ball.position.z += sports.soccerVel.z * dt;
-    ball.rotation.z -= sports.soccerVel.x * dt * 2.2;
-    ball.rotation.x += sports.soccerVel.z * dt * 2.2;
-    sports.soccerVel.multiplyScalar(Math.pow(0.22, dt));
+    ball.position.x += soccer.vel.x * dt;
+    ball.position.z += soccer.vel.z * dt;
+    ball.rotation.z -= soccer.vel.x * dt * 2.2;
+    ball.rotation.x += soccer.vel.z * dt * 2.2;
+    soccer.vel.multiplyScalar(Math.pow(0.24, dt));
 
     if (
-      (ball.position.x <= 36.3 || ball.position.x >= 87.7) &&
+      (ball.position.x <= 35.9 || ball.position.x >= 80.1) &&
       ball.position.z >= 27.3 &&
       ball.position.z <= 32.7
     ) {
-      sports.soccerVel.set(0, 0, 0);
+      soccer.vel.set(0, 0, 0);
+      state.cardBalance += 1.5;
+      updateCardHUD();
       sound.playBell();
-      showToast('⚽ GOAL！！精彩抽射破门得分！足球已重置回中场', 'success');
-      ball.position.set(62, 0.31, 30);
+      showToast('⚽ GOAL！！精彩抽射破门得分！奖励阳光运动金 +¥1.5', 'success');
+      ball.position.set(58, 0.28, 30);
     } else {
-      ball.position.x = THREE.MathUtils.clamp(ball.position.x, 26, 91);
-      ball.position.z = THREE.MathUtils.clamp(ball.position.z, 14, 45);
+      ball.position.x = THREE.MathUtils.clamp(ball.position.x, 26, 84);
+      ball.position.z = THREE.MathUtils.clamp(ball.position.z, 15, 44);
     }
   }
 
-  if (sports.bballAnim) {
-    const anim = sports.bballAnim;
-    anim.t += dt * 1.35;
-    const bball = world.refs.basketball;
-    const hoop = new THREE.Vector3(95.5, 2.75, 22.8);
-    if (anim.t <= 1.0) {
-      bball.position.lerpVectors(anim.start, hoop, anim.t);
-      bball.position.y += Math.sin(anim.t * Math.PI) * 2.4;
-    } else if (anim.t <= 1.45) {
-      if (!anim.scored) {
-        anim.scored = true;
-        sound.playCardBeep(true);
-        showToast('🏀 唰！！完美空心三分入网！', 'success');
-      }
-      const dropT = (anim.t - 1.0) / 0.45;
-      bball.position.set(95.5, THREE.MathUtils.lerp(2.75, 0.25, dropT), 22.8 + dropT * 3.8);
-    } else {
-      bball.position.set(95.5, 0.25, 27.2);
-      sports.bballAnim = null;
-    }
-  }
+  updateSnowballs(dt);
+  playgroundSports.update(dt);
 }
 
-// ==================== TIME PROGRESSION (07:00 -> 12:00) ====================
+// ==================== FULL-DAY TIME PROGRESSION (07:00 -> 23:30) & RANDOM EVENTS ====================
 function updateTimeSystem(dt) {
   if (!state.started || state.pausedModal) return;
+
+  if (state.canteenDiscountTimer > 0) state.canteenDiscountTimer -= dt;
+
+  // Periodic organic random campus events!
+  state.nextRandomEventIn -= dt;
+  if (state.nextRandomEventIn <= 0) {
+    state.nextRandomEventIn = 38 + Math.random() * 22;
+    if (!state.isSeated) {
+      triggerRandomCampusEvent();
+    }
+  }
 
   const slot = classroomSystem.getSlotForTime(state.gameMinutes);
   const currentSeatRoom = state.isSeated && state.activeSeat ? state.activeSeat.roomId : null;
 
   if (state.gameMinutes < 480) {
-    // 07:00 -> 08:00 Morning preparation & commute
     if (currentSeatRoom === '501') {
       state.gameMinutes = Math.min(480, state.gameMinutes + dt * 4.5 * state.timeMultiplier);
     } else {
-      state.gameMinutes = Math.min(479.8, state.gameMinutes + dt * 0.28);
+      state.gameMinutes += dt * 0.42 * state.timeMultiplier;
     }
-  } else if (slot.id === 'CHANGE_ROOM_BREAK') {
-    if (currentSeatRoom === '502') {
-      state.gameMinutes = Math.min(610, state.gameMinutes + dt * 3.2 * state.timeMultiplier);
-    } else {
-      state.gameMinutes = Math.min(609.8, state.gameMinutes + dt * 0.55);
-    }
-  } else if (state.gameMinutes < 720) {
-    const baseRate = slot.isClass ? 1.25 : 0.95;
-    state.gameMinutes += dt * baseRate * state.timeMultiplier;
+  } else if (state.gameMinutes < 1380) {
+    const baseRate = slot.isClass ? 1.25 : 0.85;
+    state.gameMinutes = Math.min(1380, state.gameMinutes + dt * baseRate * state.timeMultiplier);
   }
+
+  updateDayNightLighting(state.gameMinutes);
 
   const playerOn5F = player.pos.x >= 142 && player.pos.y >= 15.2;
   const activeRoom = currentSeatRoom || getPlayerRoomId();
@@ -1332,22 +1794,23 @@ function updateTimeSystem(dt) {
   elPhase.textContent = info.slot.label;
   elLocation.textContent = world.getLocationLabel(player.pos.x, player.pos.y, player.pos.z);
 
-  if (state.gameMinutes >= 720 && !state.dismissedShown) {
-    state.dismissedShown = true;
+  if (state.gameMinutes >= 720 && state.gameMinutes < 740 && !state.noonToastShown) {
+    state.noonToastShown = true;
     updateQuestUI();
-    setTimeout(() => {
-      state.pausedModal = true;
-      if (document.pointerLockElement) document.exitPointerLock();
-      elVictoryStats.innerHTML = `
-        <div>🪪 学子身份：<strong>山东大学 CS专业 · 1号</strong></div>
-        <div>⏰ 时间跨度：<strong>07:00 降落 ～ 12:00 放学</strong></div>
-        <div>💻 完成课程：<strong>C语言(501) + Python(502)</strong></div>
-        <div>🙋 课堂点名：<strong>答到 ${state.rollCallsAnswered} 次</strong></div>
-        <div>👋 校友互动：<strong>打招呼 ${state.greetedCount} 次</strong></div>
-        <div>💳 校园账户：<strong>¥${state.cardBalance.toFixed(2)}（购餐 ${state.mealsPaid} 次）</strong></div>
-      `;
-      elDismissalModal.classList.remove('hidden');
-    }, 2400);
+    showToast('🎉 12:00 午休啦！可去至单餐厅午餐、操场打篮球/乒乓球/羽毛球，14:00 501上《数据结构》！', 'success');
+  }
+  if (state.gameMinutes >= 1080 && state.gameMinutes < 1100 && !state.afternoonToastShown) {
+    state.afternoonToastShown = true;
+    updateQuestUI();
+    showToast('🌇 18:00 下午下课啦！冬日晚霞超美，19:00 理科楼 501 还有《Linux与Git实践》晚课哦！', 'info');
+  }
+  if (state.gameMinutes >= 1250 && state.gameMinutes < 1270 && !state.eveningToastShown) {
+    state.eveningToastShown = true;
+    updateQuestUI();
+    showToast('🌙 20:50 全天 10 节课全部结束！路灯已亮起，夜游校园后可回 101 寝室床铺入睡结算~', 'success');
+  }
+  if (state.gameMinutes >= 1350 && !state.dismissedShown) {
+    openDaySummaryModal();
   }
 }
 
@@ -1366,14 +1829,12 @@ function renderMinimap() {
   ctx.arc(cx, cy, rad, 0, Math.PI * 2);
   ctx.clip();
 
-  // Deep translucent aurora radar radial gradient
   const bgGrad = ctx.createRadialGradient(cx, cy, 10, cx, cy, rad);
-  bgGrad.addColorStop(0, 'rgba(15, 32, 64, 0.82)');
-  bgGrad.addColorStop(1, 'rgba(10, 18, 36, 0.92)');
+  bgGrad.addColorStop(0, 'rgba(15, 32, 64, 0.84)');
+  bgGrad.addColorStop(1, 'rgba(10, 18, 36, 0.94)');
   ctx.fillStyle = bgGrad;
   ctx.fillRect(0, 0, W, H);
 
-  // Subtle concentric radar rings
   ctx.strokeStyle = 'rgba(125, 211, 252, 0.14)';
   ctx.lineWidth = 1;
   [rad * 0.36, rad * 0.68].forEach((r) => {
@@ -1388,7 +1849,6 @@ function renderMinimap() {
     return [mx, my];
   }
 
-  // Smooth Rounded-Curve Campus Roads (no sharp 90° boxy corners!)
   ctx.strokeStyle = 'rgba(148, 163, 184, 0.55)';
   ctx.lineWidth = 6;
   ctx.lineCap = 'round';
@@ -1406,33 +1866,23 @@ function renderMinimap() {
   ctx.lineTo(x3, y3);
   ctx.stroke();
 
-  // Flowing River Wave Curve
   const [rx1, ry1] = toMap(10, -19);
   const [rx2, ry2] = toMap(112, -19);
   ctx.strokeStyle = '#38bdf8';
   ctx.lineWidth = 4.5;
   ctx.beginPath();
   ctx.moveTo(rx1, ry1);
-  ctx.bezierCurveTo(
-    (rx1 + rx2) * 0.35,
-    ry1 - 4,
-    (rx1 + rx2) * 0.65,
-    ry1 + 4,
-    rx2,
-    ry2
-  );
+  ctx.bezierCurveTo((rx1 + rx2) * 0.35, ry1 - 4, (rx1 + rx2) * 0.65, ry1 + 4, rx2, ry2);
   ctx.stroke();
 
-  // Arched Bridges dots
   [38, 82].forEach((bx) => {
     const [bmx, bmy] = toMap(bx, -19);
     ctx.fillStyle = '#f8fafc';
     ctx.beginPath();
-    ctx.arc(bmx, bmy, 3.2, 0, Math.PI * 2);
+    ctx.arc(bmx, bmy, 3.0, 0, Math.PI * 2);
     ctx.fill();
   });
 
-  // Glowing Organic Circular Pearl Nodes instead of rectangular blocks!
   function drawNode(wx, wz, r, color, label, offY = -7) {
     const [lx, ly] = toMap(wx, wz);
     ctx.fillStyle = color;
@@ -1444,17 +1894,19 @@ function renderMinimap() {
     ctx.stroke();
 
     ctx.fillStyle = '#e0f2fe';
-    ctx.font = '600 9.5px "PingFang SC", sans-serif';
+    ctx.font = '600 9px "PingFang SC", sans-serif';
     ctx.textAlign = 'center';
     ctx.fillText(label, lx, ly + offY);
   }
 
-  drawNode(-20, 103, 5.5, '#3b82f6', '1栋', -8);
-  drawNode(-22, -3, 5.5, '#ef4444', '至单餐厅', -8);
-  drawNode(62, 30, 6.5, '#10b981', '操场', 15);
-  drawNode(156, -60, 7.0, '#22c55e', '理科楼', -10);
+  drawNode(-20, 103, 5.0, '#3b82f6', '1栋', -8);
+  drawNode(-22, -3, 5.0, '#ef4444', '餐厅', -8);
+  drawNode(15, 11, 4.2, '#0ea5e9', '便利店', 12);
+  drawNode(60, -44, 5.6, '#eab308', '知新馆', -8);
+  drawNode(58, 30, 5.8, '#10b981', '田径场', 14);
+  drawNode(108, 30, 5.2, '#f97316', '球类区', 14);
+  drawNode(156, -60, 6.4, '#22c55e', '理科楼', -9);
 
-  // Player Vision Light Cone & Glowing Core
   const [px, py] = toMap(player.pos.x, player.pos.z);
   ctx.save();
   ctx.translate(px, py);
@@ -1501,6 +1953,7 @@ function animate() {
   const slot = classroomSystem.getSlotForTime(state.gameMinutes);
   npcManager.update(dt, state.elapsed, slot, player.pos);
   updateWorldAnimations(dt);
+  updateAllGlbMixers(dt);
 
   renderer.render(scene, camera);
 }

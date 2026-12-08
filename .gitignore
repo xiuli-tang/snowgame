@@ -3,3 +3,10 @@ dist/
 .DS_Store
 *.local
 *.log
+.venv/
+.tmp_previews/
+__pycache__/
+*.pyc
+_previews/
+__pycache__/
+*.pyc
