@@ -1,0 +1,423 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>山大冬日一日 · Become CS人</title>
+  <script type="module" crossorigin src="./assets/index-VrmnRZVm.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-BQoRK8Ut.css">
+</head>
+<body>
+  <!-- 3D WebGL Canvas -->
+  <div id="canvas-container"></div>
+
+  <!-- Minimalist Artistic SDU Winter Campus Landing Screen with Flowing Wind Lines -->
+  <div id="title-screen" class="landing-screen">
+    <svg class="campus-art-bg" viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+      <defs>
+        <linearGradient id="skyGrad" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#0b172e" />
+          <stop offset="48%" stop-color="#1e3c6e" />
+          <stop offset="82%" stop-color="#76a1d4" />
+          <stop offset="100%" stop-color="#dcebfb" />
+        </linearGradient>
+        <linearGradient id="auroraLine" x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0%" stop-color="#38bdf8" stop-opacity="0" />
+          <stop offset="35%" stop-color="#7dd3fc" stop-opacity="0.75" />
+          <stop offset="70%" stop-color="#fef08a" stop-opacity="0.65" />
+          <stop offset="100%" stop-color="#ffffff" stop-opacity="0" />
+        </linearGradient>
+        <radialGradient id="lampGlow" cx="50%" cy="50%" r="50%">
+          <stop offset="0%" stop-color="#fef08a" stop-opacity="0.78" />
+          <stop offset="100%" stop-color="#fef08a" stop-opacity="0" />
+        </radialGradient>
+        <radialGradient id="moonGlow" cx="50%" cy="50%" r="50%">
+          <stop offset="0%" stop-color="#fffbeb" stop-opacity="0.92" />
+          <stop offset="45%" stop-color="#bae6fd" stop-opacity="0.3" />
+          <stop offset="100%" stop-color="#bae6fd" stop-opacity="0" />
+        </radialGradient>
+      </defs>
+
+      <rect width="1440" height="900" fill="url(#skyGrad)" />
+
+      <!-- Animated Flowing Aurora & Winter Wind Silk Lines -->
+      <path class="wind-flow-path path-1" d="M-80 240 C 280 120, 620 340, 1020 190 S 1360 110, 1520 220" fill="none" stroke="url(#auroraLine)" stroke-width="3" />
+      <path class="wind-flow-path path-2" d="M-60 350 C 340 240, 710 430, 1120 290 S 1390 240, 1520 330" fill="none" stroke="url(#auroraLine)" stroke-width="2" />
+      <path class="wind-flow-path path-3" d="M120 150 C 480 60, 860 220, 1340 120" fill="none" stroke="url(#auroraLine)" stroke-width="1.6" />
+
+      <circle cx="1140" cy="170" r="95" fill="url(#moonGlow)" />
+      <circle cx="1140" cy="170" r="32" fill="#fffbeb" opacity="0.92" />
+
+      <!-- Rolling Curved Snow Mountains -->
+      <path d="M0 625 Q320 510 720 595 T1440 555 L1440 900 L0 900 Z" fill="#bfd5ee" opacity="0.72" />
+
+      <!-- Curved Dome Campus Library & Clock Tower Silhouette -->
+      <g transform="translate(880, 320)">
+        <path d="M30 140 Q150 118 270 140 L270 300 L30 300 Z" fill="#2c3e5a" />
+        <rect x="115" y="54" width="70" height="246" rx="12" fill="#364c6e" />
+        <!-- Classical Dome Cupola instead of sharp box -->
+        <path d="M112 58 Q150 -4 188 58 Z" fill="#991b1b" />
+        <path d="M110 58 Q150 48 190 58" fill="none" stroke="#f8fafc" stroke-width="7" stroke-linecap="round" />
+        <circle cx="150" cy="92" r="16" fill="#fef9c3" />
+        <path d="M150 92 L150 82 M150 92 L158 92" stroke="#1e293b" stroke-width="2.5" stroke-linecap="round" />
+        <!-- Arched Cathedral Windows -->
+        <g fill="#fde68a" opacity="0.86">
+          <rect x="56" y="165" width="22" height="36" rx="11" />
+          <rect x="92" y="165" width="22" height="36" rx="11" />
+          <rect x="186" y="165" width="22" height="36" rx="11" />
+          <rect x="222" y="165" width="22" height="36" rx="11" />
+        </g>
+      </g>
+
+      <!-- Sweeping Curved-Eave SDU Campus Archway -->
+      <g transform="translate(205, 415)">
+        <rect x="82" y="48" width="38" height="182" rx="12" fill="#f1f5f9" />
+        <rect x="240" y="48" width="38" height="182" rx="12" fill="#f1f5f9" />
+        <!-- Sweeping upturned Bezier Arch Beam -->
+        <path d="M46 32 Q180 62 314 32 Q296 58 180 64 Q64 58 46 32 Z" fill="#cbd5e1" />
+        <path d="M42 27 Q180 56 318 27" fill="none" stroke="#ffffff" stroke-width="9" stroke-linecap="round" />
+        <rect x="130" y="42" width="100" height="24" rx="12" fill="#991b1b" />
+        <text x="180" y="58" fill="#fef08a" font-size="13" font-weight="800" text-anchor="middle" letter-spacing="3">山东大学</text>
+      </g>
+
+      <!-- Sinuous S-Curve Snowy Campus Path -->
+      <path d="M0 645 Q460 585 920 640 T1440 620 L1440 900 L0 900 Z" fill="#eef6ff" />
+      <path d="M620 632 C 740 700, 490 790, 560 900 L850 900 C 760 785, 860 695, 730 636 Z" fill="#cbd5e1" opacity="0.5" />
+
+      <!-- Swan-Neck Curved Streetlamp -->
+      <g transform="translate(615, 465)">
+        <path d="M20 210 L20 65 Q20 18 56 26" fill="none" stroke="#334155" stroke-width="5.5" stroke-linecap="round" />
+        <circle cx="58" cy="32" r="56" fill="url(#lampGlow)" />
+        <circle cx="58" cy="32" r="10" fill="#fef9c3" />
+      </g>
+    </svg>
+
+    <div class="landing-snow" aria-hidden="true"></div>
+
+    <div class="landing-center">
+      <div class="campus-crest">❄️ SHANDONG UNIVERSITY · WINTER FLOW</div>
+      <h1 class="landing-title">山大 · 冬日的一天</h1>
+      <p class="landing-poetic">风雪化作流线，钟声掠过林荫，开启属于你的校园清晨</p>
+
+      <div class="cat-dialog-stage">
+        <div class="campus-cat-wrap" title="摸摸山大校园小猫~">
+          <svg class="campus-cat-svg" viewBox="0 0 220 220">
+            <ellipse cx="110" cy="194" rx="74" ry="16" fill="#dbeafe" />
+            <path class="cat-tail" d="M154 172 Q196 158 190 124 Q186 108 172 118 Q174 142 148 156" fill="#f59e0b" />
+            <ellipse cx="110" cy="152" rx="48" ry="42" fill="#fb923c" />
+            <ellipse cx="110" cy="158" rx="30" ry="30" fill="#ffffff" />
+            <ellipse cx="92" cy="188" rx="13" ry="9" fill="#ffffff" />
+            <ellipse cx="128" cy="188" rx="13" ry="9" fill="#ffffff" />
+            <g class="cat-head-group">
+              <polygon points="68,78 58,34 96,58" fill="#fb923c" />
+              <polygon points="71,72 64,43 90,59" fill="#fda4af" />
+              <polygon points="152,78 162,34 124,58" fill="#fb923c" />
+              <polygon points="149,72 156,43 130,59" fill="#fda4af" />
+              <ellipse cx="110" cy="92" rx="48" ry="41" fill="#fb923c" />
+              <path d="M110 54 L110 68 M98 56 L101 67 M122 56 L119 67" stroke="#c2410c" stroke-width="4" stroke-linecap="round" />
+              <ellipse cx="110" cy="105" rx="32" ry="22" fill="#ffffff" />
+              <g class="cat-eyes">
+                <circle cx="89" cy="89" r="8.5" fill="#1e293b" />
+                <circle cx="86" cy="86" r="3" fill="#ffffff" />
+                <circle cx="131" cy="89" r="8.5" fill="#1e293b" />
+                <circle cx="128" cy="86" r="3" fill="#ffffff" />
+              </g>
+              <ellipse cx="74" cy="101" rx="8" ry="4.5" fill="#fda4af" opacity="0.75" />
+              <ellipse cx="146" cy="101" rx="8" ry="4.5" fill="#fda4af" opacity="0.75" />
+              <polygon points="106,99 114,99 110,104" fill="#fb7185" />
+              <path d="M101 108 Q106 114 110 107 Q114 114 119 108" fill="none" stroke="#475569" stroke-width="2.4" stroke-linecap="round" />
+              <path d="M52 96 L74 99 M50 105 L73 105 M168 96 L146 99 M170 105 L147 105" stroke="#94a3b8" stroke-width="1.8" stroke-linecap="round" />
+            </g>
+            <path d="M72 122 Q110 138 148 122 Q152 134 144 139 Q110 151 76 139 Z" fill="#b91c1c" />
+            <path d="M124 134 L136 168 L120 170 L114 137 Z" fill="#dc2626" />
+          </svg>
+        </div>
+
+        <!-- Organic Cloud-Wave Bubble (No rigid square box!) -->
+        <div class="cat-speech-cloud">
+          <div class="cat-bubble-text" id="cat-bubble-msg">
+            喵~ 选择你想体验的<strong>山大人的一天</strong>吧！目前开放了超充实的 <strong>CS专业</strong> 哦~
+          </div>
+
+          <div class="major-pill-row">
+            <button type="button" class="major-pill selected" data-major="cs">💻 CS专业</button>
+            <button type="button" class="major-pill locked-pill" data-major="lit">📖 文学院</button>
+            <button type="button" class="major-pill locked-pill" data-major="med">🩺 临床医学</button>
+          </div>
+
+          <button id="btn-become-cs" class="become-cs-btn">
+            <span>✨ Become CS人</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Cosmic Outer-Space to Dorm 07:00 Cinematic Transition Overlay -->
+  <div id="cosmic-overlay" class="cosmic-overlay hidden">
+    <div class="warp-streaks"></div>
+    <div class="cosmic-caption-box">
+      <div class="cosmic-sub" id="cosmic-sub">🪐 正在从外太空锁定地球 · 山东大学 1号公寓</div>
+      <div class="cosmic-time" id="cosmic-time">07:00 AM</div>
+      <div class="cosmic-title" id="cosmic-title">开启 CS人 的一天</div>
+    </div>
+    <div id="cosmic-flash" class="cosmic-flash"></div>
+  </div>
+
+  <!-- Frameless Flowing-Line In-Game HUD (Zero Boxy Panels!) -->
+  <div id="hud" class="hidden">
+    <div class="hud-top">
+      <!-- Top-Left Frameless Aurora Ribbon Clock -->
+      <div class="fluid-clock-wing">
+        <div class="clock-day">周一 · ❄️ -3°C · 山大CS 1号</div>
+        <div class="clock-time" id="hud-clock">07:00</div>
+        <svg class="clock-wave-svg" viewBox="0 0 260 18" preserveAspectRatio="none">
+          <path class="wave-stroke-1" d="M0 9 Q 65 1, 130 9 T 260 7" fill="none" stroke="#38bdf8" stroke-width="2.2" />
+          <path class="wave-stroke-2" d="M0 13 Q 75 20, 150 11 T 240 12" fill="none" stroke="#fde047" stroke-width="1.2" opacity="0.7" />
+        </svg>
+        <div class="clock-phase" id="hud-phase">清晨出发中（08:00 去 501 上 C语言）</div>
+      </div>
+
+      <!-- Top-Center Feathered Mist Location & Account Stream -->
+      <div class="center-stream">
+        <div class="fluid-location" id="hud-location">📍 山大宿舍 1栋 · 101六人间寝室</div>
+        <div class="fluid-balance" id="hud-card-balance">💳 校园账户 ¥100.00</div>
+      </div>
+
+      <!-- Top-Right Seamless Flowing Glass Capsule Dock -->
+      <div class="fluid-capsule-dock">
+        <button id="btn-wash-quick" class="dock-item highlight-item">🪥 洗漱</button>
+        <button id="btn-view-schedule" class="dock-item">📱 全天课表</button>
+        <button id="btn-open-notes" class="dock-item">📘 笔记/自测</button>
+        <button id="btn-throw-snowball" class="dock-item" title="快捷键 G">❄️ 掷雪球(G)</button>
+        <button id="btn-quick-sports" class="dock-item">🏀 操场球类</button>
+        <button id="btn-toggle-view" class="dock-item">👁️ 第一人称</button>
+        <button id="btn-dismount-scooter" class="dock-item highlight-item hidden">🛵 下车(F)</button>
+        <button id="btn-stand-up" class="dock-item hidden">🚶 站起</button>
+      </div>
+    </div>
+
+    <!-- Interactive Playground Ball Sports Control Dock (Basketball / Ping-Pong / Badminton) -->
+    <div id="sports-control-dock" class="sports-control-dock hidden">
+      <div class="sports-dock-head">
+        <span id="sports-dock-title" class="sports-dock-title">🏀 篮球自由投篮</span>
+        <span id="sports-dock-score" class="sports-dock-score">得分 0</span>
+      </div>
+      <div id="sports-dock-telemetry" class="sports-dock-telemetry">仰角 52° · 力度 100%</div>
+      <div id="sports-dock-buttons" class="sports-dock-buttons"></div>
+    </div>
+
+    <!-- Classroom Time Speed Stream -->
+    <div id="class-time-controls" class="class-controls hidden">
+      <span class="ctrl-label">⏱️ 课堂流速</span>
+      <button data-speed="1" class="speed-btn active">1x 沉浸</button>
+      <button data-speed="2.5" class="speed-btn">2.5x</button>
+      <button id="btn-skip-node" class="speed-btn skip-btn">⏭ 下一节点</button>
+    </div>
+
+    <!-- Roll Call Interactive Wave Pill -->
+    <div id="rollcall-banner" class="rollcall-banner hidden">
+      <div class="rollcall-title" id="rollcall-title">📋 老师正在点名：「1号同学！1号到了吗？」</div>
+      <button id="btn-answer-rollcall" class="rollcall-btn">🙋‍♂️ 1号 到！(Space)</button>
+    </div>
+
+    <!-- Left Frameless Flowing Vine Timeline (No white box!) -->
+    <div class="fluid-quest-stream" id="quest-panel">
+      <svg class="quest-vine-svg" viewBox="0 0 24 320" preserveAspectRatio="none" aria-hidden="true">
+        <path d="M12 0 C 22 80, 2 160, 14 240 S 6 295, 12 320" fill="none" stroke="rgba(125, 211, 252, 0.55)" stroke-width="2" />
+      </svg>
+      <ul id="quest-list" class="fluid-quest-list"></ul>
+    </div>
+
+    <!-- Right Circular Rotating Ice-Crystal Compass (Replaces square minimap box!) -->
+    <div class="circular-compass-wrap">
+      <svg class="compass-orbit-ring" viewBox="0 0 210 210" aria-hidden="true">
+        <circle cx="105" cy="105" r="96" fill="none" stroke="rgba(186, 230, 253, 0.35)" stroke-width="1.5" stroke-dasharray="18 10 6 10" />
+        <circle cx="105" cy="105" r="90" fill="none" stroke="rgba(56, 189, 248, 0.55)" stroke-width="2" stroke-dasharray="65 35" />
+        <text x="105" y="13" fill="#fde047" font-size="11" font-weight="800" text-anchor="middle">N</text>
+      </svg>
+      <canvas id="minimap-canvas" width="172" height="172"></canvas>
+      <div class="compass-caption">冰晶罗盘 · 校园流线导览</div>
+    </div>
+
+    <!-- Center Crosshair & Flowing Pill Prompt -->
+    <div id="crosshair" class="crosshair">✦</div>
+    <div id="interact-prompt" class="interact-prompt hidden"></div>
+
+    <!-- Live Teacher Lecture Flowing Ribbon Subtitle -->
+    <div id="lecture-subtitle" class="lecture-subtitle hidden">
+      <div class="speaker-badge" id="lecture-speaker">👨‍🏫 王教授</div>
+      <div class="speaker-text" id="lecture-text">同学们早上好！</div>
+    </div>
+
+    <div id="toast-container" class="toast-container"></div>
+
+    <div class="bottom-tip">
+      点击转视角（<kbd>ESC</kbd> 释放鼠标） · <kbd>WASD</kbd> 移动（<kbd>Shift</kbd>跑步） · <kbd>E</kbd>/点击互动 · <kbd>G</kbd> 掷雪球 · <kbd>F</kbd> 骑/停小电驴
+    </div>
+  </div>
+
+  <!-- Campus Convenience Store & Blue-Deer Coffee Kiosk Modal -->
+  <div id="kiosk-modal" class="modal-overlay hidden">
+    <div class="modal-box vending-modal-box">
+      <div class="modal-header">
+        <h2>🏪 山大暖冬便利店 · 蓝鹿热饮驿站</h2>
+        <button id="btn-close-kiosk" class="close-btn">✕</button>
+      </div>
+      <div class="timetable-note" id="kiosk-status">
+        ☕ 热饮暖手提神，购买【萌宠冻干零食包】后去摸摸校园猫咪或柴犬、柯基，它们就会跟着你一起逛校园哦！
+      </div>
+      <div class="vending-items-grid" id="kiosk-items-grid"></div>
+    </div>
+  </div>
+
+  <!-- AI Face-Recognition Food Vending Machine Modal -->
+  <div id="face-vending-modal" class="modal-overlay hidden">
+    <div class="modal-box vending-modal-box">
+      <div class="modal-header">
+        <h2>🤖 宿舍门禁内 · AI智能刷脸售货机</h2>
+        <button id="btn-close-vending" class="close-btn">✕</button>
+      </div>
+      <div class="vending-layout">
+        <div class="face-scanner-panel">
+          <div class="camera-frame" id="face-camera-frame">
+            <div class="scan-laser"></div>
+            <div class="face-avatar-icon">🧑‍💻</div>
+          </div>
+          <div class="face-status" id="face-scan-status">
+            ✅ AI面容已锁定：山大CS · 1号同学<br />
+            <span>点击右侧食物即可直接【刷脸扣款取货】</span>
+          </div>
+        </div>
+        <div class="vending-items-grid" id="vending-items-grid"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Smartphone Timetable Modal -->
+  <div id="timetable-modal" class="modal-overlay hidden">
+    <div class="phone-mockup">
+      <div class="phone-notch"></div>
+      <div class="phone-header">
+        <div>
+          <div class="phone-app-tag">📱 山大教务 App · CS专业 学号 01（支持自由选时段跳转）</div>
+          <h2>CS人 · 周一全天课程表 (07:00 - 22:30)</h2>
+        </div>
+        <button id="btn-close-timetable" class="close-btn">✕</button>
+      </div>
+      <div class="phone-body">
+        <div class="timetable-note">
+          💡 <strong>高自由度体验</strong>：既可按时上课答到、去<strong>知新图书馆</strong>自习，也可随时去<strong>骑小电驴</strong>、<strong>撸猫遛狗</strong>或去操场<strong>打篮球/乒乓球/羽毛球</strong>！点击下方时段按钮可自由穿越时间：
+        </div>
+        <div class="time-jump-row" id="time-jump-row">
+          <button type="button" class="time-jump-btn" data-jump="476">🌅 07:56 早八C语言</button>
+          <button type="button" class="time-jump-btn" data-jump="606">🐍 10:06 Python课</button>
+          <button type="button" class="time-jump-btn" data-jump="725">☀️ 12:05 午休/运动</button>
+          <button type="button" class="time-jump-btn" data-jump="836">🌲 13:56 数据结构</button>
+          <button type="button" class="time-jump-btn" data-jump="966">📐 16:06 离散数学</button>
+          <button type="button" class="time-jump-btn" data-jump="1055">🌇 17:35 冬日晚霞</button>
+          <button type="button" class="time-jump-btn" data-jump="1136">🐧 18:56 晚课Linux</button>
+          <button type="button" class="time-jump-btn" data-jump="1265">🌙 21:05 雪夜漫游</button>
+        </div>
+        <div class="schedule-scroll-wrap">
+          <table class="schedule-table">
+            <thead>
+              <tr>
+                <th>时间</th>
+                <th>地点</th>
+                <th>全天课程与自由安排（共 10 节硬核专业课）</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>08:00 - 09:50</td>
+                <td><strong>理科楼 501</strong></td>
+                <td><strong>《C语言程序设计》(第1-2节)</strong> · 指针解引用 & 数组退化步长</td>
+              </tr>
+              <tr class="break-row big-break">
+                <td>09:50 - 10:10</td>
+                <td><strong>501 → 502</strong></td>
+                <td>🚶 大课间 20 分钟 · 换去隔壁 502 教室选座</td>
+              </tr>
+              <tr>
+                <td>10:10 - 12:00</td>
+                <td><strong>理科楼 502</strong></td>
+                <td><strong>《Python程序设计》(第3-4节)</strong> · 浅拷贝陷阱 & dict哈希/yield</td>
+              </tr>
+              <tr class="dismiss-row">
+                <td>12:00 - 14:00</td>
+                <td>午间自由</td>
+                <td>🍲 至单餐厅午餐 · 🏀 操场篮球/乒乓/羽毛球 · 🛏️ 寝室午休</td>
+              </tr>
+              <tr>
+                <td>14:00 - 15:50</td>
+                <td><strong>理科楼 501</strong></td>
+                <td><strong>《数据结构》(第5-6节)</strong> · 单链表指针操作 & 二叉搜索树 BST</td>
+              </tr>
+              <tr class="break-row big-break">
+                <td>15:50 - 16:10</td>
+                <td><strong>501 → 502</strong></td>
+                <td>☕ 下午大课间 · 暖冬便利店买生椰拿铁提神</td>
+              </tr>
+              <tr>
+                <td>16:10 - 18:00</td>
+                <td><strong>理科楼 502</strong></td>
+                <td><strong>《离散数学》(第7-8节)</strong> · 命题逻辑蕴含 & 图论欧拉一笔画</td>
+              </tr>
+              <tr class="dismiss-row">
+                <td>18:00 - 19:00</td>
+                <td>晚霞晚餐</td>
+                <td>🌇 落日晚霞 · 便利店关东煮 · 🐶 投喂柴犬柯基伴随散步</td>
+              </tr>
+              <tr>
+                <td>19:00 - 20:50</td>
+                <td><strong>理科楼 501</strong></td>
+                <td><strong>《Linux与Git实践》(第9-10节)</strong> · 权限管道 & Git分支快进合并</td>
+              </tr>
+              <tr class="dismiss-row">
+                <td>20:50 - 22:30</td>
+                <td>雪夜漫游</td>
+                <td>🌙 路灯亮起 · 知新图书馆夜读 · 回 101 床铺入睡结算一天</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button id="btn-confirm-timetable" class="primary-modal-btn">收起手机，带上电脑课本出发！</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Knowledge Notes & Coding Quiz Modal -->
+  <div id="notes-modal" class="modal-overlay hidden">
+    <div class="modal-box notes-box">
+      <div class="modal-header">
+        <h2>📘 CS人全天课堂干货笔记 & 随堂自测（C / Python / 数据结构 / 离散数学 / Linux & Git）</h2>
+        <button id="btn-close-notes" class="close-btn">✕</button>
+      </div>
+      <div id="notes-content" class="notes-content"></div>
+      <div class="modal-footer">
+        <button id="btn-done-notes" class="primary-modal-btn">合上笔记，继续校园体验</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Full-Day Sleep & Summary Modal -->
+  <div id="dismissal-modal" class="modal-overlay hidden">
+    <div class="modal-box victory-box">
+      <div class="victory-icon">🌙❄️</div>
+      <h2>山大冬日充实的一天 · 圆满收官！</h2>
+      <p class="victory-desc">
+        从清晨 07:00 降落 101 寝室，到走过风雪林荫、听雪拱桥、知新图书馆、球场挥拍与早中晚课堂，愿你在山大的每一天都自由而闪耀！
+      </p>
+      <div class="victory-stats" id="victory-stats"></div>
+      <div class="modal-footer victory-actions">
+        <button id="btn-continue-roam" class="primary-modal-btn">继续雪夜自由漫游校园</button>
+        <button id="btn-replay" class="secondary-modal-btn">新的一天（回到 07:00）</button>
+      </div>
+    </div>
+  </div>
+
+</body>
+</html>
