@@ -35,8 +35,8 @@ export function buildNPCManager(scene, classrooms, interactables) {
     new THREE.Vector3(64, 0, 3.0),
     new THREE.Vector3(132.8, 0, 3.0),
     new THREE.Vector3(132.8, 0, -42.0),
-    new THREE.Vector3(138.2, 0, -42.0),
-    new THREE.Vector3(138.2, 0, -46.0),
+    new THREE.Vector3(136.6, 0, -42.0),
+    new THREE.Vector3(136.6, 0, -46.0),
     new THREE.Vector3(127.2, 0, -46.0),
     new THREE.Vector3(127.2, 0, -2.8),
     new THREE.Vector3(64, 0, -2.8),
@@ -54,9 +54,9 @@ export function buildNPCManager(scene, classrooms, interactables) {
     new THREE.Vector3(38.0, 1.46, -19.0),
     new THREE.Vector3(38.0, 1.12, -22.6),
     new THREE.Vector3(38.0, 0.08, -26.3),
-    new THREE.Vector3(38.0, 0, -30.2),
-    new THREE.Vector3(60.0, 0, -33.2),
-    new THREE.Vector3(82.0, 0, -30.2),
+    new THREE.Vector3(38.0, 0, -30.0),
+    new THREE.Vector3(60.0, 0, -30.0),
+    new THREE.Vector3(82.0, 0, -30.0),
     new THREE.Vector3(82.0, 0.08, -26.3),
     new THREE.Vector3(82.0, 1.12, -22.6),
     new THREE.Vector3(82.0, 1.46, -19.0),
@@ -85,11 +85,11 @@ export function buildNPCManager(scene, classrooms, interactables) {
   ];
 
   const guardPatrolRoute = [
-    new THREE.Vector3(124.2, 0, 7.0),
-    new THREE.Vector3(114.0, 0, 7.0),
-    new THREE.Vector3(114.0, 0, 8.2),
-    new THREE.Vector3(124.2, 0, 8.2),
-    new THREE.Vector3(124.2, 0, 7.0)
+    new THREE.Vector3(124.0, 0, 7.0),
+    new THREE.Vector3(115.8, 0, 7.0),
+    new THREE.Vector3(115.8, 0, 8.2),
+    new THREE.Vector3(124.0, 0, 8.2),
+    new THREE.Vector3(124.0, 0, 7.0)
   ];
 
   const outdoorChat = [
@@ -289,13 +289,13 @@ export function buildNPCManager(scene, classrooms, interactables) {
     // 4 Dogs (Shiba Inu 柴犬 & Welsh Corgi 柯基犬)
     {
       species: 'corgi_dog', isDog: true, name: '短腿小柯基“薯条”',
-      x: 6.6, z: 96.4, rotY: -0.6, bubble: '汪汪！我的红毛衣暖和吧~',
+      x: 5.2, z: 92.5, rotY: -0.6, bubble: '汪汪！我的红毛衣暖和吧~',
       route: [
-        new THREE.Vector3(6.4, 0, 95.5),
-        new THREE.Vector3(6.4, 0, 88.5),
-        new THREE.Vector3(4.6, 0, 88.5),
-        new THREE.Vector3(4.6, 0, 95.5),
-        new THREE.Vector3(6.4, 0, 95.5)
+        new THREE.Vector3(5.5, 0, 93.2),
+        new THREE.Vector3(5.5, 0, 86.5),
+        new THREE.Vector3(4.5, 0, 86.5),
+        new THREE.Vector3(4.5, 0, 93.2),
+        new THREE.Vector3(5.5, 0, 93.2)
       ]
     },
     {
@@ -716,6 +716,12 @@ export function buildNPCManager(scene, classrooms, interactables) {
       const prevX = w.mesh.position.x;
       const prevZ = w.mesh.position.z;
       w.mesh.position.set(tmpBasePos.x + w.avoidX, tmpBasePos.y, tmpBasePos.z + w.avoidZ);
+
+      // Clamp indoor corridor walkers so personal-space avoidance never pushes shoulders into Dorm 1 corridor walls
+      if (tmpBasePos.x < -12.0 && tmpBasePos.z > 103.5 && tmpBasePos.z < 106.5) {
+        w.mesh.position.x = THREE.MathUtils.clamp(w.mesh.position.x, -34.8, -12.4);
+        w.mesh.position.z = THREE.MathUtils.clamp(w.mesh.position.z, 104.12, 105.88);
+      }
 
       const moveDx = w.mesh.position.x - prevX;
       const moveDz = w.mesh.position.z - prevZ;

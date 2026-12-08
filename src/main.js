@@ -206,6 +206,17 @@ const playgroundSports = buildPlaygroundSports(scene, world, {
     state.cardBalance += amount;
     updateCardHUD();
     showToast(msg, 'success');
+  },
+  onPlaySoccer: () => {
+    if (state.ridingScooter) dismountScooter(true);
+    const ball = world.refs.soccerBall;
+    if (Math.hypot(player.pos.x - ball.position.x, player.pos.z - ball.position.z) > 8.0) {
+      ball.position.set(54, 0.28, 30);
+      player.pos.set(51.8, 0, 30);
+      player.yaw = -Math.PI / 2;
+      player.pitch = -0.12;
+    }
+    triggerInteraction({ id: 'soccerBall' });
   }
 });
 
@@ -1076,15 +1087,15 @@ function triggerInteraction(target) {
 
     case 'soccerBall': {
       const ball = world.refs.soccerBall;
-      const targetGoalX = ball.position.x > 58 ? 81.2 : 34.8;
+      const targetGoalX = ball.position.x >= 58 ? 81.2 : ball.position.x <= 42 ? 34.8 : (Math.sin(player.yaw) < 0 ? 81.2 : 34.8);
       const dir = new THREE.Vector3(
         targetGoalX - ball.position.x,
         0,
-        30 + (Math.random() - 0.5) * 2.6 - ball.position.z
+        30 + (Math.random() - 0.5) * 2.4 - ball.position.z
       ).normalize();
-      soccer.vel.copy(dir.multiplyScalar(18.0));
+      soccer.vel.set(dir.x * 16.5, 5.2, dir.z * 16.5);
       sound.playBookPack();
-      showToast('⚽ 砰！大力抽射直奔球门！', 'info');
+      showToast('⚽ 砰！高吊抛物线抽射直奔球门！（也可直接走近带球突破）', 'info');
       break;
     }
 
@@ -1373,6 +1384,15 @@ function pickInteractableAtNDC(ndc) {
 
 function updateHoverInteractable() {
   let target = pickInteractableAtNDC(new THREE.Vector2(0, 0));
+  const curSport = playgroundSports.getActiveMode();
+  if (
+    target &&
+    ((curSport === 'basketball' && target.id === 'sportBasketball') ||
+      (curSport === 'pingpong' && target.id === 'sportPingPong') ||
+      (curSport === 'badminton' && target.id === 'sportBadminton'))
+  ) {
+    target = null;
+  }
 
   if (!state.isSeated) {
     if (
@@ -1725,29 +1745,47 @@ function updateWorldAnimations(dt) {
     }
   });
 
-  // Soccer ball physics (aligned to updated goalposts x = 35.5 & 80.5!)
-  if (soccer.vel.lengthSq() > 0.01) {
+  // 3D Parabolic Soccer ball physics (aligned to goalposts x = 35.5 & 80.5, crossbar y = 2.5m!)
+  {
     const ball = world.refs.soccerBall;
-    ball.position.x += soccer.vel.x * dt;
-    ball.position.z += soccer.vel.z * dt;
-    ball.rotation.z -= soccer.vel.x * dt * 2.2;
-    ball.rotation.x += soccer.vel.z * dt * 2.2;
-    soccer.vel.multiplyScalar(Math.pow(0.24, dt));
+    if (soccer.vel.lengthSq() > 0.01 || ball.position.y > 0.285) {
+      soccer.vel.y -= 9.81 * dt;
+      ball.position.x += soccer.vel.x * dt;
+      ball.position.y += soccer.vel.y * dt;
+      ball.position.z += soccer.vel.z * dt;
+      ball.rotation.z -= soccer.vel.x * dt * 2.2;
+      ball.rotation.x += soccer.vel.z * dt * 2.2;
 
-    if (
-      (ball.position.x <= 35.9 || ball.position.x >= 80.1) &&
-      ball.position.z >= 27.3 &&
-      ball.position.z <= 32.7
-    ) {
-      soccer.vel.set(0, 0, 0);
-      state.cardBalance += 1.5;
-      updateCardHUD();
-      sound.playBell();
-      showToast('⚽ GOAL！！精彩抽射破门得分！奖励阳光运动金 +¥1.5', 'success');
-      ball.position.set(58, 0.28, 30);
-    } else {
-      ball.position.x = THREE.MathUtils.clamp(ball.position.x, 26, 84);
-      ball.position.z = THREE.MathUtils.clamp(ball.position.z, 15, 44);
+      if (ball.position.y <= 0.28) {
+        ball.position.y = 0.28;
+        if (Math.abs(soccer.vel.y) > 0.9) {
+          soccer.vel.y = Math.abs(soccer.vel.y) * 0.55;
+        } else {
+          soccer.vel.y = 0;
+        }
+        soccer.vel.x *= Math.pow(0.28, dt);
+        soccer.vel.z *= Math.pow(0.28, dt);
+      } else {
+        soccer.vel.x *= Math.pow(0.86, dt);
+        soccer.vel.z *= Math.pow(0.86, dt);
+      }
+
+      if (
+        (ball.position.x <= 35.9 || ball.position.x >= 80.1) &&
+        ball.position.z >= 27.3 &&
+        ball.position.z <= 32.7 &&
+        ball.position.y <= 2.48
+      ) {
+        soccer.vel.set(0, 0, 0);
+        state.cardBalance += 1.5;
+        updateCardHUD();
+        sound.playBell();
+        showToast('⚽ GOAL！！精彩抛物线抽射破门得分！奖励阳光运动金 +¥1.5', 'success');
+        ball.position.set(58, 0.28, 30);
+      } else {
+        ball.position.x = THREE.MathUtils.clamp(ball.position.x, 26, 86);
+        ball.position.z = THREE.MathUtils.clamp(ball.position.z, 15, 44);
+      }
     }
   }
 

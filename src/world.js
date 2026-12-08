@@ -1009,15 +1009,22 @@ export function buildCampusWorld(scene) {
     addCollider(tx - 1.1, tx + 1.1, tz - 1.08, tz + 1.08, 0, 0.8);
 
     const diner = createPersonMesh({
-      coatColor: [0x2563eb, 0xbe123c, 0x0f766e, 0x7c3aed, 0xb45309][idx % 5],
-      scarfColor: 0xfacc15,
-      hairStyle: idx % 3,
-      hasBackpack: false,
+      variant: idx + 1,
       isSeated: true
     });
     diner.position.set(tx - 0.4, 0, tz - 0.88);
     diner.rotation.y = 0;
     scene.add(diner);
+
+    if (idx % 2 === 0) {
+      const friendDiner = createPersonMesh({
+        variant: idx + 4,
+        isSeated: true
+      });
+      friendDiner.position.set(tx + 0.42, 0, tz + 0.88);
+      friendDiner.rotation.y = Math.PI;
+      scene.add(friendDiner);
+    }
   });
 
   // Corner Road Sign
@@ -1654,10 +1661,7 @@ export function buildCampusWorld(scene) {
           scene.add(sChair);
 
           const stu = createPersonMesh({
-            coatColor: [0x334155, 0x2563eb, 0x0f766e][idx % 3],
-            scarfColor: 0x38bdf8,
-            hasGlasses: idx % 2 === 0,
-            hasBackpack: false,
+            variant: idx + 2,
             isSeated: true
           });
           stu.position.set(sx, baseY, sz - 0.9);
@@ -1921,10 +1925,10 @@ export function buildCampusWorld(scene) {
 
   // ==================== 12. WINTER PINE TREES ====================
   const treeCoords = [
-    [-7.5, 92.8], [-7.5, 79], [-7.5, 63], [-7.5, 47], [-7.5, 31], [-7.5, 14],
-    [7.5, 91], [7.5, 79], [7.5, 63], [7.5, 47], [7.5, 31], [7.5, 17],
+    [-7.5, 95.8], [-7.5, 79], [-7.5, 63], [-7.5, 47], [-7.5, 31], [-7.5, 14],
+    [7.5, 94.7], [7.5, 79], [7.5, 63], [7.5, 47], [7.5, 31],
     [-6.5, -16.8], [16, -9], [28, -9], [52, -9], [68, -9], [96, -9], [116, -9],
-    [24, 7.5], [30, 7.5], [96, 7.5], [113, 7.5],
+    [24, 7.5], [30, 7.5], [96, 7.5], [110.5, 7.4],
     [46, -34], [74, -34],
     [121, -15], [121, -30], [121, -45], [121, -60], [121, -75],
     [138, -15], [138, -28]
@@ -1945,8 +1949,8 @@ export function buildCampusWorld(scene) {
     [22, -5.6, 0],
     [54, -5.6, 0],
     [96, -5.6, 0],
-    [52, -32.2, 0],
-    [68, -32.2, 0],
+    [50.0, -33.2, 0],
+    [70.0, -33.2, 0],
     [124.5, -18, Math.PI / 2],
     [124.5, -44, Math.PI / 2]
   ];
