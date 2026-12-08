@@ -1,7 +1,7 @@
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
-import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js';
+import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
 
 const gltfLoader = new GLTFLoader();
 const dracoLoader = new DRACOLoader();
@@ -9,7 +9,7 @@ dracoLoader.setDecoderPath('https://www.gstatic.com/draco/versioned/decoders/1.5
 gltfLoader.setDRACOLoader(dracoLoader);
 
 const gltfCache = new Map();
-const activeMixers = [];
+const trackedGlbInstances = [];
 
 const invisibleHitMaterial = new THREE.MeshBasicMaterial({ visible: false });
 const noopRaycast = () => {};
@@ -26,7 +26,17 @@ export function loadGlbTemplate(url) {
           gltf.scene.traverse((child) => {
             if (child.isMesh) {
               child.castShadow = true;
-              child.receiveShadow = true;
+              child.receiveShadow = !child.isSkinnedMesh;
+              // Ensure generous bounding sphere on SkinnedMesh so hardware frustum culling never clips animated limbs
+              if (child.geometry) {
+                child.geometry.computeBoundingSphere();
+                if (child.isSkinnedMesh && child.geometry.boundingSphere) {
+                  child.geometry.boundingSphere.radius = Math.max(
+                    child.geometry.boundingSphere.radius * 1.45,
+                    1.35
+                  );
+                }
+              }
               const mats = Array.isArray(child.material) ? child.material : [child.material];
               for (const mat of mats) {
                 if (!mat) continue;
@@ -37,7 +47,7 @@ export function loadGlbTemplate(url) {
                   mat.metalness = Math.min(mat.metalness, 0.25);
                 }
                 if ('envMapIntensity' in mat) {
-                  mat.envMapIntensity = 0.8;
+                  mat.envMapIntensity = 0.75;
                 }
               }
             }
@@ -91,16 +101,17 @@ export function attachGlbToGroup(group, modelFile, options = {}) {
       });
 
       const root = hasSkinned ? SkeletonUtils.clone(gltf.scene) : gltf.scene.clone(true);
+      const meshChildren = [];
 
-      // Disable per-triangle raycasting on high-poly mesh children when a clean hitBox is attached
-      if (options.hitBox) {
-        root.traverse((c) => {
-          if (c.isMesh) {
+      root.traverse((c) => {
+        if (c.isMesh) {
+          c.frustumCulled = true;
+          if (options.hitBox) {
             c.raycast = noopRaycast;
-            c.frustumCulled = !c.isSkinnedMesh;
           }
-        });
-      }
+          meshChildren.push(c);
+        }
+      });
 
       if (options.scale !== undefined) {
         if (Array.isArray(options.scale)) {
@@ -117,6 +128,15 @@ export function attachGlbToGroup(group, modelFile, options = {}) {
       }
 
       group.add(root);
+
+      let maxDim = 2.0;
+      if (options.hitBox) {
+        maxDim = Math.max(options.hitBox[0], options.hitBox[1], options.hitBox[2]) * 0.75;
+      } else if (modelFile.includes('library')) {
+        maxDim = 18.0;
+      } else if (modelFile.includes('kiosk')) {
+        maxDim = 6.5;
+      }
 
       if (gltf.animations && gltf.animations.length > 0) {
         const mixer = new THREE.AnimationMixer(root);
@@ -149,10 +169,35 @@ export function attachGlbToGroup(group, modelFile, options = {}) {
         playClip(desiredClip, 0, desiredSpeed);
         if (options.phaseOffset) {
           mixer.update(options.phaseOffset);
+        } else {
+          mixer.update(0.001);
         }
 
-        mixerRecord = { group, mixer, actions, playClip };
-        activeMixers.push(mixerRecord);
+        mixerRecord = {
+          group,
+          root,
+          meshChildren,
+          isCharacter: true,
+          radius: Math.max(1.35, maxDim),
+          mixer,
+          actions,
+          playClip,
+          accumDt: (trackedGlbInstances.length % 5) * 0.015,
+          castShadowActive: true
+        };
+        trackedGlbInstances.push(mixerRecord);
+      } else if (hasSkinned || maxDim <= 3.5) {
+        // Track smaller static props for shadow distance LOD
+        trackedGlbInstances.push({
+          group,
+          root,
+          meshChildren,
+          isCharacter: false,
+          radius: Math.max(1.5, maxDim),
+          mixer: null,
+          accumDt: 0,
+          castShadowActive: true
+        });
       }
 
       group.userData.glbRoot = root;
@@ -171,14 +216,126 @@ export function createGlbProp(modelFile, options = {}) {
   return attachGlbToGroup(group, modelFile, options);
 }
 
+// Reusable math objects for zero-allocation per-frame Frustum, Zone Occlusion & Animation LOD culling
+const _projScreenMatrix = new THREE.Matrix4();
+const _frustum = new THREE.Frustum();
+const _sphere = new THREE.Sphere();
+
+function isZoneOccluded(gx, gy, gz, px, py, pz) {
+  // 1. Canteen interior (solid walls x in [-34.2, -10.0], z in [-14.2, 8.2])
+  const objInCanteen = gx >= -34.2 && gx <= -10.1 && gz >= -14.1 && gz <= 8.1;
+  if (objInCanteen) {
+    // Only visible if player is inside or right in front of East entrance (x <= -2, z in [-16, 12])
+    if (px > -2.0 || pz < -16.5 || pz > 12.5) return true;
+  }
+
+  // 2. Science Building 1F-5F interior (x in [142.2, 170.0], z in [-82.8, -38.8])
+  const objInScience = gx >= 142.3 && gx <= 170.0 && gz >= -82.8 && gz <= -38.8;
+  const playerInScience = px >= 137.5 && px <= 171.0 && pz >= -84.0 && pz <= -36.5;
+  if (objInScience) {
+    if (!playerInScience) return true;
+    // Multi-floor slab occlusion: cull floors more than 1 floor away from player!
+    if (Math.abs(gy - py) > 4.6) return true;
+  } else if (playerInScience && px >= 143.0) {
+    // Player is deep inside Science Building: cull distant outdoor characters (> 38m)
+    const d2 = (gx - px) * (gx - px) + (gz - pz) * (gz - pz);
+    if (d2 > 38 * 38) return true;
+  }
+
+  // 3. Dorm 1 inner corridor & Room 101 (x in [-35.8, -12.1], z in [95.6, 106.6])
+  const objInDorm1Hall = gx >= -35.8 && gx <= -12.1 && gz >= 95.6 && gz <= 106.6;
+  const playerInDorm1 = px >= -36.5 && px <= -3.5 && pz >= 94.5 && pz <= 110.5;
+  if (objInDorm1Hall && !playerInDorm1) return true;
+  if (!objInDorm1Hall && px < -26.4 && pz > 95.5 && pz < 103.5) {
+    // Player is inside Room 101: cull outdoor characters beyond Dorm 1 window sightline
+    const d2 = (gx - px) * (gx - px) + (gz - pz) * (gz - pz);
+    if (d2 > 28 * 28) return true;
+  }
+
+  return false;
+}
+
 /**
- * Advance all visible character & creature skeletal AnimationMixers each frame.
+ * Spatial Zone Occlusion + Bounding-Sphere Frustum Culling + Dynamic Shadow Distance + 3-Tier Animation LOD
  */
-export function updateAllGlbMixers(dt) {
-  for (let i = 0; i < activeMixers.length; i++) {
-    const rec = activeMixers[i];
-    if (rec.group.visible) {
-      rec.mixer.update(dt);
+export function updateAllGlbMixers(dt, camera = null, playerPos = null) {
+  const hasCam = Boolean(camera && playerPos);
+  let px = 0;
+  let py = 0;
+  let pz = 0;
+
+  if (hasCam) {
+    camera.updateMatrixWorld();
+    _projScreenMatrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+    _frustum.setFromProjectionMatrix(_projScreenMatrix);
+    px = playerPos.x;
+    py = playerPos.y;
+    pz = playerPos.z;
+  }
+
+  for (let i = 0; i < trackedGlbInstances.length; i++) {
+    const rec = trackedGlbInstances[i];
+    if (!rec.group.visible) continue;
+
+    if (!hasCam) {
+      if (rec.mixer) rec.mixer.update(dt);
+      continue;
+    }
+
+    const pos = rec.group.position;
+    const gx = pos.x;
+    const gy = pos.y;
+    const gz = pos.z;
+
+    const dx = gx - px;
+    const dy = gy - py;
+    const dz = gz - pz;
+    const distSq = dx * dx + dy * dy + dz * dz;
+
+    // 1) Hard distance cull (> 84m for characters/props) + Indoor/Outdoor Zone Occlusion
+    const maxVisDistSq = rec.isCharacter ? 84 * 84 : 115 * 115;
+    if (distSq > maxVisDistSq || (rec.isCharacter && isZoneOccluded(gx, gy, gz, px, py, pz))) {
+      if (rec.root.visible) rec.root.visible = false;
+      continue;
+    }
+
+    // 2) Bounding-Sphere Frustum Test (keep characters within 8m unculled so nearby shadows/turns are seamless)
+    let inView = distSq <= 64;
+    if (!inView) {
+      _sphere.center.set(gx, gy + rec.radius * 0.65, gz);
+      _sphere.radius = rec.radius;
+      inView = _frustum.intersectsSphere(_sphere);
+    }
+
+    if (!inView) {
+      if (rec.root.visible) rec.root.visible = false;
+      continue;
+    }
+
+    if (!rec.root.visible) rec.root.visible = true;
+
+    // 3) Dynamic Shadow-Caster Distance LOD (only cast crisp shadows within 24m of player!)
+    const wantShadow = distSq <= 24 * 24;
+    if (wantShadow !== rec.castShadowActive) {
+      rec.castShadowActive = wantShadow;
+      for (let m = 0; m < rec.meshChildren.length; m++) {
+        rec.meshChildren[m].castShadow = wantShadow;
+      }
+    }
+
+    // 4) 3-Tier Skeletal Animation Temporal Throttling (60Hz near -> 20Hz mid -> 10Hz far)
+    if (rec.mixer) {
+      if (distSq <= 22 * 22) {
+        rec.mixer.update(dt + rec.accumDt);
+        rec.accumDt = 0;
+      } else {
+        rec.accumDt += dt;
+        const interval = distSq <= 48 * 48 ? 0.05 : 0.11;
+        if (rec.accumDt >= interval) {
+          rec.mixer.update(rec.accumDt);
+          rec.accumDt = 0;
+        }
+      }
     }
   }
 }

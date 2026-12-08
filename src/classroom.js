@@ -1091,6 +1091,9 @@ export function buildClassroomSystem(scene, classrooms, callbacks) {
     });
   }
 
+  let canvasRedrawAccum = 0;
+  let lastRenderedSlotId = null;
+
   function update(dt, elapsed, gameMinutes, playerRoomId, playerOn5F) {
     lastGameMinutes = gameMinutes;
     const slot = getSlotForTime(gameMinutes);
@@ -1149,15 +1152,31 @@ export function buildClassroomSystem(scene, classrooms, callbacks) {
       }
     }
 
-    const writingByRoom = {};
+    // Only redraw 1280x512 & 640x360 CanvasTextures (and upload via gl.texImage2D) when player is actually on 5F (throttled to 12Hz) or on slot transition!
+    const slotJustChanged = lastRenderedSlotId !== slot.id;
+    canvasRedrawAccum += dt;
     let anyWritingInPlayerRoom = false;
-    classrooms.forEach((room) => {
-      const { isWritingChalk } = renderBlackboard(room, slot, progress, gameMinutes);
-      renderVideoScreen(room, slot, progress, elapsed);
-      writingByRoom[room.roomId] = isWritingChalk;
-      if (isWritingChalk && playerRoomId === room.roomId) anyWritingInPlayerRoom = true;
-    });
-    updateTeachers(dt, elapsed, slot, progress, writingByRoom);
+
+    if (playerOn5F || slotJustChanged) {
+      if (slotJustChanged || canvasRedrawAccum >= 0.083) {
+        canvasRedrawAccum = 0;
+        lastRenderedSlotId = slot.id;
+        const writingByRoom = {};
+        classrooms.forEach((room) => {
+          // If player is seated/inside a specific room and not on slot transition, only redraw that room!
+          if (!slotJustChanged && playerRoomId && room.roomId !== playerRoomId) return;
+          const { isWritingChalk } = renderBlackboard(room, slot, progress, gameMinutes);
+          renderVideoScreen(room, slot, progress, elapsed);
+          writingByRoom[room.roomId] = isWritingChalk;
+          if (isWritingChalk && playerRoomId === room.roomId) anyWritingInPlayerRoom = true;
+        });
+        updateTeachers(dt, elapsed, slot, progress, writingByRoom);
+      } else {
+        const isWritingNow = Boolean(slot.isClass && progress < 0.34);
+        updateTeachers(dt, elapsed, slot, progress, { '501': isWritingNow, '502': isWritingNow });
+        if (isWritingNow && playerRoomId === slot.roomId) anyWritingInPlayerRoom = true;
+      }
+    }
 
     if (anyWritingInPlayerRoom && playerOn5F) {
       chalkTimer -= dt;

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
-import { attachGlbToGroup } from './modelLoader.js';
+import { attachGlbToGroup, loadGlbTemplate } from './modelLoader.js';
 
 export { RoundedBoxGeometry };
 
@@ -354,7 +354,7 @@ export function createCampusStreetLamp() {
   const ironMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.65, roughness: 0.35 });
   const glowMat = new THREE.MeshBasicMaterial({ color: 0xfef08a });
 
-  // Moulded base via LatheGeometry
+  // Moulded base via LatheGeometry (no shadow casting needed on thin pole parts)
   const basePts = [
     new THREE.Vector2(0, 0),
     new THREE.Vector2(0.26, 0),
@@ -362,8 +362,7 @@ export function createCampusStreetLamp() {
     new THREE.Vector2(0.12, 0.65),
     new THREE.Vector2(0.07, 0.9)
   ];
-  const base = new THREE.Mesh(new THREE.LatheGeometry(basePts, 12), ironMat);
-  base.castShadow = true;
+  const base = new THREE.Mesh(new THREE.LatheGeometry(basePts, 10), ironMat);
   group.add(base);
 
   // Flowing curved swan-neck pole
@@ -374,20 +373,17 @@ export function createCampusStreetLamp() {
     new THREE.Vector3(0, 4.75, 0.75),
     new THREE.Vector3(0, 4.48, 1.15)
   ]);
-  const pole = new THREE.Mesh(new THREE.TubeGeometry(poleCurve, 22, 0.055, 10, false), ironMat);
-  pole.castShadow = true;
+  const pole = new THREE.Mesh(new THREE.TubeGeometry(poleCurve, 14, 0.055, 8, false), ironMat);
   group.add(pole);
 
-  // Bell shade + glowing warm bulb + night streetlamp PointLight
-  const shade = new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.22, 14), ironMat);
+  // Bell shade + glowing warm bulb (illumination is driven by the K-nearest active light pool so 0 extra PointLights!)
+  const shade = new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.22, 12), ironMat);
   shade.position.set(0, 4.46, 1.15);
-  const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.14, 12, 12), glowMat);
+  const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.14, 10, 10), glowMat);
   bulb.position.set(0, 4.32, 1.15);
-  const lampLight = new THREE.PointLight(0xffdfa0, 0.0, 18, 1.6);
-  lampLight.position.set(0, 4.15, 1.15);
-  group.add(shade, bulb, lampLight);
-  group.userData.lampLight = lampLight;
+  group.add(shade, bulb);
   group.userData.bulbMat = glowMat;
+  group.userData.lightLocalOffset = new THREE.Vector3(0, 4.15, 1.15);
 
   return group;
 }
@@ -500,6 +496,48 @@ export function createCurvedChairMesh(seatColor = 0x3b82f6) {
 /**
  * High-detail Meshy 3D Winter Snow Pine Tree (.glb)
  */
+/**
+ * GPU Hardware-Instanced Winter Snow Pine Forest (31 trees -> 1 single InstancedMesh draw call per primitive!)
+ */
+export function buildInstancedSnowPines(scene, treeCoords) {
+  loadGlbTemplate('./models/snow_pine.glb')
+    .then((gltf) => {
+      gltf.scene.updateMatrixWorld(true);
+      const rootInv = new THREE.Matrix4().copy(gltf.scene.matrixWorld).invert();
+      const meshParts = [];
+      gltf.scene.traverse((child) => {
+        if (child.isMesh && child.geometry) {
+          const localMat = new THREE.Matrix4().multiplyMatrices(rootInv, child.matrixWorld);
+          meshParts.push({ geometry: child.geometry, material: child.material, localMat });
+        }
+      });
+
+      const dummy = new THREE.Object3D();
+      const instMatrix = new THREE.Matrix4();
+
+      meshParts.forEach((part) => {
+        const inst = new THREE.InstancedMesh(part.geometry, part.material, treeCoords.length);
+        inst.castShadow = true;
+        inst.receiveShadow = true;
+
+        for (let i = 0; i < treeCoords.length; i++) {
+          const [tx, tz] = treeCoords[i];
+          const s = 0.88 + (i % 3) * 0.16;
+          dummy.position.set(tx, 0, tz);
+          dummy.rotation.set(0, ((s * 137.5) % 360) * (Math.PI / 180), 0);
+          dummy.scale.setScalar(s);
+          dummy.updateMatrix();
+          instMatrix.multiplyMatrices(dummy.matrix, part.localMat);
+          inst.setMatrixAt(i, instMatrix);
+        }
+        inst.instanceMatrix.needsUpdate = true;
+        inst.computeBoundingSphere();
+        scene.add(inst);
+      });
+    })
+    .catch(() => {});
+}
+
 export function createSnowPineTree(scale = 1) {
   const group = new THREE.Group();
   attachGlbToGroup(group, 'snow_pine.glb', {

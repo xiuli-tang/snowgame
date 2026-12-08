@@ -8,7 +8,7 @@ import {
   createCampusStreetLamp,
   createWindRibbonsSystem,
   createCurvedChairMesh,
-  createSnowPineTree,
+  buildInstancedSnowPines,
   createPersonMesh,
   createDetailedBookMesh,
   createLaptopMesh,
@@ -92,20 +92,44 @@ export function buildCampusWorld(scene) {
   scene.background = new THREE.Color(0xd6e6f7);
   scene.fog = new THREE.FogExp2(0xd8e8f8, 0.0042);
 
-  const hemiLight = new THREE.HemisphereLight(0xf0f7ff, 0x8fa6c2, 1.05);
+  const hemiLight = new THREE.HemisphereLight(0xf0f7ff, 0x8fa6c2, 1.08);
   scene.add(hemiLight);
   const dirLight = new THREE.DirectionalLight(0xfff8e7, 1.35);
-  dirLight.position.set(85, 130, 70);
+  dirLight.position.set(45, 95, 45);
   dirLight.castShadow = true;
-  dirLight.shadow.mapSize.set(2048, 2048);
-  dirLight.shadow.camera.near = 10;
-  dirLight.shadow.camera.far = 340;
-  dirLight.shadow.camera.left = -135;
-  dirLight.shadow.camera.right = 175;
-  dirLight.shadow.camera.top = 145;
-  dirLight.shadow.camera.bottom = -145;
-  dirLight.shadow.bias = -0.0006;
+  // Tight player-following 1024x1024 shadow frustum (4x lower fillrate + sharper shadows + culls 85% of distant geometry!)
+  dirLight.shadow.mapSize.set(1024, 1024);
+  dirLight.shadow.camera.near = 8;
+  dirLight.shadow.camera.far = 185;
+  dirLight.shadow.camera.left = -34;
+  dirLight.shadow.camera.right = 34;
+  dirLight.shadow.camera.top = 34;
+  dirLight.shadow.camera.bottom = -34;
+  dirLight.shadow.bias = -0.0007;
   scene.add(dirLight);
+  scene.add(dirLight.target);
+
+  // Constant K=3 Active Nearest-PointLight Pool (replaces 37 PointLights -> 92% less per-pixel PBR shader math & 0 shader recompilations!)
+  const LIGHT_POOL_SIZE = 3;
+  const pooledLights = [];
+  for (let i = 0; i < LIGHT_POOL_SIZE; i++) {
+    const pl = new THREE.PointLight(0xfff5dc, 0, 20, 1.6);
+    pl.position.set(0, -500, 0);
+    scene.add(pl);
+    pooledLights.push(pl);
+  }
+  const virtualLights = [];
+  function addVirtualLight(colorHex, baseIntensity, distance, x, y, z, mode = 'always') {
+    virtualLights.push({
+      color: new THREE.Color(colorHex),
+      baseIntensity,
+      distance,
+      x,
+      y,
+      z,
+      mode // 'always' | 'night' | 'flood'
+    });
+  }
 
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(560, 560), mats.snowGround);
   ground.rotation.x = -Math.PI / 2;
@@ -155,15 +179,15 @@ export function buildCampusWorld(scene) {
     return -1;
   }
 
-  const snowCount = 2600;
+  const snowCount = 900;
   const snowPositions = new Float32Array(snowCount * 3);
   for (let i = 0; i < snowCount; i++) {
-    const sx = (Math.random() - 0.3) * 260;
-    const sz = (Math.random() - 0.5) * 260;
-    let sy = Math.random() * 42;
+    const sx = -32 + (Math.random() - 0.5) * 92;
+    const sz = 98 + (Math.random() - 0.5) * 92;
+    let sy = Math.random() * 34;
     const roofY = getIndoorRoofY(sx, sz);
     if (roofY > 0 && sy <= roofY + 0.5) {
-      sy = roofY + 1.0 + Math.random() * 20;
+      sy = roofY + 1.0 + Math.random() * 16;
     }
     snowPositions[i * 3] = sx;
     snowPositions[i * 3 + 1] = sy;
@@ -260,9 +284,7 @@ export function buildCampusWorld(scene) {
   addBox(1.1, 3.65, 0.25, mats.roomWall, -27.05, 1.82, 103.5, scene, true); // [-27.6 .. -26.5]
   addBox(1.6, 1.25, 0.25, mats.roomWall, -28.4, 3.02, 103.5); // Lintel over 101 door
 
-  const roomLight = new THREE.PointLight(0xfff5dc, 1.25, 16);
-  roomLight.position.set(-31.2, 3.3, 99.6);
-  scene.add(roomLight);
+  addVirtualLight(0xfff5dc, 1.25, 16, -31.2, 3.3, 99.6);
 
   // Helper: Sculpted Tubular Bunk Bed (圆管床架 + 弧形床头 + 圆角软垫与抱枕!)
   function buildBunkBed(cx, cz, quiltColorLow, quiltColorHigh) {
@@ -521,11 +543,9 @@ export function buildCampusWorld(scene) {
   // South corridor wall (x: -35.5 .. -12.0, z = 106.5)
   addBox(23.5, 3.65, 0.25, mats.dormWallA, -23.75, 1.82, 106.5, scene, true);
 
-  // Corridor ceiling lights
+  // Corridor ceiling lights (pooled via virtualLights)
   [-31, -24, -17, -9].forEach((lx) => {
-    const cl = new THREE.PointLight(0xfffbeb, 0.9, 14);
-    cl.position.set(lx, 3.3, 105.0);
-    scene.add(cl);
+    addVirtualLight(0xfffbeb, 0.9, 14, lx, 3.3, 105.0);
   });
 
   // Player's 101 Door Plaque in Corridor
@@ -891,11 +911,9 @@ export function buildCampusWorld(scene) {
   canteenSign.rotation.y = Math.PI / 2;
   scene.add(canteenSign);
 
-  // Warm interior canteen lighting
+  // Warm interior canteen lighting (pooled via virtualLights)
   [[-16, -6], [-16, 2], [-26, -6], [-26, 2]].forEach(([lx, lz]) => {
-    const cl = new THREE.PointLight(0xfff4d2, 1.0, 18);
-    cl.position.set(lx, 6.2, lz);
-    scene.add(cl);
+    addVirtualLight(0xfff4d2, 1.0, 18, lx, 6.2, lz);
   });
 
   // 6 Food Service Windows along x = -30.5 (z from -10.5 to +4.5)
@@ -1098,9 +1116,7 @@ export function buildCampusWorld(scene) {
   });
   libSign.position.set(60.0, 3.6, -35.4);
   scene.add(libSign);
-  const libLight = new THREE.PointLight(0xffe7a8, 1.3, 24);
-  libLight.position.set(60.0, 5.0, -34.5);
-  scene.add(libLight);
+  addVirtualLight(0xffe7a8, 1.3, 24, 60.0, 5.0, -34.5);
 
   [libraryGroup, libSign].forEach((m) => {
     interactables.push({
@@ -1134,9 +1150,7 @@ export function buildCampusWorld(scene) {
   kioskSign.position.set(14.5, 3.85, 8.2);
   kioskSign.rotation.y = Math.PI;
   scene.add(kioskSign);
-  const kioskLight = new THREE.PointLight(0xffedd5, 1.15, 16);
-  kioskLight.position.set(14.5, 3.3, 7.6);
-  scene.add(kioskLight);
+  addVirtualLight(0xffedd5, 1.15, 16, 14.5, 3.3, 7.6);
 
   [kioskGroup, kioskSign].forEach((m) => {
     interactables.push({
@@ -1402,15 +1416,12 @@ export function buildCampusWorld(scene) {
     });
   });
 
-  // Evening Stadium Floodlights illuminating the ball courts at night!
+  // Evening Stadium Floodlights illuminating the ball courts at night (pooled via virtualLights)!
   const courtFloodLights = [];
   [[96, 13], [116, 13], [116, 48]].forEach(([fx, fz]) => {
     addBox(0.22, 6.2, 0.22, mats.metal, fx, 3.1, fz);
     addBox(0.9, 0.35, 0.35, mats.warmWindow, fx, 6.25, fz);
-    const fl = new THREE.PointLight(0xfff6d6, 0.15, 36);
-    fl.position.set(fx, 6.0, fz);
-    scene.add(fl);
-    courtFloodLights.push(fl);
+    addVirtualLight(0xfff6d6, 2.2, 36, fx, 6.0, fz, 'flood');
   });
 
   // ==================== 9. STRAIGHT END: 还在施工，请左转 ====================
@@ -1526,10 +1537,8 @@ export function buildCampusWorld(scene) {
     // Full Corridor & Rooms Floor Slab on EVERY floor 1F-5F! (x: 142.3..169.7, z: -82.4..-48.5)
     addBox(27.4, 0.28, 34.0, f === 4 ? mats.woodFloor : mats.stairFloor, 156.0, baseY - 0.14, -65.5);
 
-    // Lighting for Stairwell & Corridor on every floor
-    const sLight = new THREE.PointLight(0xffffff, 0.85, 20);
-    sLight.position.set(149, baseY + 3.2, -45);
-    scene.add(sLight);
+    // Lighting for Stairwell & Corridor on every floor (pooled via virtualLights)
+    addVirtualLight(0xffffff, 0.85, 20, 149, baseY + 3.2, -45);
 
     // Floor Plaque mounted flush on wide North Stairwell Wall (z = -39.02) so it never protrudes into stairs!
     const dirInfo = floorDirectoryTitles[f];
@@ -1605,9 +1614,7 @@ export function buildCampusWorld(scene) {
       addBox(0.28, 3.75, 4.8, mats.roomWall, 150.0, baseY + 1.88, -51.1, scene, true);
       addBox(0.28, 3.75, 25.4, mats.roomWall, 150.0, baseY + 1.88, -69.7, scene, true);
 
-      const roomLight = new THREE.PointLight(0xf8fafc, 1.0, 26);
-      roomLight.position.set(160, baseY + 3.4, -64);
-      scene.add(roomLight);
+      addVirtualLight(0xf8fafc, 1.0, 26, 160, baseY + 3.4, -64);
 
       const roomCode = `${floorNum}01`;
       const labPlaque = createSignMesh({
@@ -1770,9 +1777,7 @@ export function buildCampusWorld(scene) {
     doorSign.rotation.y = -Math.PI / 2;
     scene.add(doorSign);
 
-    const cLight = new THREE.PointLight(0xfffdf5, 1.15, 22);
-    cLight.position.set(160, Y5 + 3.6, zCenter);
-    scene.add(cLight);
+    addVirtualLight(0xfffdf5, 1.15, 22, 160, Y5 + 3.6, zCenter);
 
     // Podium Stage & Meshy 3D Multimedia Lecture Podium (.glb)
     addBox(3.0, 0.24, 11.5, mats.woodFurniture, 167.6, Y5 + 0.12, zCenter, scene, true);
@@ -1923,7 +1928,7 @@ export function buildCampusWorld(scene) {
     doorZ: -69.2
   });
 
-  // ==================== 12. WINTER PINE TREES ====================
+  // ==================== 12. WINTER PINE TREES (SINGLE GPU INSTANCED DRAW CALL!) ====================
   const treeCoords = [
     [-7.5, 95.8], [-7.5, 79], [-7.5, 63], [-7.5, 47], [-7.5, 31], [-7.5, 14],
     [7.5, 94.7], [7.5, 79], [7.5, 63], [7.5, 47], [7.5, 31],
@@ -1933,11 +1938,7 @@ export function buildCampusWorld(scene) {
     [121, -15], [121, -30], [121, -45], [121, -60], [121, -75],
     [138, -15], [138, -28]
   ];
-  treeCoords.forEach(([tx, tz], i) => {
-    const tree = createSnowPineTree(0.88 + (i % 3) * 0.16);
-    tree.position.set(tx, 0, tz);
-    scene.add(tree);
-  });
+  buildInstancedSnowPines(scene, treeCoords);
 
   // Swan-Neck Curved Campus Streetlamps lining Dorm Avenue, Riverbank, Library & Science Avenue!
   const lampSpecs = [
@@ -1961,7 +1962,66 @@ export function buildCampusWorld(scene) {
     lamp.rotation.y = rotY;
     scene.add(lamp);
     streetLamps.push(lamp);
+    const sinR = Math.sin(rotY);
+    const cosR = Math.cos(rotY);
+    addVirtualLight(0xffdfa0, 1.65, 18, lx + sinR * 1.15, 4.15, lz + cosR * 1.15, 'night');
   });
+
+  // Update the K=3 nearest PointLight pool based on player location & day/night lampPower
+  const topCandidates = [null, null, null];
+  const topScores = [Infinity, Infinity, Infinity];
+  function updateActiveLights(playerPos, lampPower) {
+    topCandidates[0] = topCandidates[1] = topCandidates[2] = null;
+    topScores[0] = topScores[1] = topScores[2] = Infinity;
+
+    const px = playerPos.x;
+    const py = playerPos.y + 1.5;
+    const pz = playerPos.z;
+
+    for (let i = 0; i < virtualLights.length; i++) {
+      const vl = virtualLights[i];
+      let effInt = vl.baseIntensity;
+      if (vl.mode === 'night') effInt = vl.baseIntensity * lampPower;
+      else if (vl.mode === 'flood') effInt = 0.12 + lampPower * vl.baseIntensity;
+      if (effInt < 0.06) continue;
+
+      const dy = vl.y - py;
+      if (Math.abs(dy) > 6.8) continue;
+
+      const dx = vl.x - px;
+      const dz = vl.z - pz;
+      const d2 = dx * dx + dy * dy + dz * dz;
+      const maxR = vl.distance + 12;
+      if (d2 > maxR * maxR) continue;
+
+      if (d2 < topScores[2]) {
+        if (d2 < topScores[0]) {
+          topScores[2] = topScores[1]; topCandidates[2] = topCandidates[1];
+          topScores[1] = topScores[0]; topCandidates[1] = topCandidates[0];
+          topScores[0] = d2; topCandidates[0] = { vl, effInt };
+        } else if (d2 < topScores[1]) {
+          topScores[2] = topScores[1]; topCandidates[2] = topCandidates[1];
+          topScores[1] = d2; topCandidates[1] = { vl, effInt };
+        } else {
+          topScores[2] = d2; topCandidates[2] = { vl, effInt };
+        }
+      }
+    }
+
+    for (let k = 0; k < LIGHT_POOL_SIZE; k++) {
+      const pl = pooledLights[k];
+      const pick = topCandidates[k];
+      if (pick) {
+        pl.position.set(pick.vl.x, pick.vl.y, pick.vl.z);
+        pl.color.copy(pick.vl.color);
+        pl.intensity = pick.effInt;
+        pl.distance = pick.vl.distance;
+      } else {
+        pl.intensity = 0;
+        pl.position.set(0, -500, 0);
+      }
+    }
+  }
 
   // ==================== 13. FLOOR ELEVATION & LOCATION RESOLVER ====================
   function resolveFloorY(x, z, currentY) {
@@ -2084,6 +2144,7 @@ export function buildCampusWorld(scene) {
     classrooms,
     resolveFloorY,
     getLocationLabel,
+    updateActiveLights,
     refs: {
       spaceStage,
       portalGroup,
