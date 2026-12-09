@@ -620,6 +620,78 @@ export function buildInstancedSnowPines(scene, treeCoords) {
     .catch(() => {});
 }
 
+/**
+ * GPU Hardware-Instanced 3D Lighting Fixtures (.glb) per Zone Group!
+ * Renders dozens of chandeliers, LED ceiling grilles, bistro pendant lamps,
+ * heritage wall lanterns, streetlamps, or stadium floodlight towers in 1-2 InstancedMesh calls!
+ */
+export function buildInstancedLightFixtures(
+  targetGroup,
+  modelFile,
+  placements,
+  {
+    localZOffset = 0,
+    castShadow = false,
+    outdoorEmissiveBucket = null
+  } = {}
+) {
+  if (!targetGroup || !placements || placements.length === 0) return;
+  const url = modelFile.startsWith('./') || modelFile.startsWith('/') ? modelFile : `./models/${modelFile}`;
+  loadGlbTemplate(url)
+    .then((gltf) => {
+      gltf.scene.updateMatrixWorld(true);
+      const rootInv = new THREE.Matrix4().copy(gltf.scene.matrixWorld).invert();
+      const meshParts = [];
+      gltf.scene.traverse((child) => {
+        if (child.isMesh && child.geometry) {
+          const localMat = new THREE.Matrix4().multiplyMatrices(rootInv, child.matrixWorld);
+          let mat = child.material;
+          if (outdoorEmissiveBucket && mat && mat.emissive) {
+            const emSum = mat.emissive.r + mat.emissive.g + mat.emissive.b;
+            if (emSum > 0.08) {
+              mat = mat.clone();
+              outdoorEmissiveBucket.push(mat);
+            }
+          }
+          meshParts.push({ geometry: child.geometry, material: mat, localMat });
+        }
+      });
+
+      const dummy = new THREE.Object3D();
+      const instMatrix = new THREE.Matrix4();
+
+      meshParts.forEach((part) => {
+        const inst = new THREE.InstancedMesh(part.geometry, part.material, placements.length);
+        inst.castShadow = castShadow;
+        inst.receiveShadow = false;
+        inst.matrixAutoUpdate = false;
+
+        for (let i = 0; i < placements.length; i++) {
+          const p = placements[i];
+          const ry = p.rotY || 0;
+          const s = p.scale ?? 1.0;
+          const oz = localZOffset * s;
+          dummy.position.set(
+            p.x + Math.sin(ry) * oz,
+            p.y,
+            p.z + Math.cos(ry) * oz
+          );
+          dummy.rotation.set(p.rotX || 0, ry, p.rotZ || 0, 'YXZ');
+          dummy.scale.setScalar(s);
+          dummy.updateMatrix();
+          instMatrix.multiplyMatrices(dummy.matrix, part.localMat);
+          inst.setMatrixAt(i, instMatrix);
+        }
+        inst.instanceMatrix.needsUpdate = true;
+        inst.computeBoundingSphere();
+        targetGroup.add(inst);
+        inst.updateMatrix();
+        inst.updateMatrixWorld(true);
+      });
+    })
+    .catch(() => {});
+}
+
 export function createSnowPineTree(scale = 1) {
   const group = new THREE.Group();
   attachGlbToGroup(group, 'snow_pine.glb', {

@@ -3,7 +3,8 @@ import {
   createSignMesh,
   createCurvedChairMesh,
   createPersonMesh,
-  createDetailedBookMesh
+  createDetailedBookMesh,
+  buildInstancedLightFixtures
 } from './helpers.js';
 import { attachGlbToGroup } from './modelLoader.js';
 
@@ -24,7 +25,10 @@ export const LIB_FLOOR_H = 4.2;
  *   - Every Floor 1F..4F: Oxford walnut library_study_desk.glb w/ emerald Banker's lamps, interactive library_bookshelf.glb (靠近可拿书),
  *       smart water_dispenser.glb (饮水机可接水), and seat_kiosk.glb; 2F & 4F have library_printer.glb!
  */
-export function buildSDUMainLibrary(scene, { addBox, addCollider, addVirtualLight, interactables, mats, textures }) {
+export function buildSDUMainLibrary(
+  scene,
+  { addBox, addCollider, addVirtualLight, interactables, mats, textures, zoneGroups, outdoorEmissiveMats }
+) {
   const matHeritageBrick = new THREE.MeshLambertMaterial({
     map: mats.scienceWall.map,
     color: 0x5c3a34
@@ -84,6 +88,8 @@ export function buildSDUMainLibrary(scene, { addBox, addCollider, addVirtualLigh
   addBox(34.4, 0.36, 52.4, matAshlarStone, 161.0, totalH + 0.18, -126.0);
   addBox(34.9, 0.42, 52.9, matAshlarStone, 161.0, totalH + 0.55, -126.0);
   addBox(34.6, 0.22, 52.6, mats.snowPure, 161.0, totalH + 0.85, -126.0);
+  // Warm cream European gallery ceiling liner beneath the 4F roof slab
+  addBox(33.8, 0.14, 51.8, matCreamGallery, 161.0, totalH - 0.08, -126.0);
 
   addBox(0.38, totalH, 16.6, matHeritageBrick, 144.0, totalH / 2, -143.7, scene, true);
   [-147.5, -140.2].forEach((wz) => {
@@ -132,6 +138,23 @@ export function buildSDUMainLibrary(scene, { addBox, addCollider, addVirtualLigh
   });
   scene.add(clockTowerGroup);
   addCollider(140.4, 148.8, -113.7, -105.3, 0, 25.6);
+
+  // Exterior Photo-Matched Hexagonal Brass Wall Lanterns on Stone Portal Pilasters & Clock Tower!
+  if (zoneGroups?.outdoor) {
+    buildInstancedLightFixtures(
+      zoneGroups.outdoor,
+      'heritage_wall_lantern.glb',
+      [
+        { x: 143.02, y: 2.95, z: -129.75, rotY: -Math.PI / 2, scale: 1.05 },
+        { x: 143.02, y: 2.95, z: -122.25, rotY: -Math.PI / 2, scale: 1.05 },
+        { x: 140.42, y: 3.05, z: -111.85, rotY: -Math.PI / 2, scale: 1.0 },
+        { x: 140.42, y: 3.05, z: -107.15, rotY: -Math.PI / 2, scale: 1.0 }
+      ],
+      { localZOffset: 0.21, outdoorEmissiveBucket: outdoorEmissiveMats }
+    );
+  }
+  addVirtualLight(0xffdfa0, 1.35, 20, 142.2, 3.3, -126.0, 'night');
+  addVirtualLight(0xffdfa0, 1.2, 18, 139.6, 3.4, -109.5, 'night');
 
   for (let f = 0; f < 4; f++) {
     const wy = f * LIB_FLOOR_H + 2.2;
@@ -368,27 +391,108 @@ export function buildSDUMainLibrary(scene, { addBox, addCollider, addVirtualLigh
       addBox(0.14, 0.07, 12.8, matAntiqueBrass, 161.65, baseY + 1.05, -136.2);
     }
 
-    // European Classical Walnut Wainscoting & Pilasters + Coffered Ceiling Beams + Brass Halo Chandeliers!
+    // European Classical Walnut Wainscoting & Pilasters + Full-Span Coffered Ceiling Beams + Multi-Zone 3D Lighting!
     addBox(33.4, 1.05, 0.12, matWalnut, 161.0, baseY + 0.55, -100.25);
     addBox(0.12, 1.05, 51.4, matWalnut, 177.75, baseY + 0.55, -126.0);
     for (let px = 149; px <= 174; px += 8.2) {
       addBox(0.45, LIB_FLOOR_H - 0.3, 0.24, matWalnut, px, baseY + LIB_FLOOR_H * 0.5, -100.28);
-      // Coffered ceiling walnut & ivory beams
-      addBox(0.32, 0.24, 34.0, matWalnut, px, baseY + LIB_FLOOR_H - 0.26, -116.5);
+      // Full-length coffered ceiling walnut beams spanning entire 51.4m hall (including Entrance, Luckin Salon & Elevator Gallery!)
+      addBox(0.32, 0.22, 51.4, matWalnut, px, baseY + LIB_FLOOR_H - 0.26, -126.0);
     }
-    // Suspended European Brass Halo Chandeliers in Reading Hall & Atrium
-    [[158.5, -113.0], [169.5, -122.0]].forEach(([cx, cz]) => {
-      const ring = new THREE.Mesh(
-        new THREE.TorusGeometry(1.15, 0.045, 8, 20),
-        new THREE.MeshBasicMaterial({ color: 0xfef08a })
+    for (let cz = -146.0; cz <= -104.0; cz += 10.5) {
+      addBox(33.2, 0.18, 0.28, matWalnut, 161.0, baseY + LIB_FLOOR_H - 0.25, cz);
+    }
+
+    // Real 3D Blender-Modeled European Brass Chandeliers, Salon Bistro Pendants, Gallery Ceiling Lamps & Wall Sconces on EVERY Floor!
+    const libZoneGroup = zoneGroups?.[`library_${floorNum}F`] || scene;
+    const ceilMountY = baseY + LIB_FLOOR_H - 0.26;
+
+    const floorChandeliers = [
+      // Grand Right-to-Left Atrium Staircase Chandelier
+      { x: 158.0, y: ceilMountY - 0.88, z: -135.8, scale: 1.02 },
+      // Elevator L-Turn Gallery Junction ("进了门禁直走 -> 左转" junction)
+      { x: 165.4, y: ceilMountY - 0.88, z: -126.0, scale: 0.96 },
+      // All 5 Oxford Walnut Reading Table Clusters
+      { x: 155.5, y: ceilMountY - 0.88, z: -114.5, scale: 1.0 },
+      { x: 164.5, y: ceilMountY - 0.88, z: -114.5, scale: 1.0 },
+      { x: 155.5, y: ceilMountY - 0.88, z: -106.8, scale: 1.0 },
+      { x: 164.5, y: ceilMountY - 0.88, z: -106.8, scale: 1.0 },
+      { x: 171.6, y: ceilMountY - 0.88, z: -136.5, scale: 0.96 }
+    ];
+    if (f === 0) {
+      // 1F Grand Entrance & Exhibition Lobby Chandelier right inside the Smart Turnstiles!
+      floorChandeliers.push({ x: 150.0, y: ceilMountY - 0.88, z: -126.0, scale: 1.02 });
+    } else {
+      // 2F-4F North-West Reading Gallery Chandeliers
+      floorChandeliers.push(
+        { x: 149.3, y: ceilMountY - 0.88, z: -126.0, scale: 0.94 },
+        { x: 149.3, y: ceilMountY - 0.88, z: -141.5, scale: 0.94 }
       );
-      ring.rotation.x = Math.PI / 2;
-      ring.position.set(cx, baseY + 3.55, cz);
-      scene.add(ring);
+    }
+    buildInstancedLightFixtures(libZoneGroup, 'euro_chandelier.glb', floorChandeliers);
+
+    const floorCeilingGrilles = [
+      // L-Turn Walnut Elevator Gallery Corridor (直走左转再直走 -> 3 bright ceiling fixtures leading straight to Elevator!)
+      { x: 165.4, y: ceilMountY - 0.085, z: -134.2, rotY: Math.PI / 2, scale: 0.95 },
+      { x: 165.4, y: ceilMountY - 0.085, z: -140.6, rotY: Math.PI / 2, scale: 0.95 },
+      { x: 165.4, y: ceilMountY - 0.085, z: -146.8, rotY: Math.PI / 2, scale: 0.95 },
+      // Water Dispenser & Seat Kiosk Service Zone
+      { x: 148.2, y: ceilMountY - 0.085, z: -118.8, rotY: 0, scale: 0.90 },
+      // East & North Neoclassical Bookcase Gallery Wash Lights
+      { x: 173.9, y: ceilMountY - 0.085, z: -106.5, rotY: Math.PI / 2, scale: 0.86 },
+      { x: 173.9, y: ceilMountY - 0.085, z: -112.5, rotY: Math.PI / 2, scale: 0.86 },
+      { x: 173.9, y: ceilMountY - 0.085, z: -118.5, rotY: Math.PI / 2, scale: 0.86 },
+      { x: 173.9, y: ceilMountY - 0.085, z: -126.5, rotY: Math.PI / 2, scale: 0.86 },
+      { x: 173.2, y: ceilMountY - 0.085, z: -148.2, rotY: 0, scale: 0.86 }
+    ];
+    if (f === 0) {
+      // Museum ceiling wash lights flanking the 1F Art & Rare-Manuscript Exhibition
+      floorCeilingGrilles.push(
+        { x: 152.2, y: ceilMountY - 0.085, z: -126.0, rotY: Math.PI / 2, scale: 0.92 },
+        { x: 155.1, y: ceilMountY - 0.085, z: -126.0, rotY: Math.PI / 2, scale: 0.92 }
+      );
+      // Warm Bistro Salon Dome Pendant Lamps over Art Screen Arch, Marble Café Tables & Fluted Walnut Luckin Bar!
+      buildInstancedLightFixtures(libZoneGroup, 'bistro_pendant_lamp.glb', [
+        { x: 150.3, y: ceilMountY - 0.92, z: -132.8, scale: 1.05 },
+        { x: 148.4, y: ceilMountY - 0.98, z: -143.6, scale: 1.10 },
+        { x: 152.6, y: ceilMountY - 0.98, z: -143.6, scale: 1.10 },
+        { x: 148.4, y: ceilMountY - 0.98, z: -139.6, scale: 1.10 },
+        { x: 150.6, y: ceilMountY - 0.92, z: -147.6, scale: 1.08 }
+      ]);
+    }
+    buildInstancedLightFixtures(libZoneGroup, 'ceiling_grille_light.glb', floorCeilingGrilles);
+
+    // Classical Brass & Amber Wall Sconces along Reading Walls, Elevator Foyer & Staircase Half-Landing
+    const floorWallSconces = [
+      { x: 152.0, y: baseY + 2.45, z: -100.32, rotY: Math.PI, scale: 0.82 },
+      { x: 160.2, y: baseY + 2.45, z: -100.32, rotY: Math.PI, scale: 0.82 },
+      { x: 168.8, y: baseY + 2.45, z: -100.32, rotY: Math.PI, scale: 0.82 },
+      { x: 144.22, y: baseY + 2.45, z: -115.8, rotY: Math.PI / 2, scale: 0.82 },
+      { x: 144.22, y: baseY + 2.45, z: -108.0, rotY: Math.PI / 2, scale: 0.82 },
+      { x: 163.85, y: baseY + 2.28, z: -149.28, rotY: 0, scale: 0.78 },
+      { x: 166.95, y: baseY + 2.28, z: -149.28, rotY: 0, scale: 0.78 }
+    ];
+    if (f === 0) {
+      floorWallSconces.push(
+        { x: 144.22, y: 2.38, z: -143.6, rotY: Math.PI / 2, scale: 0.82 },
+        { x: 144.22, y: 2.38, z: -139.6, rotY: Math.PI / 2, scale: 0.82 }
+      );
+    }
+    if (f < 3) {
+      // Stairwell North Half-Landing Wall Sconce
+      floorWallSconces.push({ x: 158.0, y: baseY + 2.95, z: -151.78, rotY: 0, scale: 0.82 });
+    }
+    buildInstancedLightFixtures(libZoneGroup, 'heritage_wall_lantern.glb', floorWallSconces, {
+      localZOffset: 0.21
     });
 
-    addVirtualLight(0xfff7e0, 1.15, 26, 155.0, baseY + 3.6, -126.0);
-    addVirtualLight(0xfff9eb, 1.1, 26, 164.0, baseY + 3.6, -113.0);
+    // Warm Pooled Virtual Lights covering Entrance, Luckin Salon, Elevator Corridor & Reading Halls
+    addVirtualLight(0xfff6dc, 1.25, 24, 151.5, baseY + 3.5, -126.0);
+    addVirtualLight(0xfff8e6, 1.2, 24, 161.0, baseY + 3.5, -112.0);
+    addVirtualLight(0xfff4d2, 1.1, 20, 165.4, baseY + 3.5, -142.0);
+    if (f === 0) {
+      addVirtualLight(0xffecc2, 1.25, 20, 150.2, 3.3, -143.5);
+    }
 
     // 2) Grand Sculptural Staircase LEFT of Exhibition — Climbing FROM RIGHT TO LEFT (z = -130.0 -> -138.4)!
     if (f < 3) {

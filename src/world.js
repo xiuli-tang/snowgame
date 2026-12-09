@@ -10,6 +10,7 @@ import {
   createWindRibbonsSystem,
   createCurvedChairMesh,
   buildInstancedSnowPines,
+  buildInstancedLightFixtures,
   createPersonMesh,
   createDetailedBookMesh,
   createLaptopMesh,
@@ -108,11 +109,11 @@ export function buildCampusWorld(scene) {
   scene.add(dirLight);
   scene.add(dirLight.target);
 
-  // Constant K=3 Active Nearest-PointLight Pool (replaces 37 PointLights -> 92% less per-pixel PBR shader math & 0 shader recompilations!)
-  const LIGHT_POOL_SIZE = 3;
+  // Constant K=4 Active Nearest-PointLight Pool (Lambert vertex-lit -> zero extra fragment ALU heat!)
+  const LIGHT_POOL_SIZE = 4;
   const pooledLights = [];
   for (let i = 0; i < LIGHT_POOL_SIZE; i++) {
-    const pl = new THREE.PointLight(0xfff5dc, 0, 20, 1.6);
+    const pl = new THREE.PointLight(0xfff5dc, 0, 22, 1.5);
     pl.position.set(0, -500, 0);
     scene.add(pl);
     pooledLights.push(pl);
@@ -129,6 +130,30 @@ export function buildCampusWorld(scene) {
       mode // 'always' | 'night' | 'flood'
     });
   }
+
+  // Zone groups defined upfront so GPU-instanced indoor & outdoor 3D lighting fixtures attach directly per zone!
+  const zoneGroups = {
+    outdoor: new THREE.Group(),
+    dorm1_interior: new THREE.Group(),
+    canteen_interior: new THREE.Group(),
+    science_1F: new THREE.Group(),
+    science_2F: new THREE.Group(),
+    science_3F: new THREE.Group(),
+    science_4F: new THREE.Group(),
+    science_5F: new THREE.Group(),
+    library_1F: new THREE.Group(),
+    library_2F: new THREE.Group(),
+    library_3F: new THREE.Group(),
+    library_4F: new THREE.Group()
+  };
+  Object.values(zoneGroups).forEach((zg) => {
+    zg.matrixAutoUpdate = false;
+    scene.add(zg);
+  });
+
+  const outdoorEmissiveMats = [];
+  const outdoorWallLanterns = [];
+  const outdoorCeilingGrilles = [];
 
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(720, 720), mats.snowGround);
   ground.rotation.x = -Math.PI / 2;
@@ -525,10 +550,44 @@ export function buildCampusWorld(scene) {
   // South corridor wall shifted out to z = 108.5 (5.0m wide airy corridor!)
   addBox(27.0, 3.95, 0.25, mats.dormWallA, -25.5, 1.98, 108.5, scene, true);
 
-  // Corridor ceiling lights (pooled via virtualLights along center z = 106.0)
+  // Corridor & Room 101 + Access Lobby 3D Ceiling LED Grille Fixtures & Wall Sconces!
   [-34, -26, -18, -9].forEach((lx) => {
-    addVirtualLight(0xfffbeb, 0.95, 16, lx, 3.6, 106.0);
+    addVirtualLight(0xfffbeb, 1.05, 17, lx, 3.6, 106.0);
   });
+  buildInstancedLightFixtures(zoneGroups.dorm1_interior, 'ceiling_grille_light.glb', [
+    // Room 101 Bedroom & Study Desk Ceiling Lights (ceiling underside y = 3.82)
+    { x: -35.4, y: 3.735, z: 98.8, rotY: 0, scale: 1.05 },
+    { x: -29.6, y: 3.735, z: 98.8, rotY: 0, scale: 1.05 },
+    { x: -35.3, y: 3.735, z: 94.7, rotY: 0, scale: 0.92 },
+    // 5.0m Wide Dormitory Corridor Ceiling Panels (x: -39 .. -12, z = 106.0)
+    { x: -35.8, y: 3.735, z: 106.0, rotY: 0, scale: 1.0 },
+    { x: -30.2, y: 3.735, z: 106.0, rotY: 0, scale: 1.0 },
+    { x: -24.6, y: 3.735, z: 106.0, rotY: 0, scale: 1.0 },
+    { x: -19.0, y: 3.735, z: 106.0, rotY: 0, scale: 1.0 },
+    { x: -13.6, y: 3.735, z: 106.0, rotY: 0, scale: 1.0 },
+    // Smart Access Gate & Face-Vending Lobby Ceiling Panels (x = -8.5)
+    { x: -8.5, y: 3.735, z: 102.6, rotY: Math.PI / 2, scale: 1.0 },
+    { x: -8.5, y: 3.735, z: 106.0, rotY: Math.PI / 2, scale: 1.0 },
+    { x: -8.5, y: 3.735, z: 109.4, rotY: Math.PI / 2, scale: 1.0 }
+  ]);
+  buildInstancedLightFixtures(
+    zoneGroups.dorm1_interior,
+    'heritage_wall_lantern.glb',
+    [
+      // Room 101 Washbasin Vanity Mirror Warm Sconce
+      { x: -28.2, y: 2.38, z: 93.45, rotY: 0, scale: 0.72 },
+      // Dorm 1 Corridor End & Water-Dispenser Warm Wall Sconces
+      { x: -38.85, y: 2.35, z: 106.0, rotY: Math.PI / 2, scale: 0.78 },
+      { x: -16.8, y: 2.38, z: 103.65, rotY: 0, scale: 0.74 }
+    ],
+    { localZOffset: 0.21 }
+  );
+  // Dorm 1 Exterior East Entrance Twin Brass Porch Lanterns
+  outdoorWallLanterns.push(
+    { x: -4.86, y: 2.85, z: 103.8, rotY: Math.PI / 2, scale: 0.95 },
+    { x: -4.86, y: 2.85, z: 108.2, rotY: Math.PI / 2, scale: 0.95 }
+  );
+  addVirtualLight(0xffdfa0, 1.2, 16, -3.8, 3.0, 106.0, 'night');
 
   // Player's 101 Door Plaque in Corridor
   const plaque101 = createSignMesh({
@@ -823,10 +882,25 @@ export function buildCampusWorld(scene) {
     sign.position.set(faceX + dirSign * 0.12, 5.15, d.z);
     sign.rotation.y = d.x < 0 ? Math.PI / 2 : -Math.PI / 2;
     scene.add(sign);
+
+    // Warm Heritage Brass Porch Lantern above every Dorm 2..12 Arched Entrance Portico!
+    outdoorWallLanterns.push({
+      x: faceX,
+      y: 3.72,
+      z: d.z,
+      rotY: d.x < 0 ? Math.PI / 2 : -Math.PI / 2,
+      scale: 0.92
+    });
   });
 
   // ==================== 5. VEHICLE PARKING AREA (CURVED BARREL-VAULT CANOPY & SLEEK SCOOTERS) ====================
   addBox(6.5, 0.08, 8.5, mats.curb, 9.5, 0.04, 102);
+  // Weatherproof LED Canopy Tube Lights under the Glass Barrel-Vault Vehicle Shed!
+  outdoorCeilingGrilles.push(
+    { x: 9.5, y: 2.48, z: 99.8, rotY: Math.PI / 2, scale: 0.95 },
+    { x: 9.5, y: 2.48, z: 104.2, rotY: Math.PI / 2, scale: 0.95 }
+  );
+  addVirtualLight(0xfff5d6, 1.1, 15, 9.5, 2.4, 102.0);
   const barrelVault = new THREE.Mesh(
     new THREE.CylinderGeometry(3.45, 3.45, 8.8, 22, 1, false, 0, Math.PI),
     mats.glass
@@ -1021,10 +1095,53 @@ export function buildCampusWorld(scene) {
   canteenSign.rotation.y = Math.PI / 2;
   scene.add(canteenSign);
 
-  // Warm interior canteen lighting (pooled via virtualLights)
-  [[-16, -6], [-16, 2], [-26, -6], [-26, 2]].forEach(([lx, lz]) => {
-    addVirtualLight(0xfff4d2, 1.0, 18, lx, 6.2, lz);
+  // Warm interior canteen lighting: 3D Bistro Dome Pendants over every Dining Table & Food Stall + High-Bay Ceiling Panels!
+  [[-16, -6], [-16, 2], [-25, -6], [-25, 2]].forEach(([lx, lz]) => {
+    addVirtualLight(0xfff4d2, 1.15, 20, lx, 5.8, lz);
   });
+  addVirtualLight(0xffecc4, 1.15, 18, -28.8, 3.3, -3.0);
+
+  // Architectural wood soffit beam above the 6 food service stalls so stall pendant lamps mount cleanly at y = 4.04!
+  addBox(1.55, 0.22, 20.6, mats.woodDark, -29.6, 4.15, -3.0);
+  buildInstancedLightFixtures(zoneGroups.canteen_interior, 'bistro_pendant_lamp.glb', [
+    // 8 Suspended Bistro Dome Pendants over Seated Dining Tables, Standing High-Tops & Central Aisle (ceiling y = 7.40)
+    { x: -16.5, y: 7.40 - 1.11, z: -8.5, scale: 1.25 },
+    { x: -16.5, y: 7.40 - 1.11, z: -2.5, scale: 1.25 },
+    { x: -16.5, y: 7.40 - 1.11, z: 3.0, scale: 1.25 },
+    { x: -22.5, y: 7.40 - 1.11, z: -8.5, scale: 1.25 },
+    { x: -22.5, y: 7.40 - 1.11, z: -2.5, scale: 1.25 },
+    { x: -22.5, y: 7.40 - 1.11, z: 3.5, scale: 1.25 },
+    { x: -12.8, y: 7.40 - 1.11, z: -6.2, scale: 1.18 },
+    { x: -12.8, y: 7.40 - 1.11, z: 2.4, scale: 1.18 },
+    // 6 Warm Food-Window Pendant Lamps suspended from the counter soffit (y = 4.04) directly over each dish tray!
+    { x: -29.35, y: 4.04 - 0.89, z: -10.5, scale: 1.0 },
+    { x: -29.35, y: 4.04 - 0.89, z: -7.5, scale: 1.0 },
+    { x: -29.35, y: 4.04 - 0.89, z: -4.5, scale: 1.0 },
+    { x: -29.35, y: 4.04 - 0.89, z: -1.5, scale: 1.0 },
+    { x: -29.35, y: 4.04 - 0.89, z: 1.5, scale: 1.0 },
+    { x: -29.35, y: 4.04 - 0.89, z: 4.5, scale: 1.0 }
+  ]);
+  buildInstancedLightFixtures(zoneGroups.canteen_interior, 'ceiling_grille_light.glb', [
+    { x: -15.0, y: 7.31, z: -5.8, rotY: 0, scale: 1.22 },
+    { x: -15.0, y: 7.31, z: 0.4, rotY: 0, scale: 1.22 },
+    { x: -24.5, y: 7.31, z: -5.8, rotY: 0, scale: 1.22 },
+    { x: -24.5, y: 7.31, z: 0.4, rotY: 0, scale: 1.22 }
+  ]);
+  buildInstancedLightFixtures(
+    zoneGroups.canteen_interior,
+    'heritage_wall_lantern.glb',
+    [
+      { x: -19.5, y: 2.85, z: -13.82, rotY: 0, scale: 0.88 },
+      { x: -19.5, y: 2.85, z: 7.82, rotY: Math.PI, scale: 0.88 }
+    ],
+    { localZOffset: 0.21 }
+  );
+  // Canteen Exterior East Entrance Twin Brass Lanterns
+  outdoorWallLanterns.push(
+    { x: -9.84, y: 3.12, z: -4.6, rotY: Math.PI / 2, scale: 0.96 },
+    { x: -9.84, y: 3.12, z: 0.6, rotY: Math.PI / 2, scale: 0.96 }
+  );
+  addVirtualLight(0xffdfa0, 1.15, 16, -8.5, 3.2, -2.0, 'night');
 
   // 6 Food Service Windows along x = -30.5 (z from -10.5 to +4.5)
   addBox(1.3, 1.05, 20.6, mats.woodFurniture, -30.4, 0.52, -3.0, scene, true); // Long counter
@@ -1237,6 +1354,10 @@ export function buildCampusWorld(scene) {
   }
   buildBridge(38, '一号桥 · 听雪拱桥');
   buildBridge(82, '二号桥 · 凌波拱桥');
+  // Warm lantern glow pools for the red winter bridge lanterns at dusk & night!
+  [[38, -12.2], [38, -25.8], [82, -12.2], [82, -25.8]].forEach(([bx, bz]) => {
+    addVirtualLight(0xff8c66, 1.05, 14, bx, 2.2, bz, 'night');
+  });
 
   // ==================== 7B. NEW CAMPUS LANDMARKS: 知新图书馆 & 暖冬便利店咖啡站 & 校园保安亭 ====================
   // 1) 山大知新中心图书馆 (North Riverbank Academic Plaza x = 60, z = -43.5, facing +Z toward river & bridges!)
@@ -1264,6 +1385,10 @@ export function buildCampusWorld(scene) {
   libSign.position.set(60.0, 3.6, -35.4);
   scene.add(libSign);
   addVirtualLight(0xffe7a8, 1.3, 24, 60.0, 5.0, -34.5);
+  outdoorWallLanterns.push(
+    { x: 55.2, y: 3.35, z: -36.8, rotY: 0, scale: 0.98 },
+    { x: 64.8, y: 3.35, z: -36.8, rotY: 0, scale: 0.98 }
+  );
 
   [libraryGroup, libSign].forEach((m) => {
     interactables.push({
@@ -1298,6 +1423,10 @@ export function buildCampusWorld(scene) {
   kioskSign.rotation.y = Math.PI;
   scene.add(kioskSign);
   addVirtualLight(0xffedd5, 1.15, 16, 14.5, 3.3, 7.6);
+  outdoorWallLanterns.push(
+    { x: 11.8, y: 2.95, z: 8.65, rotY: Math.PI, scale: 0.90 },
+    { x: 17.2, y: 2.95, z: 8.65, rotY: Math.PI, scale: 0.90 }
+  );
 
   [kioskGroup, kioskSign].forEach((m) => {
     interactables.push({
@@ -1317,6 +1446,8 @@ export function buildCampusWorld(scene) {
   });
   scene.add(boothGroup);
   addCollider(125.3, 128.7, 7.7, 10.7, 0, 3.4);
+  outdoorWallLanterns.push({ x: 127.0, y: 2.58, z: 7.68, rotY: Math.PI, scale: 0.85 });
+  addVirtualLight(0xffe8b0, 1.05, 14, 127.0, 2.8, 7.0, 'night');
 
   // ==================== 8. ZERO-CLIPPING EXPANDED PLAYGROUND & MULTI-SPORT ARENA (田径 + 足球 + 篮球 + 乒乓球 + 羽毛球) ====================
   // Stadium perimeter expanded to x in [21.8, 123.5], z in [9.5, 51.5] so 400m track & ball courts NEVER overlap!
@@ -1563,12 +1694,26 @@ export function buildCampusWorld(scene) {
     });
   });
 
-  // Evening Stadium Floodlights illuminating the ball courts at night (pooled via virtualLights)!
+  // 8 High-Mast Quad-LED Stadium Floodlight Towers (stadium_floodlight.glb) illuminating Soccer/Track & East Ball Courts!
   const courtFloodLights = [];
-  [[96, 13], [116, 13], [116, 48]].forEach(([fx, fz]) => {
-    addBox(0.22, 6.2, 0.22, mats.metal, fx, 3.1, fz);
-    addBox(0.9, 0.35, 0.35, mats.warmWindow, fx, 6.25, fz);
-    addVirtualLight(0xfff6d6, 2.2, 36, fx, 6.0, fz, 'flood');
+  const floodTowerSpecs = [
+    // 400m Track & Soccer Pitch 4-Corner Stadium Masts (outside track lanes x:28.5..87.5, z:14.8..43.8!)
+    { x: 24.2, y: 0, z: 11.4, rotY: Math.PI * 0.25 },
+    { x: 91.2, y: 0, z: 11.4, rotY: -Math.PI * 0.25 },
+    { x: 24.2, y: 0, z: 49.6, rotY: Math.PI * 0.75 },
+    { x: 91.2, y: 0, z: 49.6, rotY: -Math.PI * 0.75 },
+    // East Basketball, Ping-Pong & Badminton Plaza 4-Corner Masts
+    { x: 95.0, y: 0, z: 11.8, rotY: Math.PI * 0.22 },
+    { x: 121.8, y: 0, z: 11.8, rotY: -Math.PI * 0.25 },
+    { x: 95.0, y: 0, z: 49.4, rotY: Math.PI * 0.78 },
+    { x: 121.8, y: 0, z: 49.4, rotY: -Math.PI * 0.75 }
+  ];
+  buildInstancedLightFixtures(zoneGroups.outdoor, 'stadium_floodlight.glb', floodTowerSpecs, {
+    outdoorEmissiveBucket: outdoorEmissiveMats
+  });
+  floodTowerSpecs.forEach((ft) => {
+    addCollider(ft.x - 0.32, ft.x + 0.32, ft.z - 0.32, ft.z + 0.32, 0, 6.5);
+    addVirtualLight(0xfff7dc, 2.2, 38, ft.x, 6.1, ft.z, 'flood');
   });
 
   // ==================== 9. STRAIGHT END: 还在施工，请左转 ====================
@@ -1659,6 +1804,13 @@ export function buildCampusWorld(scene) {
   sciMainSign.position.set(139.2, 6.2, -44.1);
   sciMainSign.rotation.y = -Math.PI / 2;
   scene.add(sciMainSign);
+  // Science Building Roman Portico Exterior Wall Lanterns & Soffit Ceiling Lamp!
+  outdoorWallLanterns.push(
+    { x: 142.02, y: 3.35, z: -47.2, rotY: -Math.PI / 2, scale: 0.98 },
+    { x: 142.02, y: 3.35, z: -41.0, rotY: -Math.PI / 2, scale: 0.98 }
+  );
+  outdoorCeilingGrilles.push({ x: 140.8, y: 8.08, z: -44.1, rotY: Math.PI / 2, scale: 1.05 });
+  addVirtualLight(0xfff4d2, 1.2, 18, 140.5, 4.8, -44.1);
 
   // Stairwell Enclosure Walls (separating Stairwell z>-48.7 from Rooms x:150..169.8 z<-48.7)
   addBox(19.8, 20.2, 0.3, mats.roomWall, 159.9, 10.1, -48.7, scene, true);
@@ -1686,8 +1838,38 @@ export function buildCampusWorld(scene) {
     // Full Corridor & Rooms Floor Slab on EVERY floor 1F-5F! (x: 142.3..169.7, z: -82.4..-48.5)
     addBox(27.4, 0.28, 34.0, f === 4 ? mats.woodFloor : mats.stairFloor, 156.0, baseY - 0.14, -65.5);
 
-    // Lighting for Stairwell & Corridor on every floor (pooled via virtualLights)
-    addVirtualLight(0xffffff, 0.85, 20, 149, baseY + 3.2, -45);
+    // Lighting for Stairwell, Elevator Lobby & Corridor on EVERY floor 1F-5F (3D LED Grille Panels + Pooled Virtual Lights!)
+    addVirtualLight(0xffffff, 0.95, 20, 148.5, baseY + 3.3, -44.5);
+    addVirtualLight(0xf8fafc, 0.92, 20, 146.2, baseY + 3.3, -64.5);
+
+    const sciFloorZone = zoneGroups[`science_${floorNum}F`];
+    const sciCeilY = floorNum === 5 ? baseY + 3.98 : baseY + FLOOR_H - 0.28;
+    const sciGrilleList = [
+      // Elevator Foyer & Stairwell Landing Ceiling Panels
+      { x: 145.2, y: sciCeilY - 0.085, z: -43.6, rotY: 0, scale: 0.96 },
+      { x: 150.2, y: sciCeilY - 0.085, z: -43.6, rotY: 0, scale: 0.96 },
+      // 1F-5F Long Corridor Architectural LED Ceiling Strip Panels (x = 146.2)
+      { x: 146.2, y: sciCeilY - 0.085, z: -52.8, rotY: Math.PI / 2, scale: 0.96 },
+      { x: 146.2, y: sciCeilY - 0.085, z: -60.8, rotY: Math.PI / 2, scale: 0.96 },
+      { x: 146.2, y: sciCeilY - 0.085, z: -68.8, rotY: Math.PI / 2, scale: 0.96 },
+      { x: 146.2, y: sciCeilY - 0.085, z: -76.8, rotY: Math.PI / 2, scale: 0.96 }
+    ];
+    if (floorNum <= 4) {
+      // 2x3 Symmetrical Grid of Recessed LED Grille Panels inside 101 Study Hall, 201 Physics Lab, 301 Robotics Lab & 401 AI Server Room!
+      [155.2, 163.4].forEach((lx) => {
+        [-55.5, -65.5, -75.5].forEach((lz) => {
+          sciGrilleList.push({ x: lx, y: sciCeilY - 0.085, z: lz, rotY: 0, scale: 1.08 });
+        });
+      });
+      // Stairwell Switchback Half-Landing Wall Sconce
+      buildInstancedLightFixtures(
+        sciFloorZone,
+        'heritage_wall_lantern.glb',
+        [{ x: 164.62, y: baseY + 2.95, z: -43.85, rotY: -Math.PI / 2, scale: 0.78 }],
+        { localZOffset: 0.21 }
+      );
+    }
+    buildInstancedLightFixtures(sciFloorZone, 'ceiling_grille_light.glb', sciGrilleList);
 
     // 1F-5F Interactive Stainless-Steel Elevator (building_elevator.glb) on North Landing Wall (x = 144.9, z = -39.24, facing +Z South!)
     const sciElevGroup = new THREE.Group();
@@ -1796,7 +1978,8 @@ export function buildCampusWorld(scene) {
       addBox(0.28, 3.75, 4.8, mats.roomWall, 150.0, baseY + 1.88, -51.1, scene, true);
       addBox(0.28, 3.75, 25.4, mats.roomWall, 150.0, baseY + 1.88, -69.7, scene, true);
 
-      addVirtualLight(0xf8fafc, 1.0, 26, 160, baseY + 3.4, -64);
+      addVirtualLight(0xf8fafc, 1.05, 24, 160, baseY + 3.4, -58);
+      addVirtualLight(0xf8fafc, 0.95, 22, 160, baseY + 3.4, -73);
 
       const roomCode = `${floorNum}01`;
       const labPlaque = createSignMesh({
@@ -2048,7 +2231,20 @@ export function buildCampusWorld(scene) {
       maxDist: 3.6
     });
 
-    addVirtualLight(0xfffdf5, 1.15, 22, 160, Y5 + 3.6, zCenter);
+    addVirtualLight(0xfffdf5, 1.18, 22, 160, Y5 + 3.6, zCenter - 1.2);
+    addVirtualLight(0xfff9e6, 1.05, 18, 160, Y5 + 3.5, zMax - 2.0);
+    // 3x2 Grid of Classroom Double-Tube LED Grille Ceiling Lamps + 2 Left/Right Chalkboard Wash Lamps!
+    buildInstancedLightFixtures(zoneGroups.science_5F, 'ceiling_grille_light.glb', [
+      { x: 154.8, y: Y5 + 3.90, z: zMax - 5.8, rotY: 0, scale: 1.08 },
+      { x: 160.0, y: Y5 + 3.90, z: zMax - 5.8, rotY: 0, scale: 1.08 },
+      { x: 165.2, y: Y5 + 3.90, z: zMax - 5.8, rotY: 0, scale: 1.08 },
+      { x: 154.8, y: Y5 + 3.90, z: zMax - 11.2, rotY: 0, scale: 1.08 },
+      { x: 160.0, y: Y5 + 3.90, z: zMax - 11.2, rotY: 0, scale: 1.08 },
+      { x: 165.2, y: Y5 + 3.90, z: zMax - 11.2, rotY: 0, scale: 1.08 },
+      // Dedicated Chalkboard Ceiling Wash Lamps above Left (155.1) & Right (165.3) Chalkboards (clear of Center Projector 160.2!)
+      { x: 155.1, y: Y5 + 3.90, z: zMax - 1.25, rotY: 0, scale: 0.96 },
+      { x: 165.3, y: Y5 + 3.90, z: zMax - 1.25, rotY: 0, scale: 0.96 }
+    ]);
 
     // 2) Step in Front Door (facing +X East) -> PODIUM STAGE IS RIGHT AHEAD (进门就是讲台!)
     // Raised podium platform along South Front Wall (x in [153.6, 166.2], z in [zMax - 2.55, zMax - 0.30])
@@ -2229,7 +2425,9 @@ export function buildCampusWorld(scene) {
     addVirtualLight,
     interactables,
     mats,
-    textures
+    textures,
+    zoneGroups,
+    outdoorEmissiveMats
   });
 
   // Directional Campus Road Sign outside 理科楼 pointing ahead (-Z) to 山东大学图书馆!
@@ -2266,42 +2464,84 @@ export function buildCampusWorld(scene) {
   ];
   buildInstancedSnowPines(scene, treeCoords);
 
-  // Swan-Neck Curved Campus Streetlamps lining Dorm Avenue, Riverbank, Science Building & SDU Library Avenue!
+  // 39 Symmetrical Dual-Side Classical Cast-Iron Swan-Neck Streetlamps (campus_street_lamp.glb) + All Building Porch Lanterns!
   const lampSpecs = [
-    [-5.6, 95.5, Math.PI / 2],
-    [5.6, 82, -Math.PI / 2],
-    [-5.6, 62, Math.PI / 2],
-    [5.6, 42, -Math.PI / 2],
-    [-5.6, 20, Math.PI / 2],
-    [22, -5.6, 0],
-    [54, -5.6, 0],
-    [96, -5.6, 0],
-    [50.0, -33.2, 0],
-    [70.0, -33.2, 0],
-    [124.5, -18, Math.PI / 2],
-    [124.5, -44, Math.PI / 2],
-    [124.5, -72, Math.PI / 2],
-    [124.5, -102, Math.PI / 2],
-    [124.5, -130, Math.PI / 2]
+    // 1) Dormitory North-South Avenue — Both West (x = -5.6) & East (x = +5.6) Sidewalks!
+    [-5.6, 99.2, Math.PI / 2],
+    [5.6, 109.5, -Math.PI / 2],
+    [-5.6, 87.0, Math.PI / 2],
+    [5.6, 84.5, -Math.PI / 2],
+    [-5.6, 71.0, Math.PI / 2],
+    [5.6, 71.0, -Math.PI / 2],
+    [-5.6, 55.0, Math.PI / 2],
+    [5.6, 55.0, -Math.PI / 2],
+    [-5.6, 39.0, Math.PI / 2],
+    [5.6, 39.0, -Math.PI / 2],
+    [-5.6, 23.0, Math.PI / 2],
+    [5.6, 23.0, -Math.PI / 2],
+    [-5.6, 6.2, Math.PI / 2],
+    [5.6, 6.2, -Math.PI / 2],
+    // 2) East-West Main Road — Both North Riverbank (z = -5.6) & South Playground/Kiosk (z = +5.6) Sidewalks!
+    [22.0, -5.6, 0],
+    [44.0, -5.6, 0],
+    [60.0, -5.6, 0],
+    [76.0, -5.6, 0],
+    [106.0, -5.6, 0],
+    [19.5, 5.6, Math.PI],
+    [44.0, 5.6, Math.PI],
+    [74.0, 5.6, Math.PI],
+    [89.0, 5.6, Math.PI],
+    [114.2, 5.6, Math.PI],
+    // 3) North Riverbank Promenade & Twin Arch Bridge Approaches (z = -33.2)
+    [34.0, -33.2, 0],
+    [51.5, -33.2, 0],
+    [68.5, -33.2, 0],
+    [86.0, -33.2, 0],
+    // 4) Science Building & 4-Story SDU Library Grand Avenue — Both West (x = 124.5) & East (x = 135.5) Sidewalks!
+    [124.5, -15.0, Math.PI / 2],
+    [124.5, -35.0, Math.PI / 2],
+    [124.5, -61.0, Math.PI / 2],
+    [124.5, -86.0, Math.PI / 2],
+    [124.5, -108.0, Math.PI / 2],
+    [124.5, -134.0, Math.PI / 2],
+    [135.5, -16.0, -Math.PI / 2],
+    [135.5, -35.0, -Math.PI / 2],
+    [135.5, -62.0, -Math.PI / 2],
+    [135.5, -90.0, -Math.PI / 2],
+    [135.5, -112.0, -Math.PI / 2]
   ];
   const streetLamps = [];
+  buildInstancedLightFixtures(
+    zoneGroups.outdoor,
+    'campus_street_lamp.glb',
+    lampSpecs.map(([lx, lz, rotY]) => ({ x: lx, y: 0, z: lz, rotY })),
+    { localZOffset: 0.53, outdoorEmissiveBucket: outdoorEmissiveMats }
+  );
+  buildInstancedLightFixtures(zoneGroups.outdoor, 'heritage_wall_lantern.glb', outdoorWallLanterns, {
+    localZOffset: 0.21,
+    outdoorEmissiveBucket: outdoorEmissiveMats
+  });
+  buildInstancedLightFixtures(zoneGroups.outdoor, 'ceiling_grille_light.glb', outdoorCeilingGrilles);
+
   lampSpecs.forEach(([lx, lz, rotY]) => {
-    const lamp = createCampusStreetLamp();
-    lamp.position.set(lx, 0, lz);
-    lamp.rotation.y = rotY;
-    scene.add(lamp);
-    streetLamps.push(lamp);
     const sinR = Math.sin(rotY);
     const cosR = Math.cos(rotY);
-    addVirtualLight(0xffdfa0, 1.65, 18, lx + sinR * 1.15, 4.15, lz + cosR * 1.15, 'night');
+    addVirtualLight(0xffdfa0, 1.65, 19, lx + sinR * 1.05, 4.10, lz + cosR * 1.05, 'night');
   });
 
-  // Update the K=3 nearest PointLight pool based on player location & day/night lampPower
-  const topCandidates = [null, null, null];
-  const topScores = [Infinity, Infinity, Infinity];
+  // Update the K=4 nearest PointLight pool + modulate outdoor 3D lamp emissive glow smoothly from day -> sunset -> night!
+  const topCandidates = new Array(LIGHT_POOL_SIZE).fill(null);
+  const topScores = new Array(LIGHT_POOL_SIZE).fill(Infinity);
   function updateActiveLights(playerPos, lampPower) {
-    topCandidates[0] = topCandidates[1] = topCandidates[2] = null;
-    topScores[0] = topScores[1] = topScores[2] = Infinity;
+    const targetOutdoorGlow = 0.48 + lampPower * 1.42;
+    for (let m = 0; m < outdoorEmissiveMats.length; m++) {
+      outdoorEmissiveMats[m].emissiveIntensity = targetOutdoorGlow;
+    }
+
+    for (let k = 0; k < LIGHT_POOL_SIZE; k++) {
+      topCandidates[k] = null;
+      topScores[k] = Infinity;
+    }
 
     const px = playerPos.x;
     const py = playerPos.y + 1.5;
@@ -2311,11 +2551,11 @@ export function buildCampusWorld(scene) {
       const vl = virtualLights[i];
       let effInt = vl.baseIntensity;
       if (vl.mode === 'night') effInt = vl.baseIntensity * lampPower;
-      else if (vl.mode === 'flood') effInt = 0.12 + lampPower * vl.baseIntensity;
+      else if (vl.mode === 'flood') effInt = 0.16 + lampPower * vl.baseIntensity;
       if (effInt < 0.06) continue;
 
       const dy = vl.y - py;
-      if (Math.abs(dy) > 6.8) continue;
+      if (Math.abs(dy) > 7.2) continue;
 
       const dx = vl.x - px;
       const dz = vl.z - pz;
@@ -2323,17 +2563,15 @@ export function buildCampusWorld(scene) {
       const maxR = vl.distance + 12;
       if (d2 > maxR * maxR) continue;
 
-      if (d2 < topScores[2]) {
-        if (d2 < topScores[0]) {
-          topScores[2] = topScores[1]; topCandidates[2] = topCandidates[1];
-          topScores[1] = topScores[0]; topCandidates[1] = topCandidates[0];
-          topScores[0] = d2; topCandidates[0] = { vl, effInt };
-        } else if (d2 < topScores[1]) {
-          topScores[2] = topScores[1]; topCandidates[2] = topCandidates[1];
-          topScores[1] = d2; topCandidates[1] = { vl, effInt };
-        } else {
-          topScores[2] = d2; topCandidates[2] = { vl, effInt };
+      if (d2 < topScores[LIGHT_POOL_SIZE - 1]) {
+        let ins = LIGHT_POOL_SIZE - 1;
+        while (ins > 0 && d2 < topScores[ins - 1]) {
+          topScores[ins] = topScores[ins - 1];
+          topCandidates[ins] = topCandidates[ins - 1];
+          ins--;
         }
+        topScores[ins] = d2;
+        topCandidates[ins] = { vl, effInt };
       }
     }
 
@@ -2468,33 +2706,14 @@ export function buildCampusWorld(scene) {
 
   // ==================== 14. ZONE-AWARE STATIC GEOMETRY MERGER & O(1) INDOOR OCCLUSION CULLER ====================
   // Collapses ~2,200 static architectural/furniture draw calls into ~35 merged meshes and freezes world matrices!
-  const zoneGroups = {
-    outdoor: new THREE.Group(),
-    dorm1_interior: new THREE.Group(),
-    canteen_interior: new THREE.Group(),
-    science_1F: new THREE.Group(),
-    science_2F: new THREE.Group(),
-    science_3F: new THREE.Group(),
-    science_4F: new THREE.Group(),
-    science_5F: new THREE.Group(),
-    library_1F: new THREE.Group(),
-    library_2F: new THREE.Group(),
-    library_3F: new THREE.Group(),
-    library_4F: new THREE.Group()
-  };
-  Object.values(zoneGroups).forEach((zg) => {
-    zg.matrixAutoUpdate = false;
-    scene.add(zg);
-  });
-
   function classifyIndoorZone(wx, wy, wz) {
-    if (wx > -38.8 && wx < -12.3 && wz > 93.4 && wz < 108.2 && wy < 3.6) return 'dorm1_interior';
-    if (wx > -33.7 && wx < -10.5 && wz > -13.7 && wz < 7.7 && wy > 0.04 && wy < 4.5) return 'canteen_interior';
-    if (wx > 142.45 && wx < 169.55 && wz > -82.25 && wz < -39.15 && wy < 19.6) {
+    if (wx > -38.8 && wx < -5.1 && wz > 93.4 && wz < 111.4 && wy < 3.85) return 'dorm1_interior';
+    if (wx > -33.7 && wx < -10.3 && wz > -13.7 && wz < 7.7 && wy > 0.04 && wy < 7.55) return 'canteen_interior';
+    if (wx > 142.45 && wx < 169.55 && wz > -82.25 && wz < -39.15 && wy < 19.95) {
       const f = Math.min(5, Math.max(1, Math.floor((wy + 0.25) / FLOOR_H) + 1));
       return `science_${f}F`;
     }
-    if (wx > 144.45 && wx < 177.55 && wz > -151.55 && wz < -100.45 && wy < 16.4) {
+    if (wx > 144.45 && wx < 177.55 && wz > -151.55 && wz < -100.45 && wy < 16.65) {
       const f = Math.min(4, Math.max(1, Math.floor((wy + 0.25) / LIB_FLOOR_H) + 1));
       return `library_${f}F`;
     }
