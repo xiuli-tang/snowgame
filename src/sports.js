@@ -5,37 +5,32 @@ import { sound } from './audio.js';
 const GRAVITY = 9.81;
 
 /**
- * Interactive Playground Ball Sports System (Basketball, Ping-Pong, Badminton)
- * - Real 3D parabolic trajectories:
- *   1) Basketball: analytical + numerical projectile parabola p(t) = p0 + v0*t + 0.5*g*t^2 with backboard bank-shots & rim physics
- *   2) Ping-Pong: gravity + Magnus topspin/backspin force a_M = k_M * (omega x v) + ITTF table restitution & net tape checks
- *   3) Badminton: quadratic aerodynamic shuttlecock drag a = g - C_d * ||v|| * v ("high-speed launch -> steep parachute drop")
- * - Full WASD court movement freedom + clickable button control dock & keyboard shortcuts!
+ * High-Freedom Playground Ball Sports System (Basketball, Ping-Pong, Badminton)
+ * Upgrades:
+ *  1) Unobstructed Side HUD: compact left-side panel only shown during active sport (0 center-screen view blocking!).
+ *  2) True 3D Dotted Bead Trajectory (1-draw-call InstancedMesh spheres) instead of abstract 1px wire:
+ *     turns Emerald Green when your aimed 3D parabola will swish/bank into the hoop!
+ *  3) High Player Control: Mouse camera yaw/pitch directly steers shot direction & arc in real time + hold-Space power charge
+ *     or quick-tap shot + [E] driving layup; Mouse yaw continuously aims cross-court left/right in Ping-Pong & Badminton!
+ *  4) Human-Like Balanced Kinematic AI (3 selectable levels: 休闲陪练 / 旗鼓相当 [default] / 校队主力):
+ *     realistic reaction delay, footwork speed, short-ball & deep-ball coverage, and forced errors when pulled wide!
  */
 export function buildPlaygroundSports(scene, world, { player, showToast, onRewardCard, onPlaySoccer } = {}) {
   const courts = world.refs.sportsCourts;
   const bballMesh = world.refs.basketball;
 
-  // ==================== 1. LIVE 3D PARABOLIC ARC PREVIEW & LANDING RING ====================
-  const MAX_ARC_PTS = 72;
-  const arcPositions = new Float32Array(MAX_ARC_PTS * 3);
-  const arcGeo = new THREE.BufferGeometry();
-  arcGeo.setAttribute('position', new THREE.BufferAttribute(arcPositions, 3));
-  arcGeo.setDrawRange(0, 0);
-  const arcMat = new THREE.LineDashedMaterial({
-    color: 0xfde047,
-    dashSize: 0.28,
-    gapSize: 0.14,
-    transparent: true,
-    opacity: 0.9
-  });
-  const arcLine = new THREE.Line(arcGeo, arcMat);
-  arcLine.visible = false;
-  arcLine.frustumCulled = false;
-  scene.add(arcLine);
+  // ==================== 1. 3D GLOWING TRAJECTORY BEADS (1-DRAW-CALL INSTANCED SPHERES!) ====================
+  const NUM_BEADS = 26;
+  const beadGeo = new THREE.SphereGeometry(0.052, 8, 8);
+  const beadMat = new THREE.MeshBasicMaterial({ color: 0xfde047, transparent: true, opacity: 0.88 });
+  const arcBeads = new THREE.InstancedMesh(beadGeo, beadMat, NUM_BEADS);
+  arcBeads.visible = false;
+  arcBeads.frustumCulled = false;
+  scene.add(arcBeads);
+  const _beadDummy = new THREE.Object3D();
 
-  // Dynamic projectile flight trail ribbon
-  const TRAIL_LEN = 26;
+  // Dynamic projectile flight ribbon
+  const TRAIL_LEN = 20;
   const trailPts = Array.from({ length: TRAIL_LEN }, () => new THREE.Vector3());
   const trailArr = new Float32Array(TRAIL_LEN * 3);
   const trailGeo = new THREE.BufferGeometry();
@@ -43,40 +38,71 @@ export function buildPlaygroundSports(scene, world, { player, showToast, onRewar
   trailGeo.setDrawRange(0, 0);
   const trailLine = new THREE.Line(
     trailGeo,
-    new THREE.LineBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.85 })
+    new THREE.LineBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.82 })
   );
   trailLine.visible = false;
   trailLine.frustumCulled = false;
   scene.add(trailLine);
 
-  // Predicted landing / target ring on court or table
+  // Predicted landing / rim target ring
   const targetRing = new THREE.Mesh(
-    new THREE.RingGeometry(0.16, 0.24, 28),
+    new THREE.RingGeometry(0.16, 0.24, 24),
     new THREE.MeshBasicMaterial({ color: 0x4ade80, side: THREE.DoubleSide, transparent: true, opacity: 0.88 })
   );
   targetRing.rotation.x = -Math.PI / 2;
   targetRing.visible = false;
   scene.add(targetRing);
 
-  // ==================== 2. 3D PING-PONG BALL, SHUTTLECOCK, RACKETS & AI SPARRING PARTNERS ====================
-  // 40mm Orange ITTF Ping-Pong Ball
+  function hidePreviewBeads() {
+    arcBeads.visible = false;
+    targetRing.visible = false;
+  }
+
+  function updateParabolicBeads(points, ringPos = null, colorHex = 0xfde047, beadScale = 1.0) {
+    if (!points || points.length < 2) {
+      hidePreviewBeads();
+      return;
+    }
+    beadMat.color.setHex(colorHex);
+    const total = points.length;
+    for (let i = 0; i < NUM_BEADS; i++) {
+      const idx = Math.min(total - 1, Math.floor((i / (NUM_BEADS - 1)) * (total - 1)));
+      const p = points[idx];
+      const taper = (1.05 - (i / NUM_BEADS) * 0.45) * beadScale;
+      _beadDummy.position.copy(p);
+      _beadDummy.scale.setScalar(Math.max(0.25, taper));
+      _beadDummy.updateMatrix();
+      arcBeads.setMatrixAt(i, _beadDummy.matrix);
+    }
+    arcBeads.instanceMatrix.needsUpdate = true;
+    arcBeads.visible = true;
+
+    if (ringPos) {
+      targetRing.material.color.setHex(colorHex);
+      targetRing.position.copy(ringPos);
+      targetRing.visible = true;
+    } else {
+      targetRing.visible = false;
+    }
+  }
+
+  // ==================== 2. 3D BALLS, RACKETS & HUMAN-LIKE AI PARTNERS ====================
   const ppBall = new THREE.Mesh(
-    new THREE.SphereGeometry(0.036, 14, 14),
-    new THREE.MeshStandardMaterial({ color: 0xfbbf24, emissive: 0xf59e0b, emissiveIntensity: 0.25, roughness: 0.3 })
+    new THREE.SphereGeometry(0.036, 12, 12),
+    new THREE.MeshLambertMaterial({ color: 0xfbbf24, emissive: 0xf59e0b, emissiveIntensity: 0.25 })
   );
   ppBall.position.set(courts.pingpong.tableCenter.x, 0.82, courts.pingpong.tableCenter.z);
   ppBall.castShadow = true;
   scene.add(ppBall);
 
-  // 3D Feathered Badminton Shuttlecock (Cork hemisphere + flared white feather cone skirt)
   const shuttleGroup = new THREE.Group();
   const cork = new THREE.Mesh(
-    new THREE.SphereGeometry(0.026, 12, 10),
-    new THREE.MeshStandardMaterial({ color: 0xfef3c7, roughness: 0.4 })
+    new THREE.SphereGeometry(0.026, 10, 8),
+    new THREE.MeshLambertMaterial({ color: 0xfef3c7 })
   );
   const skirt = new THREE.Mesh(
-    new THREE.ConeGeometry(0.056, 0.095, 14, 1, true),
-    new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.5, side: THREE.DoubleSide })
+    new THREE.ConeGeometry(0.056, 0.095, 12, 1, true),
+    new THREE.MeshLambertMaterial({ color: 0xffffff, side: THREE.DoubleSide })
   );
   skirt.position.y = 0.052;
   skirt.rotation.x = Math.PI;
@@ -93,14 +119,14 @@ export function buildPlaygroundSports(scene, world, { player, showToast, onRewar
   function createPingPongPaddleMesh() {
     const g = new THREE.Group();
     const blade = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.09, 0.09, 0.014, 18),
-      new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.45 })
+      new THREE.CylinderGeometry(0.09, 0.09, 0.014, 14),
+      new THREE.MeshLambertMaterial({ color: 0xdc2626 })
     );
     blade.rotation.x = Math.PI / 2;
     blade.position.y = 0.14;
     const handle = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.016, 0.019, 0.11, 10),
-      new THREE.MeshStandardMaterial({ color: 0x92400e, roughness: 0.6 })
+      new THREE.CylinderGeometry(0.016, 0.019, 0.11, 8),
+      new THREE.MeshLambertMaterial({ color: 0x92400e })
     );
     handle.position.y = 0.04;
     g.add(blade, handle);
@@ -111,12 +137,12 @@ export function buildPlaygroundSports(scene, world, { player, showToast, onRewar
     const g = new THREE.Group();
     const shaft = new THREE.Mesh(
       new THREE.CylinderGeometry(0.006, 0.008, 0.38, 8),
-      new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.6, roughness: 0.3 })
+      new THREE.MeshLambertMaterial({ color: 0x1e293b })
     );
     shaft.position.y = 0.19;
     const hoop = new THREE.Mesh(
-      new THREE.TorusGeometry(0.115, 0.008, 8, 22),
-      new THREE.MeshStandardMaterial({ color: 0x38bdf8, metalness: 0.5, roughness: 0.3 })
+      new THREE.TorusGeometry(0.115, 0.008, 8, 18),
+      new THREE.MeshLambertMaterial({ color: 0x38bdf8 })
     );
     hoop.scale.set(0.82, 1.12, 1);
     hoop.position.y = 0.50;
@@ -130,31 +156,42 @@ export function buildPlaygroundSports(scene, world, { player, showToast, onRewar
     return g;
   }
 
-  // AI Ping-Pong Sparring Partner (Varsity Athlete!)
+  // Friendly 1v1 Basketball Partner (can contest lightly in 1v1 mode!)
+  const bbDefender = createPersonMesh({ model: 'summer_tee_male.glb', phaseOffset: 0.7 });
+  bbDefender.position.set(101.5, 0, 16.8);
+  bbDefender.visible = false;
+  const bbDefBubble = createSpeechBubbleSprite('🏀 来单挑！防你投篮！', '#fde047');
+  bbDefBubble.position.set(0, 1.94, 0);
+  bbDefBubble.visible = false;
+  bbDefender.add(bbDefBubble);
+  scene.add(bbDefender);
+
+  // AI Ping-Pong Partner
   const ppOpponent = createPersonMesh({ model: 'athlete_male.glb', phaseOffset: 0.4 });
   ppOpponent.position.copy(courts.pingpong.opponentPos);
-  ppOpponent.rotation.y = 0; // Facing +Z across table toward player!
-  const ppOppBubble = createSpeechBubbleSprite('🏓 来切磋两局旋球！', '#93c5fd');
-  ppOppBubble.position.set(0, 1.98, 0);
+  ppOpponent.rotation.y = 0;
+  const ppOppBubble = createSpeechBubbleSprite('🏓 来切磋旋球！', '#93c5fd');
+  ppOppBubble.position.set(0, 1.94, 0);
+  ppOppBubble.visible = false;
   ppOpponent.add(ppOppBubble);
   const ppOppPaddle = createPingPongPaddleMesh();
-  ppOppPaddle.position.set(-0.28, 0.96, 0.32);
+  ppOppPaddle.position.set(-0.26, 0.94, 0.28);
   ppOpponent.add(ppOppPaddle);
   scene.add(ppOpponent);
 
-  // AI Badminton Sparring Partner (Sporty Tracksuit Female!)
+  // AI Badminton Partner
   const bmOpponent = createPersonMesh({ model: 'sporty_female.glb', phaseOffset: 1.1 });
   bmOpponent.position.copy(courts.badminton.opponentPos);
-  bmOpponent.rotation.y = 0; // Facing +Z across net toward player!
-  const bmOppBubble = createSpeechBubbleSprite('🏸 来对拉高远球与扣杀！', '#6ee7b7');
+  bmOpponent.rotation.y = 0;
+  const bmOppBubble = createSpeechBubbleSprite('🏸 来拉高远与吊球！', '#6ee7b7');
   bmOppBubble.position.set(0, 1.92, 0);
+  bmOppBubble.visible = false;
   bmOpponent.add(bmOppBubble);
   const bmOppRacket = createBadmintonRacketMesh();
-  bmOppRacket.position.set(-0.30, 1.05, 0.32);
+  bmOppRacket.position.set(-0.28, 1.02, 0.28);
   bmOpponent.add(bmOppRacket);
   scene.add(bmOpponent);
 
-  // Player handheld 3D Ping-Pong Paddle & Badminton Racket (visible during active rallies!)
   const playerPaddle = createPingPongPaddleMesh();
   playerPaddle.visible = false;
   scene.add(playerPaddle);
@@ -163,21 +200,28 @@ export function buildPlaygroundSports(scene, world, { player, showToast, onRewar
   playerRacket.visible = false;
   scene.add(playerRacket);
 
-  // ==================== 3. SPORT STATE ====================
+  // ==================== 3. BALANCED HUMAN-LIKE AI PROFILES & SPORT STATE ====================
+  const AI_LEVELS = [
+    { id: 'casual', label: '🌱 陪练', reaction: 0.24, ppSpeed: 2.45, ppReach: 0.62, bmSpeed: 3.45, bmReach: 1.24, errBase: 0.14 },
+    { id: 'balanced', label: '⚖️ 适中', reaction: 0.15, ppSpeed: 3.15, ppReach: 0.72, bmSpeed: 4.25, bmReach: 1.38, errBase: 0.07 },
+    { id: 'pro', label: '🔥 高手', reaction: 0.08, ppSpeed: 3.95, ppReach: 0.82, bmSpeed: 5.05, bmReach: 1.52, errBase: 0.03 }
+  ];
+
   const sportState = {
-    mode: null, // null | 'basketball' | 'pingpong' | 'badminton'
-    inPlayground: false,
-    aimDir: 0, // -1 = Left, 0 = Center, +1 = Right
+    mode: null,
+    aiLevelIdx: 1, // Default: ⚖️ 适中 (fair, human-like, outplay with angles & drop/smash combos!)
+    aimBias: 0, // Optional manual bias (-1..+1) combined with live mouse yaw!
     swingTimer: 0,
 
-    // Basketball state
     bball: {
       hasBall: true,
-      angleDeg: 52,
-      powerPct: 100, // 80..120% (100% = exact analytical swish speed!)
+      vsDefender: false,
+      angleOffsetDeg: 0, // Fine-tune offset on top of live mouse pitch!
+      powerPct: 100,
       charging: false,
-      chargePhase: 0,
+      chargeDir: 1,
       inFlight: false,
+      willSwishPreview: false,
       pos: new THREE.Vector3(),
       vel: new THREE.Vector3(),
       scoredThisShot: false,
@@ -186,28 +230,27 @@ export function buildPlaygroundSports(scene, world, { player, showToast, onRewar
       streak: 0,
       attempts: 0,
       dribblePhase: 0,
-      lastV0: 8.5,
-      lastApex: 4.1
+      lastStatus: '鼠标瞄准篮筐 · 按 Space 投篮'
     },
 
-    // Ping-Pong state
     pp: {
       inPlay: false,
       waitingServe: true,
-      lastHitter: 'ai', // 'player' | 'ai'
+      lastHitter: 'ai',
       bouncesOnSide: 0,
       pos: new THREE.Vector3(),
       vel: new THREE.Vector3(),
-      spin: new THREE.Vector3(), // rad/s angular velocity vector for Magnus force!
+      spin: new THREE.Vector3(),
       playerScore: 0,
       aiScore: 0,
       rally: 0,
+      aiReactionTimer: 0,
+      aiPredX: courts.pingpong.tableCenter.x,
       queuedShot: null,
       queueTimer: 0,
-      lastShotDesc: '待发球'
+      lastShotDesc: '按 Space 发球（鼠标左右转向控落点）'
     },
 
-    // Badminton state
     bm: {
       inPlay: false,
       waitingServe: true,
@@ -217,13 +260,26 @@ export function buildPlaygroundSports(scene, world, { player, showToast, onRewar
       playerScore: 0,
       aiScore: 0,
       rally: 0,
+      aiReactionTimer: 0,
+      aiTargetX: courts.badminton.courtCenter.x,
+      aiTargetZ: courts.badminton.courtCenter.z - 3.8,
       playerJumpY: 0,
       playerJumpVel: 0,
       queuedShot: null,
       queueTimer: 0,
-      lastShotDesc: '待发球'
+      lastShotDesc: '按 Space 发球（鼠标转向指哪打哪）'
     }
   };
+
+  // Continuous player horizontal aim in [-1, +1] driven naturally by Mouse Camera Yaw + optional Z/X/C bias!
+  function getLiveAimRatio() {
+    // Facing North (-Z) is yaw ≈ 0; looking Left (West -X) makes -sin(yaw) < 0; looking Right (+X) makes -sin(yaw) > 0!
+    const mouseRatio = THREE.MathUtils.clamp(-Math.sin(player.yaw) * 2.35, -0.95, 0.95);
+    if (sportState.aimBias !== 0) {
+      return THREE.MathUtils.clamp(sportState.aimBias * 0.72 + mouseRatio * 0.35, -1, 1);
+    }
+    return mouseRatio;
+  }
 
   let trailCount = 0;
   function pushTrail(pt, colorHex) {
@@ -251,70 +307,113 @@ export function buildPlaygroundSports(scene, world, { player, showToast, onRewar
     trailLine.visible = false;
   }
 
-  // ==================== 4. ANALYTICAL & AERODYNAMIC PARABOLA SOLVERS ====================
-  function computeBasketballLaunchVelocity(releasePos, angleDeg, powerPct = 100) {
+  // ==================== 4. PLAYER-AIMED 3D BASKETBALL PARABOLA SOLVER ====================
+  function getBasketballAimAndVelocity(releasePos) {
     const rim = courts.basketball.hoopRim;
-    const dx = rim.x - releasePos.x;
-    const dz = rim.z - releasePos.z;
-    const d = Math.max(0.8, Math.hypot(dx, dz));
+    const toRimX = rim.x - releasePos.x;
+    const toRimZ = rim.z - releasePos.z;
+    const distToRim = Math.max(0.85, Math.hypot(toRimX, toRimZ));
+    const rimYaw = Math.atan2(-toRimX, -toRimZ);
+
+    // Blend player's actual camera yaw with subtle 30% rim assist when aimed within 15° of hoop!
+    let yawDiff = ((player.yaw - rimYaw + Math.PI) % (Math.PI * 2)) - Math.PI;
+    if (yawDiff < -Math.PI) yawDiff += Math.PI * 2;
+    const assist = Math.abs(yawDiff) < 0.28 ? 0.34 : 0.0;
+    const shotYaw = player.yaw - yawDiff * assist;
+
+    const dirX = -Math.sin(shotYaw);
+    const dirZ = -Math.cos(shotYaw);
+
+    // Launch elevation angle driven directly by camera pitch (looking up raises arc!) + R/T fine offset
+    const baseArc = THREE.MathUtils.clamp(51 + player.pitch * 32 + sportState.bball.angleOffsetDeg, 38, 67);
     const dy = rim.y - releasePos.y;
-
-    // Ensure launch angle exceeds elevation angle to rim by at least 8 deg
-    const minDeg = THREE.MathUtils.radToDeg(Math.atan2(Math.max(0, dy + 0.35), d)) + 8;
-    const theta = THREE.MathUtils.degToRad(Math.max(angleDeg, minDeg));
+    const minDeg = THREE.MathUtils.radToDeg(Math.atan2(Math.max(0, dy + 0.3), distToRim)) + 7;
+    const theta = THREE.MathUtils.degToRad(Math.max(baseArc, minDeg));
     const cosT = Math.cos(theta);
-    const denom = 2 * cosT * cosT * Math.max(0.25, d * Math.tan(theta) - dy);
-    const vIdeal = Math.sqrt((GRAVITY * d * d) / denom);
-    const vActual = vIdeal * (powerPct / 100);
+    const denom = 2 * cosT * cosT * Math.max(0.25, distToRim * Math.tan(theta) - dy);
+    const vIdeal = Math.sqrt((GRAVITY * distToRim * distToRim) / denom);
+    const vActual = vIdeal * (sportState.bball.powerPct / 100);
 
-    const ux = dx / d;
-    const uz = dz / d;
-    return new THREE.Vector3(
-      ux * vActual * cosT,
-      vActual * Math.sin(theta),
-      uz * vActual * cosT
-    );
+    return {
+      vel: new THREE.Vector3(dirX * vActual * cosT, vActual * Math.sin(theta), dirZ * vActual * cosT),
+      angleDeg: Math.round(THREE.MathUtils.radToDeg(theta)),
+      distToRim
+    };
   }
 
-  function updateParabolicPreviewArc(points, ringPos = null, arcColor = 0xfde047) {
-    const n = Math.min(MAX_ARC_PTS, points.length);
-    for (let i = 0; i < n; i++) {
-      arcPositions[i * 3] = points[i].x;
-      arcPositions[i * 3 + 1] = points[i].y;
-      arcPositions[i * 3 + 2] = points[i].z;
-    }
-    arcGeo.attributes.position.needsUpdate = true;
-    arcGeo.setDrawRange(0, n);
-    arcMat.color.setHex(arcColor);
-    arcLine.computeLineDistances();
-    arcLine.visible = n >= 2;
+  // Simulate exact 3D flight including backboard bank-shot to tell player if current aim is a SWISH/MAKE (Green Beads!)
+  function simulateBasketballPreview(releasePos, v0) {
+    const rim = courts.basketball.hoopRim;
+    const bbZ = courts.basketball.backboardZ;
+    const pts = [releasePos.clone()];
+    const p = releasePos.clone();
+    const v = v0.clone();
+    const dtStep = 0.032;
+    let willScore = false;
+    let ringPos = null;
 
-    if (ringPos) {
-      targetRing.position.copy(ringPos);
-      targetRing.visible = true;
-    } else {
-      targetRing.visible = false;
+    for (let i = 0; i < 54; i++) {
+      const prevY = p.y;
+      const prevZ = p.z;
+      v.y -= GRAVITY * dtStep;
+      p.addScaledVector(v, dtStep);
+
+      if (
+        prevZ > bbZ + 0.12 &&
+        p.z <= bbZ + 0.12 &&
+        Math.abs(p.x - rim.x) <= 0.90 &&
+        p.y >= 2.88 &&
+        p.y <= 3.96
+      ) {
+        p.z = bbZ + 0.13;
+        v.z = Math.abs(v.z) * 0.62;
+        v.x *= 0.72;
+      }
+
+      if (prevY >= rim.y && p.y < rim.y && v.y < 0) {
+        const err = Math.hypot(p.x - rim.x, p.z - rim.z);
+        ringPos = new THREE.Vector3(p.x, rim.y + 0.01, p.z);
+        if (err <= 0.235) {
+          willScore = true;
+        }
+      }
+
+      pts.push(p.clone());
+      if (p.y <= 0.14 && v.y < 0) {
+        if (!ringPos) ringPos = new THREE.Vector3(p.x, 0.04, p.z);
+        break;
+      }
     }
+    return { pts, willScore, ringPos };
   }
 
-  // ==================== 5. UI CONTROL DOCK BINDING ====================
+  // ==================== 5. COMPACT SIDE HUD (ZERO VIEW OBSTRUCTION!) ====================
   const elDock = document.getElementById('sports-control-dock');
   const elTitle = document.getElementById('sports-dock-title');
   const elScore = document.getElementById('sports-dock-score');
   const elTelemetry = document.getElementById('sports-dock-telemetry');
   const elButtons = document.getElementById('sports-dock-buttons');
 
+  function cycleAiDifficulty() {
+    sportState.aiLevelIdx = (sportState.aiLevelIdx + 1) % AI_LEVELS.length;
+    renderDockButtons();
+    updateDockHeader();
+  }
+
   function renderDockButtons() {
     if (!elDock || !elButtons) return;
-    if (!sportState.mode && !sportState.inPlayground) {
+    if (!sportState.mode) {
       elDock.classList.add('hidden');
-      arcLine.visible = false;
-      targetRing.visible = false;
+      hidePreviewBeads();
       playerPaddle.visible = false;
       playerRacket.visible = false;
+      bbDefender.visible = false;
+      ppOppBubble.visible = false;
+      bmOppBubble.visible = false;
       clearTrail();
       return;
     }
+
     elDock.classList.remove('hidden');
     elButtons.innerHTML = '';
 
@@ -332,103 +431,104 @@ export function buildPlaygroundSports(scene, world, { player, showToast, onRewar
       return b;
     };
 
-    if (!sportState.mode && sportState.inPlayground) {
-      // Standby Playground Free-Sport Selector Bar!
-      addBtn('🏀 打篮球 (抛物线投篮)', 'primary-shot', () => enterSport('basketball'));
-      addBtn('🏓 打乒乓球 (旋球对打)', 'accent-shot', () => enterSport('pingpong'));
-      addBtn('🏸 打羽毛球 (阻尼扣杀)', 'accent-shot', () => enterSport('badminton'));
-      if (typeof onPlaySoccer === 'function') {
-        addBtn('⚽ 绿茵抽射足球', '', () => onPlaySoccer());
-      }
-      updateDockHeader();
-      return;
-    }
-
-    // Quick sport switcher pills right on top/left!
-    addBtn('🏀 篮球', sportState.mode === 'basketball' ? 'active-mode' : 'switch-pill', () => enterSport('basketball'));
-    addBtn('🏓 乒乓球', sportState.mode === 'pingpong' ? 'active-mode' : 'switch-pill', () => enterSport('pingpong'));
-    addBtn('🏸 羽毛球', sportState.mode === 'badminton' ? 'active-mode' : 'switch-pill', () => enterSport('badminton'));
-
-    if (sportState.mode === 'basketball') {
-      addBtn('📐 仰角 - (R)', '', () => adjustBasketballAngle(-3));
-      addBtn('📐 仰角 + (T)', '', () => adjustBasketballAngle(+3));
-      addBtn('⚡ 力度 -', '', () => adjustBasketballPower(-4));
-      addBtn('⚡ 力度 +', '', () => adjustBasketballPower(+4));
-      addBtn('🎯 精准投篮 (Space)', 'primary-shot', () => shootBasketball(true));
-      addBtn('🎲 换位三分点', '', () => movePlayerToThreePointSpot());
-    } else if (sportState.mode === 'pingpong') {
-      addBtn('◀ 左线', sportState.aimDir === -1 ? 'aim-selected' : '', () => setAimDir(-1));
-      addBtn('● 中路', sportState.aimDir === 0 ? 'aim-selected' : '', () => setAimDir(0));
-      addBtn('右线 ▶', sportState.aimDir === 1 ? 'aim-selected' : '', () => setAimDir(1));
-      addBtn('🏓 发球 (Space)', 'primary-shot', () => playerHitPingPong('serve'));
-      addBtn('⚡ 上旋快抽 (J)', 'accent-shot', () => playerHitPingPong('topspin'));
-      addBtn('🌀 下旋削吊 (K)', '', () => playerHitPingPong('chop'));
-      addBtn('💥 大力扣杀 (L)', 'smash-shot', () => playerHitPingPong('smash'));
-    } else if (sportState.mode === 'badminton') {
-      addBtn('◀ 左场', sportState.aimDir === -1 ? 'aim-selected' : '', () => setAimDir(-1));
-      addBtn('● 中场', sportState.aimDir === 0 ? 'aim-selected' : '', () => setAimDir(0));
-      addBtn('右场 ▶', sportState.aimDir === 1 ? 'aim-selected' : '', () => setAimDir(1));
-      addBtn('🏸 发高远球 (Space)', 'primary-shot', () => playerHitBadminton('serve'));
-      addBtn('🌈 高远球 (J)', 'accent-shot', () => playerHitBadminton('clear'));
-      addBtn('🪶 网前吊球 (K)', '', () => playerHitBadminton('drop'));
-      addBtn('💥 跳起扣杀 (L)', 'smash-shot', () => playerHitBadminton('smash'));
-    }
-
+    addBtn('🏀', sportState.mode === 'basketball' ? 'active-mode' : 'switch-pill', () => enterSport('basketball'));
+    addBtn('🏓', sportState.mode === 'pingpong' ? 'active-mode' : 'switch-pill', () => enterSport('pingpong'));
+    addBtn('🏸', sportState.mode === 'badminton' ? 'active-mode' : 'switch-pill', () => enterSport('badminton'));
     if (typeof onPlaySoccer === 'function') {
-      addBtn('⚽ 足球', 'switch-pill', () => {
+      addBtn('⚽', 'switch-pill', () => {
         exitSport(true);
         onPlaySoccer();
       });
     }
-    addBtn('🚪 退出专项 (Q)', 'exit-sport', () => exitSport());
+    addBtn('✕ 退出(Q)', 'exit-sport', () => exitSport());
+
+    if (sportState.mode === 'basketball') {
+      addBtn('🎯 投篮(Space/左键)', 'primary-shot', () => shootBasketball());
+      addBtn('🏃 上篮(E)', 'accent-shot', () => performDrivingLayup());
+      addBtn('力度-', '', () => adjustBasketballPower(-3));
+      addBtn('力度+', '', () => adjustBasketballPower(+3));
+      addBtn(sportState.bball.vsDefender ? '🤝 1v1对抗中' : '👤 单人练投', '', () => {
+        sportState.bball.vsDefender = !sportState.bball.vsDefender;
+        bbDefender.visible = sportState.bball.vsDefender;
+        bbDefBubble.visible = sportState.bball.vsDefender;
+        renderDockButtons();
+      });
+      addBtn('🎲 三分点', '', () => movePlayerToThreePointSpot());
+    } else if (sportState.mode === 'pingpong') {
+      const aiLv = AI_LEVELS[sportState.aiLevelIdx];
+      addBtn(`对手:${aiLv.label}`, '', cycleAiDifficulty);
+      addBtn('🏓 发球(Space)', 'primary-shot', () => playerHitPingPong('serve'));
+      addBtn('⚡ 快抽(J/左键)', 'accent-shot', () => playerHitPingPong('topspin'));
+      addBtn('🌀 削短(K)', '', () => playerHitPingPong('chop'));
+      addBtn('💥 扣杀(L)', 'smash-shot', () => playerHitPingPong('smash'));
+    } else if (sportState.mode === 'badminton') {
+      const aiLv = AI_LEVELS[sportState.aiLevelIdx];
+      addBtn(`对手:${aiLv.label}`, '', cycleAiDifficulty);
+      addBtn('🏸 发球(Space)', 'primary-shot', () => playerHitBadminton('serve'));
+      addBtn('🌈 高远(J/左键)', 'accent-shot', () => playerHitBadminton('clear'));
+      addBtn('🪶 吊网前(K)', '', () => playerHitBadminton('drop'));
+      addBtn('💥 跳杀(L)', 'smash-shot', () => playerHitBadminton('smash'));
+    }
   }
 
   function updateDockHeader() {
-    if (!elDock) return;
-    if (!sportState.mode) {
-      if (sportState.inPlayground) {
-        elTitle.textContent = '🏟️ 综合操场自由运动台 · 点击按钮随时开打';
-        elScore.textContent = `篮球 ${sportState.bball.score}分 · 乒乓 ${sportState.pp.playerScore}胜 · 羽球 ${sportState.bm.playerScore}胜`;
-        elTelemetry.textContent = '自由走上球场或直接点击下方按钮，切换【篮球抛物线投篮 / 乒乓球马格努斯旋球 / 羽毛球气动阻尼对拉 / 绿茵足球】！';
-      }
-      return;
-    }
+    if (!elDock || !sportState.mode) return;
     if (sportState.mode === 'basketball') {
-      const rim = courts.basketball.hoopRim;
-      const dist = Math.hypot(player.pos.x - rim.x, player.pos.z - rim.z);
-      const ptsType = dist >= 5.68 ? '三分线外 3分' : '两分区域 2分';
-      elTitle.textContent = '🏀 篮球自由投篮 · 真实抛物线弹道构造';
-      elScore.textContent = `得分 ${sportState.bball.score} · 连中 ${sportState.bball.streak}🔥`;
-      elTelemetry.textContent = `距篮筐 ${dist.toFixed(1)}m [${ptsType}] · 仰角 θ=${sportState.bball.angleDeg}° · 初速 v₀=${sportState.bball.lastV0.toFixed(1)}m/s · 弧顶 H=${sportState.bball.lastApex.toFixed(2)}m · 力度 ${sportState.bball.powerPct}%（WASD 全场自由运球）`;
+      const b = sportState.bball;
+      elTitle.textContent = '🏀 篮球自由投篮';
+      elScore.textContent = `${b.score}分 · ${b.streak}连中`;
+      const lockHint = b.willSwishPreview ? '🟢 绿线锁定入筐！' : '🟡 移鼠对准篮筐/篮板';
+      elTelemetry.textContent = `${lockHint} · 力度 ${Math.round(b.powerPct)}%（按住Space蓄力 / WASD运球）`;
     } else if (sportState.mode === 'pingpong') {
-      const aimTxt = sportState.aimDir < 0 ? '左斜线' : sportState.aimDir > 0 ? '右斜线' : '中路';
-      const queueTxt = sportState.pp.queuedShot ? ' · [已预输入挥拍⚡]' : '';
-      elTitle.textContent = '🏓 乒乓球马格努斯旋球对打';
-      elScore.textContent = `1号 ${sportState.pp.playerScore} : ${sportState.pp.aiScore} 校队学长 · 回合 ${sportState.pp.rally}`;
-      elTelemetry.textContent = `线路：${aimTxt} · 状态：${sportState.pp.waitingServe ? '点击【发球】或按 Space 开球' : sportState.pp.lastShotDesc}${queueTxt}（WASD 自由移动接球）`;
+      const pp = sportState.pp;
+      elTitle.textContent = `🏓 乒乓球 (${AI_LEVELS[sportState.aiLevelIdx].label})`;
+      elScore.textContent = `${pp.playerScore} : ${pp.aiScore}`;
+      elTelemetry.textContent = pp.waitingServe ? 'Space发球 · 鼠标左右看控变线' : `${pp.lastShotDesc} · ${pp.rally}拍`;
     } else if (sportState.mode === 'badminton') {
-      const aimTxt = sportState.aimDir < 0 ? '左半场' : sportState.aimDir > 0 ? '右半场' : '中场';
-      const queueTxt = sportState.bm.queuedShot ? ' · [已预输入挥拍⚡]' : '';
-      elTitle.textContent = '🏸 羽毛球气动阻尼抛物线对拉';
-      elScore.textContent = `1号 ${sportState.bm.playerScore} : ${sportState.bm.aiScore} 羽球学姐 · 对拉 ${sportState.bm.rally}拍`;
-      elTelemetry.textContent = `落点：${aimTxt} · 状态：${sportState.bm.waitingServe ? '点击【发高远球】或按 Space 开球' : sportState.bm.lastShotDesc}${queueTxt}（WASD 全场自由跑位）`;
+      const bm = sportState.bm;
+      elTitle.textContent = `🏸 羽毛球 (${AI_LEVELS[sportState.aiLevelIdx].label})`;
+      elScore.textContent = `${bm.playerScore} : ${bm.aiScore}`;
+      elTelemetry.textContent = bm.waitingServe ? 'Space发球 · WASD跑位+鼠标控落点' : `${bm.lastShotDesc} · ${bm.rally}拍`;
     }
   }
 
-  function setAimDir(dir) {
-    sportState.aimDir = dir;
-    renderDockButtons();
-    updateDockHeader();
-  }
+  // Allow Left-Click on canvas while in active sport to shoot / swing naturally!
+  window.addEventListener('mousedown', (e) => {
+    if (!sportState.mode || e.button !== 0) return;
+    if (e.target && e.target.tagName !== 'CANVAS') return;
+    if (sportState.mode === 'basketball') {
+      sportState.bball.charging = true;
+    } else if (sportState.mode === 'pingpong') {
+      playerHitPingPong(sportState.pp.waitingServe ? 'serve' : 'topspin');
+    } else if (sportState.mode === 'badminton') {
+      playerHitBadminton(sportState.bm.waitingServe ? 'serve' : 'clear');
+    }
+  });
+  window.addEventListener('mouseup', (e) => {
+    if (sportState.mode === 'basketball' && e.button === 0 && sportState.bball.charging) {
+      sportState.bball.charging = false;
+      shootBasketball();
+    }
+  });
+  window.addEventListener('keyup', (e) => {
+    if (sportState.mode === 'basketball' && e.code === 'Space' && sportState.bball.charging) {
+      sportState.bball.charging = false;
+      shootBasketball();
+    }
+  });
 
-  // ==================== 6. ENTER / EXIT & SPORT ACTIONS ====================
+  // ==================== 6. ENTER / EXIT & ACTIONS ====================
   function enterSport(mode) {
     sportState.mode = mode;
+    sportState.aimBias = 0;
     sportState.swingTimer = 0;
     sportState.pp.queuedShot = null;
     sportState.bm.queuedShot = null;
     playerPaddle.visible = mode === 'pingpong';
     playerRacket.visible = mode === 'badminton';
+    bbDefender.visible = mode === 'basketball' && sportState.bball.vsDefender;
+    ppOppBubble.visible = mode === 'pingpong';
+    bmOppBubble.visible = mode === 'badminton';
     clearTrail();
 
     if (mode === 'basketball') {
@@ -437,29 +537,27 @@ export function buildPlaygroundSports(scene, world, { player, showToast, onRewar
         player.pos.copy(c.defaultPlayerPos);
       }
       player.yaw = Math.atan2(-(c.hoopRim.x - player.pos.x), -(c.hoopRim.z - player.pos.z));
-      player.pitch = 0.08;
+      player.pitch = 0.04;
       sportState.bball.hasBall = true;
       sportState.bball.inFlight = false;
+      sportState.bball.charging = false;
       sportState.bball.powerPct = 100;
-      showToast('🏀 已进入篮球自由运动！WASD 全场自由运球跑位，按钮或 R/T/Space 控制抛物线仰角与投篮！', 'success');
     } else if (mode === 'pingpong') {
       const c = courts.pingpong;
       player.pos.copy(c.defaultPlayerPos);
-      player.yaw = 0; // Look North (-Z) across ping-pong table!
-      player.pitch = -0.20;
+      player.yaw = 0;
+      player.pitch = -0.18;
       sportState.pp.inPlay = false;
       sportState.pp.waitingServe = true;
       ppBall.position.set(player.pos.x, 1.02, c.tableCenter.z + 1.32);
-      showToast('🏓 已进入乒乓球对打！点击按钮或按 Space发球，J上旋快抽 / K下旋削吊 / L扣杀！', 'success');
     } else if (mode === 'badminton') {
       const c = courts.badminton;
       player.pos.copy(c.defaultPlayerPos);
-      player.yaw = 0; // Look North (-Z) across badminton net!
+      player.yaw = 0;
       player.pitch = -0.04;
       sportState.bm.inPlay = false;
       sportState.bm.waitingServe = true;
       shuttleGroup.position.set(player.pos.x + 0.25, 1.15, player.pos.z - 0.45);
-      showToast('🏸 已进入羽毛球对拉！WASD 全半场自由跑位，Space发球，J高远球 / K网前吊球 / L跳起扣杀！', 'success');
     }
 
     renderDockButtons();
@@ -470,39 +568,39 @@ export function buildPlaygroundSports(scene, world, { player, showToast, onRewar
     if (!sportState.mode) return;
     sportState.mode = null;
     sportState.bball.inFlight = false;
+    sportState.bball.charging = false;
     sportState.pp.inPlay = false;
-    sportState.pp.queuedShot = null;
     sportState.bm.inPlay = false;
-    sportState.bm.queuedShot = null;
     playerPaddle.visible = false;
     playerRacket.visible = false;
-    arcLine.visible = false;
-    targetRing.visible = false;
+    bbDefender.visible = false;
+    ppOppBubble.visible = false;
+    bmOppBubble.visible = false;
+    hidePreviewBeads();
     clearTrail();
     bballMesh.position.set(101.5, 0.16, 19.6);
     renderDockButtons();
     if (!silent) {
-      showToast('🏃 已退出球类专项控制，继续自由探索校园！', 'info');
+      showToast('🏃 已退出球场模式', 'info');
     }
   }
 
-  // -------------------- Basketball Controls --------------------
   function adjustBasketballAngle(delta) {
-    sportState.bball.angleDeg = THREE.MathUtils.clamp(sportState.bball.angleDeg + delta, 40, 68);
+    sportState.bball.angleOffsetDeg = THREE.MathUtils.clamp(sportState.bball.angleOffsetDeg + delta, -14, 16);
     updateDockHeader();
   }
 
   function adjustBasketballPower(delta) {
-    sportState.bball.powerPct = THREE.MathUtils.clamp(sportState.bball.powerPct + delta, 80, 120);
+    sportState.bball.powerPct = THREE.MathUtils.clamp(sportState.bball.powerPct + delta, 78, 122);
     updateDockHeader();
   }
 
   function movePlayerToThreePointSpot() {
     const spots = [
-      new THREE.Vector3(101.5, 0, 20.6), // Top of the key 3-pt (6.25m)
-      new THREE.Vector3(96.6, 0, 18.2),  // Left 45-deg wing 3-pt
-      new THREE.Vector3(106.4, 0, 18.2), // Right 45-deg wing 3-pt
-      new THREE.Vector3(101.5, 0, 18.6)  // Free-throw line
+      new THREE.Vector3(101.5, 0, 20.6),
+      new THREE.Vector3(96.6, 0, 18.2),
+      new THREE.Vector3(106.4, 0, 18.2),
+      new THREE.Vector3(101.5, 0, 18.4)
     ];
     const pick = spots[Math.floor(Math.random() * spots.length)];
     player.pos.copy(pick);
@@ -516,51 +614,90 @@ export function buildPlaygroundSports(scene, world, { player, showToast, onRewar
   }
 
   function getBasketballReleasePos() {
-    const rim = courts.basketball.hoopRim;
-    const dx = rim.x - player.pos.x;
-    const dz = rim.z - player.pos.z;
-    const len = Math.max(0.1, Math.hypot(dx, dz));
-    return new THREE.Vector3(
-      player.pos.x + (dx / len) * 0.42,
-      player.pos.y + 1.98,
-      player.pos.z + (dz / len) * 0.42
-    );
+    const fx = -Math.sin(player.yaw);
+    const fz = -Math.cos(player.yaw);
+    return new THREE.Vector3(player.pos.x + fx * 0.40, player.pos.y + 1.98, player.pos.z + fz * 0.40);
   }
 
-  function shootBasketball(autoResetPowerIfNeeded = false) {
+  function performDrivingLayup() {
+    const rim = courts.basketball.hoopRim;
+    const dist = Math.hypot(player.pos.x - rim.x, player.pos.z - rim.z);
+    if (dist > 4.2) {
+      // Dash two steps closer toward the basket!
+      const ux = (rim.x - player.pos.x) / dist;
+      const uz = (rim.z - player.pos.z) / dist;
+      player.pos.x += ux * 1.9;
+      player.pos.z += uz * 1.9;
+    }
+    player.yaw = Math.atan2(-(rim.x - player.pos.x), -(rim.z - player.pos.z));
+    sportState.bball.powerPct = 100;
+    shootBasketball(true);
+  }
+
+  function shootBasketball(forceSwishLayup = false) {
     const b = sportState.bball;
     if (b.inFlight) {
-      // Instant rebound grab if ball is already descending low
-      if (b.pos.y < 1.8) {
+      if (b.pos.y < 1.9) {
         b.inFlight = false;
         b.hasBall = true;
         clearTrail();
-      } else {
-        return;
       }
+      return;
     }
     const release = getBasketballReleasePos();
-    const v0 = computeBasketballLaunchVelocity(release, b.angleDeg, b.powerPct);
+    let launchVel;
+    if (forceSwishLayup) {
+      const rim = courts.basketball.hoopRim;
+      const dx = rim.x - release.x;
+      const dz = rim.z - release.z;
+      const t = 0.56;
+      launchVel = new THREE.Vector3(dx / t, (rim.y + 0.18 - release.y + 0.5 * GRAVITY * t * t) / t, dz / t);
+    } else {
+      launchVel = getBasketballAimAndVelocity(release).vel;
+      // Check 1v1 defender light contest if defender is directly in player's face (< 1.15m)!
+      if (b.vsDefender) {
+        const dDef = Math.hypot(bbDefender.position.x - release.x, bbDefender.position.z - release.z);
+        if (dDef < 1.12) {
+          launchVel.x += (Math.random() - 0.5) * 0.65;
+          updateSpeechBubbleSprite(bbDefBubble, '🖐️ 干扰投篮！', '#fca5a5');
+        }
+      }
+    }
+
     b.pos.copy(release);
-    b.vel.copy(v0);
+    b.vel.copy(launchVel);
     b.hasBall = false;
     b.inFlight = true;
     b.scoredThisShot = false;
     b.hitBackboard = false;
     b.attempts++;
     b.shotDist = Math.hypot(player.pos.x - courts.basketball.hoopRim.x, player.pos.z - courts.basketball.hoopRim.z);
+    hidePreviewBeads();
     clearTrail();
     pushTrail(b.pos, 0xf97316);
     sound.playBookPack();
-    if (autoResetPowerIfNeeded) updateDockHeader();
+    updateDockHeader();
   }
 
   // -------------------- Ping-Pong Controls --------------------
+  function predictPingPongBounceX(pos, vel, tc) {
+    const p = pos.clone();
+    const v = vel.clone();
+    for (let i = 0; i < 45; i++) {
+      v.y -= GRAVITY * 0.016;
+      p.addScaledVector(v, 0.016);
+      if (p.z < tc.z - 0.15 && p.y <= tc.y + 0.12) return p.x;
+    }
+    return tc.x;
+  }
+
   function playerHitPingPong(shotType, fromQueue = false) {
     const pp = sportState.pp;
     const tc = courts.pingpong.tableCenter;
-    const halfL = courts.pingpong.tableLength / 2; // 1.37m
-    const halfW = courts.pingpong.tableWidth / 2;  // 0.7625m
+    const halfL = courts.pingpong.tableLength / 2;
+    const halfW = courts.pingpong.tableWidth / 2;
+    const aim = getLiveAimRatio();
+    const aiLv = AI_LEVELS[sportState.aiLevelIdx];
 
     if (shotType === 'serve' || pp.waitingServe || !pp.inPlay) {
       pp.waitingServe = false;
@@ -571,11 +708,12 @@ export function buildPlaygroundSports(scene, world, { player, showToast, onRewar
       pp.rally = 1;
       const sx = THREE.MathUtils.clamp(player.pos.x, tc.x - halfW * 0.85, tc.x + halfW * 0.85);
       pp.pos.set(sx, tc.y + 0.24, tc.z + halfL - 0.12);
-      const targetX = tc.x + sportState.aimDir * 0.46;
-      const vx = (targetX - sx) * 1.45;
-      pp.vel.set(vx, -1.75, -5.25);
-      pp.spin.set(28, 0, 0);
-      pp.lastShotDesc = '下蹲发球 v₀=5.6m/s · 上旋 ω=+28rad/s';
+      const targetX = tc.x + aim * 0.54;
+      pp.vel.set((targetX - sx) * 1.48, -1.72, -5.25);
+      pp.spin.set(26, 0, 0);
+      pp.aiReactionTimer = aiLv.reaction;
+      pp.aiPredX = targetX;
+      pp.lastShotDesc = '发球过网';
       sportState.swingTimer = 0.28;
       clearTrail();
       pushTrail(pp.pos, 0xfbbf24);
@@ -584,56 +722,55 @@ export function buildPlaygroundSports(scene, world, { player, showToast, onRewar
       return true;
     }
 
-    // Queue shot if ball is still flying toward net or slightly ahead of strike zone!
     const reach = Math.hypot(player.pos.x - pp.pos.x, (player.pos.z - 0.45) - pp.pos.z);
-    if ((pp.pos.z < tc.z - 0.12 && pp.vel.z < 0) || pp.lastHitter === 'player' || reach > 2.45) {
+    if ((pp.pos.z < tc.z - 0.12 && pp.vel.z < 0) || pp.lastHitter === 'player' || reach > 2.55) {
       if (!fromQueue) {
         pp.queuedShot = shotType;
-        pp.queueTimer = 1.15;
+        pp.queueTimer = 1.2;
         updateDockHeader();
-        if (reach > 2.45 && pp.pos.z >= tc.z) {
-          showToast('🏃 已预输入挥拍！快用 A / D 移步靠近来球自动击回！', 'info');
-        }
       }
       return false;
     }
 
     pp.queuedShot = null;
-    const targetX = tc.x + sportState.aimDir * 0.52 + (Math.random() - 0.5) * 0.10;
-    let targetZ = tc.z - 0.95;
-    let flightT = 0.44;
+    const targetX = tc.x + aim * 0.62 + (Math.random() - 0.5) * 0.06;
+    let targetZ = tc.z - 0.96;
+    let flightT = 0.42;
     let spinX = 0;
 
     if (shotType === 'topspin') {
       targetZ = tc.z - 1.06;
       flightT = 0.36;
-      spinX = -58;
-      pp.lastShotDesc = '正手上旋快抽 ω=-58rad/s (马格努斯急坠弧圈)';
+      spinX = -52;
+      pp.lastShotDesc = '上旋快抽';
     } else if (shotType === 'chop') {
-      targetZ = tc.z - 0.68;
-      flightT = 0.60;
-      spinX = +36;
-      pp.lastShotDesc = '下旋削吊 ω=+36rad/s (马格努斯升力飘弧)';
+      targetZ = tc.z - 0.56; // Short drop over the net — tests opponent forward/side reaction!
+      flightT = 0.56;
+      spinX = +32;
+      pp.lastShotDesc = '下旋搓短';
     } else if (shotType === 'smash') {
-      targetZ = tc.z - 1.12;
-      flightT = 0.26;
-      spinX = -35;
-      pp.lastShotDesc = '暴力扣杀 飞行0.26s · 高速低平抛物线';
+      targetZ = tc.z - 1.14;
+      flightT = 0.27;
+      spinX = -32;
+      pp.lastShotDesc = '大力扣杀';
     }
 
     const kMagnus = 0.0022;
     const vz = (targetZ - pp.pos.z) / flightT;
     const vx = (targetX - pp.pos.x) / flightT;
     const effAy = -GRAVITY + kMagnus * (spinX * Math.abs(vz));
-    const hitY = Math.max(pp.pos.y, tc.y + 0.14);
+    const hitY = Math.max(pp.pos.y, tc.y + 0.15);
     pp.pos.y = hitY;
     const vy = ((tc.y + 0.036) - hitY - 0.5 * effAy * flightT * flightT) / flightT;
 
     pp.vel.set(vx, vy, vz);
-    pp.spin.set(spinX, sportState.aimDir * 12, 0);
+    pp.spin.set(spinX, aim * 12, 0);
     pp.lastHitter = 'player';
     pp.bouncesOnSide = 0;
     pp.rally++;
+    pp.aiReactionTimer = aiLv.reaction * (shotType === 'smash' ? 1.25 : 1.0);
+    pp.aiPredX = predictPingPongBounceX(pp.pos, pp.vel, tc);
+    pp.lastPlayerShot = shotType;
     sportState.swingTimer = 0.32;
     clearTrail();
     pushTrail(pp.pos, shotType === 'smash' ? 0xef4444 : shotType === 'chop' ? 0x38bdf8 : 0xfbbf24);
@@ -643,7 +780,7 @@ export function buildPlaygroundSports(scene, world, { player, showToast, onRewar
   }
 
   // -------------------- Badminton Controls --------------------
-  const BM_DRAG_CD = 0.135; // Real BWF shuttlecock quadratic drag (rho*Cd*A / 2m ≈ 0.135 m^-1, terminal speed ~8.5 m/s)
+  const BM_DRAG_CD = 0.135;
 
   function solveBadmintonVelocity(startPos, targetPos, launchDeg) {
     const dx = targetPos.x - startPos.x;
@@ -655,17 +792,16 @@ export function buildPlaygroundSports(scene, world, { player, showToast, onRewar
     const cosT = Math.cos(theta);
     const sinT = Math.sin(theta);
 
-    // Binary-search initial speed v0 in [6, 42] m/s under quadratic aerodynamic drag so shuttle lands right at horizDist!
     let lo = 6.0;
     let hi = 42.0;
-    for (let iter = 0; iter < 16; iter++) {
+    for (let iter = 0; iter < 14; iter++) {
       const mid = 0.5 * (lo + hi);
       let x = 0;
       let y = startPos.y;
       let vx = mid * cosT;
       let vy = mid * sinT;
-      const dtStep = 0.025;
-      for (let s = 0; s < 140; s++) {
+      const dtStep = 0.028;
+      for (let s = 0; s < 125; s++) {
         const sp = Math.hypot(vx, vy);
         vx -= BM_DRAG_CD * sp * vx * dtStep;
         vy += (-GRAVITY - BM_DRAG_CD * sp * vy) * dtStep;
@@ -684,9 +820,9 @@ export function buildPlaygroundSports(scene, world, { player, showToast, onRewar
     const pts = [startPos.clone()];
     const p = startPos.clone();
     const v = vel0.clone();
-    const dtStep = 0.03;
+    const dtStep = 0.035;
     let land = null;
-    for (let i = 0; i < MAX_ARC_PTS - 1; i++) {
+    for (let i = 0; i < 56; i++) {
       const sp = v.length();
       v.x -= BM_DRAG_CD * sp * v.x * dtStep;
       v.y += (-GRAVITY - BM_DRAG_CD * sp * v.y) * dtStep;
@@ -704,6 +840,8 @@ export function buildPlaygroundSports(scene, world, { player, showToast, onRewar
   function playerHitBadminton(shotType, fromQueue = false) {
     const bm = sportState.bm;
     const cc = courts.badminton.courtCenter;
+    const aim = getLiveAimRatio();
+    const aiLv = AI_LEVELS[sportState.aiLevelIdx];
 
     if (shotType === 'serve' || bm.waitingServe || !bm.inPlay) {
       bm.waitingServe = false;
@@ -712,9 +850,12 @@ export function buildPlaygroundSports(scene, world, { player, showToast, onRewar
       bm.lastHitter = 'player';
       bm.rally = 1;
       bm.pos.set(player.pos.x + 0.2, 1.18, Math.max(cc.z + 1.98, player.pos.z - 0.35));
-      const target = new THREE.Vector3(cc.x + sportState.aimDir * 2.05, 0.05, cc.z - 5.1);
-      bm.vel.copy(solveBadmintonVelocity(bm.pos, target, 54));
-      bm.lastShotDesc = `高远发球 θ=54° · 初速 v₀=${bm.vel.length().toFixed(1)}m/s · 阻尼 Cd=0.135`;
+      const target = new THREE.Vector3(cc.x + aim * 2.25, 0.05, cc.z - 4.9);
+      bm.vel.copy(solveBadmintonVelocity(bm.pos, target, 52));
+      bm.aiReactionTimer = aiLv.reaction;
+      bm.aiTargetX = target.x;
+      bm.aiTargetZ = target.z;
+      bm.lastShotDesc = '高远发球';
       sportState.swingTimer = 0.34;
       clearTrail();
       pushTrail(bm.pos, 0x34d399);
@@ -724,53 +865,48 @@ export function buildPlaygroundSports(scene, world, { player, showToast, onRewar
     }
 
     const horizReach = Math.hypot(player.pos.x - bm.pos.x, player.pos.z - bm.pos.z);
-    if ((bm.pos.z < cc.z - 0.15 && bm.vel.z < 0) || bm.lastHitter === 'player' || horizReach > 2.95) {
+    if ((bm.pos.z < cc.z - 0.15 && bm.vel.z < 0) || bm.lastHitter === 'player' || horizReach > 3.1) {
       if (!fromQueue) {
         bm.queuedShot = shotType;
         bm.queueTimer = 1.45;
         updateDockHeader();
-        if (horizReach > 2.95 && bm.lastHitter === 'ai') {
-          showToast('🏃 已预输入挥拍！快用 WASD 跑向绿色落点圈自动完成击球！', 'info');
-        }
       }
       return false;
     }
 
     bm.queuedShot = null;
-    let targetZ = cc.z - 5.3;
+    let targetZ = cc.z - 5.35;
     let launchDeg = 50;
     let trailCol = 0x38bdf8;
-    let labelPrefix = '高远球';
+    let labelPrefix = '后场高远';
 
-    if (shotType === 'clear') {
-      targetZ = cc.z - 5.65;
-      launchDeg = 53;
-      trailCol = 0x38bdf8;
-      labelPrefix = '后场高远球';
-    } else if (shotType === 'drop') {
-      targetZ = cc.z - 2.05;
-      launchDeg = 28;
+    if (shotType === 'drop') {
+      targetZ = cc.z - 1.85;
+      launchDeg = 27;
       trailCol = 0xfde047;
-      labelPrefix = '网前轻吊球';
+      labelPrefix = '网前轻吊';
     } else if (shotType === 'smash') {
       bm.playerJumpVel = 4.2;
       bm.pos.y = Math.max(bm.pos.y, 2.38);
-      targetZ = cc.z - 3.95;
+      targetZ = cc.z - 3.75;
       launchDeg = -7;
       trailCol = 0xef4444;
-      labelPrefix = '跳起大力扣杀';
+      labelPrefix = '跳起扣杀';
     }
 
     const target = new THREE.Vector3(
-      cc.x + sportState.aimDir * 2.25 + (Math.random() - 0.5) * 0.25,
+      cc.x + aim * 2.48 + (Math.random() - 0.5) * 0.16,
       0.05,
       targetZ
     );
     bm.pos.y = Math.max(0.85, bm.pos.y);
     bm.vel.copy(solveBadmintonVelocity(bm.pos, target, launchDeg));
-    bm.lastShotDesc = `${labelPrefix} θ=${launchDeg}° · 初速 v₀=${bm.vel.length().toFixed(1)}m/s · 阻尼急坠`;
+    bm.lastShotDesc = labelPrefix;
     bm.lastHitter = 'player';
     bm.rally++;
+    bm.aiReactionTimer = aiLv.reaction * (shotType === 'smash' ? 1.25 : 1.0);
+    bm.aiTargetX = THREE.MathUtils.clamp(target.x, cc.x - 2.85, cc.x + 2.85);
+    bm.aiTargetZ = THREE.MathUtils.clamp(target.z, cc.z - 6.3, cc.z - 1.15);
     sportState.swingTimer = 0.36;
     clearTrail();
     pushTrail(bm.pos, trailCol);
@@ -779,7 +915,7 @@ export function buildPlaygroundSports(scene, world, { player, showToast, onRewar
     return true;
   }
 
-  // ==================== 7. KEYBOARD SHORTCUT HANDLER ====================
+  // ==================== 7. KEYBOARD SHORTCUTS ====================
   function handleKeyDown(code) {
     if (!sportState.mode) return false;
     if (code === 'KeyQ') {
@@ -789,66 +925,86 @@ export function buildPlaygroundSports(scene, world, { player, showToast, onRewar
     if (sportState.mode === 'basketball') {
       if (code === 'KeyR') { adjustBasketballAngle(-3); return true; }
       if (code === 'KeyT') { adjustBasketballAngle(+3); return true; }
-      if (code === 'Space') { shootBasketball(true); return true; }
+      if (code === 'KeyE') { performDrivingLayup(); return true; }
+      if (code === 'Space') {
+        if (!sportState.bball.inFlight) {
+          sportState.bball.charging = true;
+        } else {
+          shootBasketball();
+        }
+        return true;
+      }
     } else if (sportState.mode === 'pingpong') {
-      if (code === 'Space' || code === 'Digit1') { playerHitPingPong('serve'); return true; }
+      if (code === 'Space' || code === 'Digit1') { playerHitPingPong(sportState.pp.waitingServe ? 'serve' : 'topspin'); return true; }
       if (code === 'KeyJ') { playerHitPingPong('topspin'); return true; }
       if (code === 'KeyK') { playerHitPingPong('chop'); return true; }
       if (code === 'KeyL') { playerHitPingPong('smash'); return true; }
-      if (code === 'KeyZ') { setAimDir(-1); return true; }
-      if (code === 'KeyX') { setAimDir(0); return true; }
-      if (code === 'KeyC') { setAimDir(1); return true; }
+      if (code === 'KeyZ') { sportState.aimBias = -1; return true; }
+      if (code === 'KeyX') { sportState.aimBias = 0; return true; }
+      if (code === 'KeyC') { sportState.aimBias = 1; return true; }
     } else if (sportState.mode === 'badminton') {
-      if (code === 'Space' || code === 'Digit1') { playerHitBadminton('serve'); return true; }
+      if (code === 'Space' || code === 'Digit1') { playerHitBadminton(sportState.bm.waitingServe ? 'serve' : 'clear'); return true; }
       if (code === 'KeyJ') { playerHitBadminton('clear'); return true; }
       if (code === 'KeyK') { playerHitBadminton('drop'); return true; }
       if (code === 'KeyL') { playerHitBadminton('smash'); return true; }
-      if (code === 'KeyZ') { setAimDir(-1); return true; }
-      if (code === 'KeyX') { setAimDir(0); return true; }
-      if (code === 'KeyC') { setAimDir(1); return true; }
+      if (code === 'KeyZ') { sportState.aimBias = -1; return true; }
+      if (code === 'KeyX') { sportState.aimBias = 0; return true; }
+      if (code === 'KeyC') { sportState.aimBias = 1; return true; }
     }
     return false;
   }
 
-  // ==================== 8. FRAME-BY-FRAME PHYSICS & AI RALLY UPDATE ====================
+  // ==================== 8. FRAME PHYSICS & HUMAN-LIKE KINEMATIC AI ====================
   function updateBasketball(dt) {
     const b = sportState.bball;
     const c = courts.basketball;
     const rim = c.hoopRim;
 
-    // Auto-exit only if player walks far away from the sports plaza (> 24m)
     if (Math.hypot(player.pos.x - 101.5, player.pos.z - 21.5) > 24) {
       exitSport(true);
       return;
     }
 
+    // 1v1 Friendly Defender realistic lateral shading between player & rim
+    if (b.vsDefender) {
+      const tx = THREE.MathUtils.lerp(player.pos.x, rim.x, 0.36);
+      const tz = THREE.MathUtils.lerp(player.pos.z, rim.z, 0.36);
+      const dx = tx - bbDefender.position.x;
+      const dz = tz - bbDefender.position.z;
+      const d = Math.hypot(dx, dz);
+      if (d > 0.08) {
+        const step = Math.min(d, 2.75 * dt);
+        bbDefender.position.x += (dx / d) * step;
+        bbDefender.position.z += (dz / d) * step;
+        bbDefender.userData.playAnim?.('Walk', 0.2, 1.0);
+      } else {
+        bbDefender.userData.playAnim?.('Idle', 0.2, 1.0);
+      }
+      bbDefender.rotation.y = Math.atan2(player.pos.x - bbDefender.position.x, player.pos.z - bbDefender.position.z);
+    }
+
     if (!b.inFlight) {
-      // Live dribbling bounce beside player's right hand + live 3D parabolic trajectory preview arc!
+      if (b.charging) {
+        b.powerPct += b.chargeDir * dt * 42;
+        if (b.powerPct >= 118) { b.powerPct = 118; b.chargeDir = -1; }
+        if (b.powerPct <= 82) { b.powerPct = 82; b.chargeDir = 1; }
+      }
+
       b.dribblePhase += dt * 7.2;
       const rightX = Math.cos(player.yaw) * 0.34 - Math.sin(player.yaw) * 0.42;
       const rightZ = -Math.sin(player.yaw) * 0.34 - Math.cos(player.yaw) * 0.42;
-      const bounceY = 0.14 + Math.abs(Math.sin(b.dribblePhase)) * 0.72;
+      const bounceY = b.charging ? 1.55 : 0.14 + Math.abs(Math.sin(b.dribblePhase)) * 0.72;
       bballMesh.position.set(player.pos.x + rightX, player.pos.y + bounceY, player.pos.z + rightZ);
 
       const rel = getBasketballReleasePos();
-      const v0 = computeBasketballLaunchVelocity(rel, b.angleDeg, b.powerPct);
-      b.lastV0 = v0.length();
-      b.lastApex = rel.y + (v0.y * v0.y) / (2 * GRAVITY);
-      const pts = [];
-      const p = rel.clone();
-      const v = v0.clone();
-      for (let i = 0; i < 52; i++) {
-        pts.push(p.clone());
-        p.addScaledVector(v, 0.032);
-        v.y -= GRAVITY * 0.032;
-        if (p.y < 0.12 && v.y < 0) break;
-      }
-      updateParabolicPreviewArc(pts, new THREE.Vector3(rim.x, 3.06, rim.z), 0xfde047);
+      const { vel } = getBasketballAimAndVelocity(rel);
+      const sim = simulateBasketballPreview(rel, vel);
+      b.willSwishPreview = sim.willScore;
+      updateParabolicBeads(sim.pts, sim.ringPos, sim.willScore ? 0x4ade80 : 0xfde047, 1.05);
       updateDockHeader();
       return;
     }
 
-    // Integrate true parabolic projectile flight in sub-steps for crisp backboard & rim collision!
     const subSteps = 3;
     const subDt = dt / subSteps;
     for (let s = 0; s < subSteps; s++) {
@@ -857,7 +1013,6 @@ export function buildPlaygroundSports(scene, world, { player, showToast, onRewar
       b.vel.y -= GRAVITY * subDt;
       b.pos.addScaledVector(b.vel, subDt);
 
-      // 1) Glass Backboard collision (z = 13.935, x in [100.6, 102.4], y in [2.90, 3.95])
       if (
         prevZ > c.backboardZ + 0.12 &&
         b.pos.z <= c.backboardZ + 0.12 &&
@@ -871,7 +1026,6 @@ export function buildPlaygroundSports(scene, world, { player, showToast, onRewar
         b.hitBackboard = true;
       }
 
-      // 2) Rim torus & Swish scoring check as ball crosses rim plane y = 3.05 downward!
       if (!b.scoredThisShot && prevY >= rim.y && b.pos.y < rim.y && b.vel.y < 0) {
         const radialErr = Math.hypot(b.pos.x - rim.x, b.pos.z - rim.z);
         if (radialErr <= 0.24) {
@@ -882,14 +1036,12 @@ export function buildPlaygroundSports(scene, world, { player, showToast, onRewar
           b.vel.x *= 0.25;
           b.vel.z *= 0.25;
           sound.playCardBeep(true);
-          const styleTxt = b.hitBackboard ? '打板入筐' : radialErr < 0.11 ? '完美空心入网' : '擦筐命中';
-          showToast(`🏀 唰！！${styleTxt} +${pts}分！（距离 ${(b.shotDist || 6).toFixed(1)}m · 连中 ${b.streak} 球）`, 'success');
+          if (b.vsDefender) updateSpeechBubbleSprite(bbDefBubble, '👏 好球！这弧线太准了！', '#4ade80');
           if (b.streak % 3 === 0 && onRewardCard) {
-            onRewardCard(2.0, `🔥 连续命中 ${b.streak} 记投篮！围观球友喝彩奖励校园卡 +¥2.0`);
+            onRewardCard(2.0, `🏀 连进 ${b.streak} 球！球场喝彩奖励 +¥2.0`);
           }
           updateDockHeader();
         } else if (radialErr <= 0.36) {
-          // Rim iron rattle bounce!
           const nx = (b.pos.x - rim.x) / radialErr;
           const nz = (b.pos.z - rim.z) / radialErr;
           b.vel.y = Math.abs(b.vel.y) * 0.48;
@@ -899,24 +1051,17 @@ export function buildPlaygroundSports(scene, world, { player, showToast, onRewar
         }
       }
 
-      // 3) Court floor bounce
       if (b.pos.y <= 0.14 && b.vel.y < 0) {
         b.pos.y = 0.14;
         b.vel.y = Math.abs(b.vel.y) * 0.62;
         b.vel.x *= 0.78;
         b.vel.z *= 0.78;
-        if (!b.scoredThisShot && b.vel.y < 1.8) {
-          if (b.streak > 0) b.streak = 0;
+        if (b.vel.y < 1.75) {
+          if (!b.scoredThisShot) b.streak = 0;
           b.inFlight = false;
           b.hasBall = true;
           clearTrail();
           updateDockHeader();
-          break;
-        }
-        if (b.scoredThisShot && b.vel.y < 1.6) {
-          b.inFlight = false;
-          b.hasBall = true;
-          clearTrail();
           break;
         }
       }
@@ -931,8 +1076,9 @@ export function buildPlaygroundSports(scene, world, { player, showToast, onRewar
     const pp = sportState.pp;
     const c = courts.pingpong;
     const tc = c.tableCenter;
-    const halfL = c.tableLength / 2; // 1.37
-    const halfW = c.tableWidth / 2;  // 0.7625
+    const halfL = c.tableLength / 2;
+    const halfW = c.tableWidth / 2;
+    const aiLv = AI_LEVELS[sportState.aiLevelIdx];
 
     if (Math.hypot(player.pos.x - tc.x, player.pos.z - tc.z) > 16) {
       exitSport(true);
@@ -940,62 +1086,54 @@ export function buildPlaygroundSports(scene, world, { player, showToast, onRewar
     }
 
     if (pp.waitingServe || !pp.inPlay) {
+      const aim = getLiveAimRatio();
       ppBall.position.set(
         THREE.MathUtils.clamp(player.pos.x + 0.18, tc.x - 0.7, tc.x + 0.7),
         tc.y + 0.24,
         tc.z + halfL - 0.08
       );
-      // Show preview serve arc over net onto opponent half!
       const pts = [];
       const p = ppBall.position.clone();
-      const v = new THREE.Vector3((tc.x + sportState.aimDir * 0.46 - p.x) * 1.45, -1.75, -5.25);
-      for (let i = 0; i < 42; i++) {
+      const targetX = tc.x + aim * 0.54;
+      const v = new THREE.Vector3((targetX - p.x) * 1.48, -1.72, -5.25);
+      for (let i = 0; i < 40; i++) {
         pts.push(p.clone());
         v.y -= GRAVITY * 0.018;
         p.addScaledVector(v, 0.018);
-        if (p.y <= tc.y + 0.036 && v.y < 0) {
-          v.y = Math.abs(v.y) * 0.89;
-        }
+        if (p.y <= tc.y + 0.036 && v.y < 0) v.y = Math.abs(v.y) * 0.89;
         if (p.z < tc.z - halfL) break;
       }
-      updateParabolicPreviewArc(pts, new THREE.Vector3(tc.x + sportState.aimDir * 0.46, tc.y + 0.02, tc.z - 0.85), 0xfbbf24);
+      updateParabolicBeads(pts, new THREE.Vector3(targetX, tc.y + 0.02, tc.z - 0.85), 0xfbbf24, 0.65);
       ppOpponent.userData.playAnim?.('Idle', 0.25, 1.0);
       return;
     }
 
-    arcLine.visible = false;
+    hidePreviewBeads();
     if (pp.queuedShot) {
       pp.queueTimer -= dt;
-      if (pp.queueTimer <= 0) {
-        pp.queuedShot = null;
-        updateDockHeader();
-      } else if (pp.lastHitter === 'ai' && pp.pos.z >= tc.z - 0.08) {
-        playerHitPingPong(pp.queuedShot, true);
-      }
+      if (pp.queueTimer <= 0) pp.queuedShot = null;
+      else if (pp.lastHitter === 'ai' && pp.pos.z >= tc.z - 0.08) playerHitPingPong(pp.queuedShot, true);
     }
+
     const kMagnus = 0.0022;
     const subSteps = 4;
     const subDt = dt / subSteps;
 
     for (let s = 0; s < subSteps; s++) {
       const prevZ = pp.pos.z;
-      // Magnus acceleration: a_M = kMagnus * (spin x vel)
       const magAcc = new THREE.Vector3().crossVectors(pp.spin, pp.vel).multiplyScalar(kMagnus);
       pp.vel.x += magAcc.x * subDt;
       pp.vel.y += (-GRAVITY + magAcc.y) * subDt;
       pp.vel.z += magAcc.z * subDt;
       pp.pos.addScaledVector(pp.vel, subDt);
 
-      // Net collision at z = tc.z, height tc.y .. tc.y + 0.1525
       if ((prevZ - tc.z) * (pp.pos.z - tc.z) <= 0 && Math.abs(pp.pos.x - tc.x) <= halfW + 0.15) {
         if (pp.pos.y <= tc.y + c.netHeight + 0.02) {
-          const playerWon = pp.lastHitter === 'ai';
-          finishPingPongPoint(playerWon, playerWon ? '对手回球下网！你得 1 分！' : '惜败擦网不过！注意击球时机与高度');
+          finishPingPongPoint(pp.lastHitter === 'ai', pp.lastHitter === 'ai' ? '对手下网得分' : '回球擦网不过');
           return;
         }
       }
 
-      // Table surface bounce at y = tc.y + 0.036
       if (
         pp.pos.y <= tc.y + 0.036 &&
         pp.vel.y < 0 &&
@@ -1004,12 +1142,8 @@ export function buildPlaygroundSports(scene, world, { player, showToast, onRewar
       ) {
         pp.pos.y = tc.y + 0.037;
         pp.vel.y = Math.abs(pp.vel.y) * 0.89;
-        // Topspin accelerates slightly on table bounce; backspin checks forward speed!
-        if (pp.vel.z < 0) {
-          pp.vel.z += pp.spin.x * 0.012;
-        } else {
-          pp.vel.z -= pp.spin.x * 0.012;
-        }
+        if (pp.vel.z < 0) pp.vel.z += pp.spin.x * 0.012;
+        else pp.vel.z -= pp.spin.x * 0.012;
         pp.spin.multiplyScalar(0.75);
         sound.playStep(false);
 
@@ -1017,60 +1151,82 @@ export function buildPlaygroundSports(scene, world, { player, showToast, onRewar
         if ((pp.lastHitter === 'player' && onAiHalf) || (pp.lastHitter === 'ai' && !onAiHalf)) {
           pp.bouncesOnSide++;
           if (pp.bouncesOnSide >= 2) {
-            const playerWon = pp.lastHitter === 'player';
-            finishPingPongPoint(playerWon, playerWon ? '🏓 漂亮旋球连跳两下得分！' : '球在己方台面连跳两下失分！');
+            finishPingPongPoint(pp.lastHitter === 'player', pp.lastHitter === 'player' ? '搓短连跳得分！' : '己方连跳两下');
             return;
           }
         }
       }
 
-      // AI Opponent smart return when ball bounces onto AI half (z < tc.z - 0.55)
-      if (pp.lastHitter === 'player' && pp.bouncesOnSide >= 1 && pp.pos.z < tc.z - 0.82 && pp.vel.z < 0) {
-        const aiDiff = Math.abs(ppOpponent.position.x - pp.pos.x);
-        if (aiDiff < 0.92) {
-          // AI returns parabolic topspin/drive onto player's half (z in [tc.z + 0.72, tc.z + 1.12])
-          const pTargetX = tc.x + (Math.random() - 0.5) * 1.05;
-          const pTargetZ = tc.z + 0.82 + Math.random() * 0.30;
-          const flightT = 0.44 + Math.random() * 0.10;
+      // Human-like AI Strike Check: covers BOTH short drops (z < tc.z - 0.22) and deep drives, with realistic stretch error!
+      if (
+        pp.lastHitter === 'player' &&
+        pp.bouncesOnSide >= 1 &&
+        pp.pos.z < tc.z - 0.22 &&
+        (pp.pos.z < tc.z - 0.86 || pp.vel.y < 0.25)
+      ) {
+        const aiDiffX = Math.abs(ppOpponent.position.x - pp.pos.x);
+        const aiDiffZ = Math.abs((ppOpponent.position.z + 0.35) - pp.pos.z);
+        const stretch = aiDiffX / aiLv.ppReach + Math.max(0, aiDiffZ - 0.75) * 0.45;
+        if (stretch <= 1.05) {
+          // Under heavy wide-angle or drop-smash stretch, human opponent occasionally forces an error or pops up a soft ball!
+          const forcedErrProb = aiLv.errBase + Math.max(0, stretch - 0.58) * 0.48 + Math.min(0.14, pp.rally * 0.015);
+          const makeError = Math.random() < forcedErrProb && pp.rally >= 2;
+          const defensivePop = !makeError && stretch > 0.65;
+
+          const pTargetX = makeError
+            ? tc.x + (Math.random() < 0.5 ? -1 : 1) * (halfW + 0.22)
+            : THREE.MathUtils.clamp(player.pos.x + (Math.random() - 0.5) * 0.88, tc.x - 0.56, tc.x + 0.56);
+          const pTargetZ = tc.z + (defensivePop ? 0.68 : 0.82 + Math.random() * 0.28);
+          const flightT = defensivePop ? 0.58 : 0.45 + Math.random() * 0.08;
           const vz = (pTargetZ - pp.pos.z) / flightT;
           const vx = (pTargetX - pp.pos.x) / flightT;
           const vy = ((tc.y + 0.04) - pp.pos.y + 0.5 * GRAVITY * flightT * flightT) / flightT;
+
           pp.vel.set(vx, vy, vz);
-          pp.spin.set(22, 0, 0);
+          pp.spin.set(defensivePop ? 8 : 20, 0, 0);
           pp.lastHitter = 'ai';
           pp.bouncesOnSide = 0;
           pp.rally++;
           ppOpponent.userData.playAnim?.('Wave', 0.1, 1.8);
-          updateSpeechBubbleSprite(ppOppBubble, pp.rally > 5 ? '🔥 好球！拉起来！' : '🏓 接我一记弧圈！', '#fde047');
+          updateSpeechBubbleSprite(
+            ppOppBubble,
+            makeError ? '😣 哎呀被你调开打飞了！' : defensivePop ? '💦 勉强救高球！别扣我！' : '🏓 好球，继续拉！',
+            defensivePop ? '#fde047' : '#93c5fd'
+          );
+          targetRing.material.color.setHex(defensivePop ? 0xfde047 : 0x4ade80);
           targetRing.position.set(pTargetX, tc.y + 0.02, pTargetZ);
-          targetRing.visible = true;
+          targetRing.visible = !makeError;
           sound.playClick();
           updateDockHeader();
         }
       }
 
-      // Out of bounds / floor drop
       if (pp.pos.y < 0.18 || Math.abs(pp.pos.z - tc.z) > 3.6) {
-        let playerWon;
-        if (pp.bouncesOnSide >= 1) {
-          // Landed validly on target side and opponent missed it!
-          playerWon = pp.lastHitter === 'player';
-        } else {
-          // Missed the target table half completely (out!)
-          playerWon = pp.lastHitter === 'ai';
-        }
-        finishPingPongPoint(playerWon, playerWon ? '🎉 精彩制胜分！对手没接住！' : '球出界/漏接啦，点击【发球】再来一球！');
+        const playerWon = pp.bouncesOnSide >= 1 ? pp.lastHitter === 'player' : pp.lastHitter === 'ai';
+        finishPingPongPoint(playerWon, playerWon ? '漂亮变线制胜分！' : '出界/漏接');
         return;
       }
     }
 
-    // Smooth AI footwork tracking along X behind North end of table
-    const desiredAiX = THREE.MathUtils.clamp(pp.pos.x, tc.x - 1.1, tc.x + 1.1);
-    const dxAi = desiredAiX - ppOpponent.position.x;
-    if (Math.abs(dxAi) > 0.04) {
-      const move = Math.sign(dxAi) * Math.min(Math.abs(dxAi), 3.4 * dt);
-      ppOpponent.position.x += move;
-      ppOpponent.userData.playAnim?.('Walk', 0.18, 1.1);
+    // Human-like AI Footwork with genuine reaction delay!
+    if (pp.aiReactionTimer > 0) {
+      pp.aiReactionTimer -= dt;
+    } else {
+      const targetX = pp.lastHitter === 'player'
+        ? THREE.MathUtils.clamp(pp.aiPredX, tc.x - 1.05, tc.x + 1.05)
+        : tc.x;
+      const targetZ = pp.lastHitter === 'player' && pp.lastPlayerShot === 'chop'
+        ? tc.z - halfL - 0.18
+        : courts.pingpong.opponentPos.z;
+      const dx = targetX - ppOpponent.position.x;
+      const dz = targetZ - ppOpponent.position.z;
+      const dist = Math.hypot(dx, dz);
+      if (dist > 0.04) {
+        const step = Math.min(dist, aiLv.ppSpeed * dt);
+        ppOpponent.position.x += (dx / dist) * step;
+        ppOpponent.position.z += (dz / dist) * step;
+        ppOpponent.userData.playAnim?.('Walk', 0.18, 1.15);
+      }
     }
 
     ppBall.position.copy(pp.pos);
@@ -1082,15 +1238,14 @@ export function buildPlaygroundSports(scene, world, { player, showToast, onRewar
     if (playerWon) {
       pp.playerScore++;
       sound.playCardBeep(true);
-      showToast(`🏓 ${msg}（比分 ${pp.playerScore}:${pp.aiScore}）`, 'success');
       if (pp.playerScore % 3 === 0 && onRewardCard) {
-        onRewardCard(1.5, '🏓 乒乓球连赢 3 分！球友请喝运动饮料 +¥1.5');
+        onRewardCard(1.5, `🏓 乒乓球赢下 ${pp.playerScore} 分！奖励 +¥1.5`);
       }
     } else {
       pp.aiScore++;
       sound.playCardBeep(false);
-      showToast(`🏓 ${msg}（比分 ${pp.playerScore}:${pp.aiScore}）`, 'info');
     }
+    pp.lastShotDesc = msg;
     pp.inPlay = false;
     pp.waitingServe = true;
     targetRing.visible = false;
@@ -1102,13 +1257,13 @@ export function buildPlaygroundSports(scene, world, { player, showToast, onRewar
     const bm = sportState.bm;
     const c = courts.badminton;
     const cc = c.courtCenter;
+    const aiLv = AI_LEVELS[sportState.aiLevelIdx];
 
     if (Math.hypot(player.pos.x - cc.x, player.pos.z - cc.z) > 19) {
       exitSport(true);
       return;
     }
 
-    // Update jump-smash vertical hop
     if (bm.playerJumpY > 0 || bm.playerJumpVel > 0) {
       bm.playerJumpY += bm.playerJumpVel * dt;
       bm.playerJumpVel -= GRAVITY * 1.35 * dt;
@@ -1119,17 +1274,17 @@ export function buildPlaygroundSports(scene, world, { player, showToast, onRewar
     }
 
     if (bm.waitingServe || !bm.inPlay) {
+      const aim = getLiveAimRatio();
       shuttleGroup.position.set(player.pos.x + 0.24, player.pos.y + 1.15, Math.max(cc.z + 1.2, player.pos.z - 0.4));
       shuttleGroup.rotation.set(0.4, 0, 0);
-      const target = new THREE.Vector3(cc.x + sportState.aimDir * 2.05, 0.05, cc.z - 5.1);
-      const v0 = solveBadmintonVelocity(shuttleGroup.position, target, 54);
+      const target = new THREE.Vector3(cc.x + aim * 2.25, 0.05, cc.z - 4.9);
+      const v0 = solveBadmintonVelocity(shuttleGroup.position, target, 52);
       const sim = simulateBadmintonPreview(shuttleGroup.position, v0);
-      updateParabolicPreviewArc(sim.pts, sim.land, 0x34d399);
+      updateParabolicBeads(sim.pts, sim.land, 0x34d399, 0.9);
       bmOpponent.userData.playAnim?.('Idle', 0.25, 1.0);
       return;
     }
 
-    // Aerodynamic quadratic drag integration: dv/dt = g - C_d * ||v|| * v
     const subSteps = 3;
     const subDt = dt / subSteps;
     for (let s = 0; s < subSteps; s++) {
@@ -1140,101 +1295,86 @@ export function buildPlaygroundSports(scene, world, { player, showToast, onRewar
       bm.vel.z -= BM_DRAG_CD * speed * bm.vel.z * subDt;
       bm.pos.addScaledVector(bm.vel, subDt);
 
-      // Net check at z = cc.z (top tape height = 1.524m)
       if ((prevZ - cc.z) * (bm.pos.z - cc.z) <= 0 && Math.abs(bm.pos.x - cc.x) <= 3.15) {
         if (bm.pos.y < c.netY) {
-          const playerWon = bm.lastHitter === 'ai';
-          finishBadmintonPoint(playerWon, playerWon ? '对手回球挂网！你得 1 分！' : '羽毛球挂网啦！试试【高远球 (J)】拉高抛物线过网');
+          finishBadmintonPoint(bm.lastHitter === 'ai', bm.lastHitter === 'ai' ? '对手回球下网得分' : '挂网失分');
           return;
         }
       }
 
-      // AI Opponent chases & returns shuttlecock on North half-court (z < cc.z - 0.6)
-      if (bm.lastHitter === 'player' && bm.pos.z < cc.z - 0.65 && bm.pos.y < 2.25 && bm.vel.y < 1.5) {
+      if (bm.lastHitter === 'player' && bm.pos.z < cc.z - 0.55 && bm.pos.y < 2.35 && bm.vel.y < 1.5) {
         const aiDist = Math.hypot(bmOpponent.position.x - bm.pos.x, bmOpponent.position.z - bm.pos.z);
-        if (aiDist < 1.55 && bm.pos.y > 0.35) {
-          // AI hits either a high deep clear or a mid-court drop back to player's half!
-          const isDrop = Math.random() < 0.32;
-          const pTarget = new THREE.Vector3(
-            cc.x + (Math.random() - 0.5) * 4.2,
-            0.05,
-            cc.z + (isDrop ? 2.25 : 4.85 + Math.random() * 1.1)
-          );
-          const aiDeg = isDrop ? 30 : 52;
+        if (aiDist <= aiLv.bmReach && bm.pos.y > 0.30) {
+          const stretch = aiDist / aiLv.bmReach;
+          const forcedErr = Math.random() < (aiLv.errBase + Math.max(0, stretch - 0.62) * 0.45) && bm.rally >= 2;
+          const popUpLift = !forcedErr && stretch > 0.68;
+          const isDrop = !forcedErr && !popUpLift && Math.random() < 0.28;
+
+          const pTarget = forcedErr
+            ? new THREE.Vector3(cc.x + (Math.random() < 0.5 ? -1 : 1) * 3.45, 0.05, cc.z + 4.5)
+            : new THREE.Vector3(
+                THREE.MathUtils.clamp(player.pos.x + (Math.random() - 0.5) * 3.1, cc.x - 2.45, cc.x + 2.45),
+                0.05,
+                cc.z + (popUpLift ? 3.2 : isDrop ? 2.15 : 4.65 + Math.random() * 0.9)
+              );
+          const aiDeg = popUpLift ? 58 : isDrop ? 29 : 50;
           bm.vel.copy(solveBadmintonVelocity(bm.pos, pTarget, aiDeg));
           bm.lastHitter = 'ai';
           bm.rally++;
           bmOpponent.userData.playAnim?.('Wave', 0.12, 1.7);
-          updateSpeechBubbleSprite(bmOppBubble, isDrop ? '🪶 小心网前吊球！' : '🌈 看我高远球拉后场！', '#6ee7b7');
+          updateSpeechBubbleSprite(
+            bmOppBubble,
+            forcedErr ? '😣 跑到位晚了回出界！' : popUpLift ? '💦 被动挑高球！别扣我！' : isDrop ? '🪶 网前轻吊！' : '🌈 后场高远！',
+            popUpLift ? '#fde047' : '#6ee7b7'
+          );
           sound.playBookPack();
           updateDockHeader();
         }
       }
 
-      // Ground touch check
       if (bm.pos.y <= 0.05) {
         const inCourtX = Math.abs(bm.pos.x - cc.x) <= c.courtWidth / 2 + 0.12;
         const onAiHalf = bm.pos.z < cc.z && bm.pos.z >= cc.z - c.courtLength / 2 - 0.15;
         const onPlayerHalf = bm.pos.z > cc.z && bm.pos.z <= cc.z + c.courtLength / 2 + 0.15;
-
-        let playerWon;
-        let reason;
-        if (bm.lastHitter === 'player') {
-          playerWon = inCourtX && onAiHalf;
-          reason = playerWon ? '🏸 羽毛球精准压线落地得分！' : '羽毛球出界啦！';
-        } else {
-          playerWon = !(inCourtX && onPlayerHalf);
-          reason = playerWon ? '对手回球出界！你得 1 分！' : '羽毛球落在己方界内，快用 WASD 跑向绿色落点圈接球！';
-        }
-        finishBadmintonPoint(playerWon, reason);
+        const playerWon = bm.lastHitter === 'player' ? (inCourtX && onAiHalf) : !(inCourtX && onPlayerHalf);
+        finishBadmintonPoint(playerWon, playerWon ? '精准落点得分！' : '球落地失分');
         return;
       }
     }
 
-    // Live predicted shuttlecock landing ring + remaining aerodynamic parabola arc when coming toward player!
     if (bm.queuedShot) {
       bm.queueTimer -= dt;
-      if (bm.queueTimer <= 0) {
-        bm.queuedShot = null;
-        updateDockHeader();
-      } else if (bm.lastHitter === 'ai' && bm.pos.z >= cc.z - 0.1) {
-        playerHitBadminton(bm.queuedShot, true);
-      }
+      if (bm.queueTimer <= 0) bm.queuedShot = null;
+      else if (bm.lastHitter === 'ai' && bm.pos.z >= cc.z - 0.1) playerHitBadminton(bm.queuedShot, true);
     }
     if (bm.lastHitter === 'ai') {
       const sim = simulateBadmintonPreview(bm.pos, bm.vel);
-      updateParabolicPreviewArc(sim.pts, sim.land, 0x4ade80);
+      updateParabolicBeads(sim.pts, sim.land, 0x4ade80, 0.85);
     } else {
-      arcLine.visible = false;
-      targetRing.visible = false;
+      hidePreviewBeads();
     }
 
-    // AI Opponent 2D court footwork (moves across X and Z on North half-court!)
-    let targetAiX = cc.x;
-    let targetAiZ = cc.z - 3.9;
-    if (bm.lastHitter === 'player') {
-      const simAi = simulateBadmintonPreview(bm.pos, bm.vel);
-      if (simAi.land) {
-        targetAiX = THREE.MathUtils.clamp(simAi.land.x, cc.x - 2.8, cc.x + 2.8);
-        targetAiZ = THREE.MathUtils.clamp(simAi.land.z, cc.z - 6.4, cc.z - 1.1);
+    // Human-like 2D Badminton AI Footwork with reaction delay & center-court recovery!
+    if (bm.aiReactionTimer > 0) {
+      bm.aiReactionTimer -= dt;
+    } else {
+      const tx = bm.lastHitter === 'player' ? bm.aiTargetX : cc.x;
+      const tz = bm.lastHitter === 'player' ? bm.aiTargetZ : cc.z - 3.6;
+      const dxAi = tx - bmOpponent.position.x;
+      const dzAi = tz - bmOpponent.position.z;
+      const dAi = Math.hypot(dxAi, dzAi);
+      if (dAi > 0.08) {
+        const step = Math.min(dAi, aiLv.bmSpeed * dt);
+        bmOpponent.position.x += (dxAi / dAi) * step;
+        bmOpponent.position.z += (dzAi / dAi) * step;
+        bmOpponent.rotation.y = Math.atan2(dxAi, dzAi);
+        bmOpponent.userData.playAnim?.('Run', 0.18, 0.95);
+      } else {
+        bmOpponent.rotation.y = 0;
+        bmOpponent.userData.playAnim?.('Idle', 0.22, 1.0);
       }
     }
-    const dxAi = targetAiX - bmOpponent.position.x;
-    const dzAi = targetAiZ - bmOpponent.position.z;
-    const dAi = Math.hypot(dxAi, dzAi);
-    if (dAi > 0.08) {
-      const spAi = 4.6;
-      const step = Math.min(dAi, spAi * dt);
-      bmOpponent.position.x += (dxAi / dAi) * step;
-      bmOpponent.position.z += (dzAi / dAi) * step;
-      bmOpponent.rotation.y = Math.atan2(dxAi, dzAi);
-      bmOpponent.userData.playAnim?.('Run', 0.18, 0.95);
-    } else {
-      bmOpponent.rotation.y = 0;
-      bmOpponent.userData.playAnim?.('Idle', 0.22, 1.0);
-    }
 
-    // Orient shuttlecock cork nose along velocity vector!
     shuttleGroup.position.copy(bm.pos);
     if (bm.vel.lengthSq() > 0.05) {
       const dir = bm.vel.clone().normalize();
@@ -1248,15 +1388,14 @@ export function buildPlaygroundSports(scene, world, { player, showToast, onRewar
     if (playerWon) {
       bm.playerScore++;
       sound.playCardBeep(true);
-      showToast(`🏸 ${msg}（比分 ${bm.playerScore}:${bm.aiScore}）`, 'success');
       if (bm.playerScore % 3 === 0 && onRewardCard) {
-        onRewardCard(2.0, '🏸 羽毛球精彩制胜 3 分！羽球社奖励校园卡 +¥2.0');
+        onRewardCard(2.0, `🏸 羽毛球拿下 ${bm.playerScore} 分！奖励 +¥2.0`);
       }
     } else {
       bm.aiScore++;
       sound.playCardBeep(false);
-      showToast(`🏸 ${msg}（比分 ${bm.playerScore}:${bm.aiScore}）`, 'info');
     }
+    bm.lastShotDesc = msg;
     bm.inPlay = false;
     bm.waitingServe = true;
     clearTrail();
@@ -1303,25 +1442,7 @@ export function buildPlaygroundSports(scene, world, { player, showToast, onRewar
   }
 
   function update(dt) {
-    const insidePg =
-      player.pos.y < 2.5 &&
-      player.pos.x >= 22.0 &&
-      player.pos.x <= 123.5 &&
-      player.pos.z >= 9.5 &&
-      player.pos.z <= 51.5;
-
-    if (insidePg !== sportState.inPlayground) {
-      sportState.inPlayground = insidePg;
-      if (!sportState.mode) {
-        renderDockButtons();
-      }
-    }
-
-    if (!sportState.mode) {
-      if (sportState.inPlayground) updateDockHeader();
-      return;
-    }
-
+    if (!sportState.mode) return;
     updatePlayerHandheldGear(dt);
     if (sportState.mode === 'basketball') updateBasketball(dt);
     else if (sportState.mode === 'pingpong') updatePingPong(dt);

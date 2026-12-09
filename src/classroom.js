@@ -464,11 +464,11 @@ export function buildClassroomSystem(scene, classrooms, callbacks) {
   classrooms.forEach((room) => {
     [MALE_TEACHER, FEMALE_TEACHER].forEach((model) => {
       const mesh = createPersonMesh({ model, isSeated: false, phaseOffset: Math.random() * 2 });
-      mesh.position.set(room.teacherPos.x, room.teacherPos.y, room.zCenter + 1.0);
-      mesh.rotation.y = -Math.PI / 2;
+      mesh.position.set(room.teacherPos.x, room.teacherPos.y, room.teacherPos.z);
+      mesh.rotation.y = Math.PI; // Faces North (-Z) toward student rows!
       mesh.visible = false;
       scene.add(mesh);
-      teachers.push({ room, model, mesh, target: mesh.position.clone(), targetYaw: -Math.PI / 2, yaw: -Math.PI / 2 });
+      teachers.push({ room, model, mesh, target: mesh.position.clone(), targetYaw: Math.PI, yaw: Math.PI });
     });
   });
 
@@ -515,54 +515,84 @@ export function buildClassroomSystem(scene, classrooms, callbacks) {
     return { ok: true };
   }
 
-  // ---------------- Chalkboard ----------------
+  // ---------------- Dual Left/Right Chalkboards (Flanking Center Projector!) ----------------
   function chalkFrame(ctx, W, H, room, gameMinutes) {
     ctx.fillStyle = '#153b26';
     ctx.fillRect(0, 0, W, H);
     ctx.strokeStyle = '#6b4423';
     ctx.lineWidth = 14;
-    ctx.strokeRect(0, 0, W, H);
-    ctx.fillStyle = 'rgba(255,255,255,0.22)';
-    ctx.font = 'bold 19px "PingFang SC", sans-serif';
+    ctx.strokeRect(0, 0, W / 2 - 8, H);
+    ctx.strokeRect(W / 2 + 8, 0, W / 2 - 8, H);
+    ctx.fillStyle = 'rgba(255,255,255,0.28)';
+    ctx.font = 'bold 17px "PingFang SC", sans-serif';
     ctx.textAlign = 'right';
-    ctx.fillText(`周一 · ${formatClock(gameMinutes)}  |  ${room.roomTitle}`, W - 26, 34);
+    ctx.fillText(`周一 · ${formatClock(gameMinutes)}`, W / 2 - 24, 34);
+    ctx.fillText(room.roomTitle, W - 24, 34);
     ctx.textAlign = 'left';
+  }
+
+  function wrapDrawLines(ctx, text, x, startY, maxWidth, lineHeight) {
+    const chars = [...text];
+    let line = '';
+    let y = startY;
+    for (let i = 0; i < chars.length; i++) {
+      const test = line + chars[i];
+      if (ctx.measureText(test).width > maxWidth && line.length > 0) {
+        ctx.fillText(line, x, y);
+        line = chars[i];
+        y += lineHeight;
+      } else {
+        line = test;
+      }
+    }
+    if (line) ctx.fillText(line, x, y);
+    return y + lineHeight;
   }
 
   function renderIdleBoard(ctx, room, slot, gameMinutes) {
     const next = getNextClass(gameMinutes, room.roomId);
     const nextAny = getNextClass(gameMinutes);
+    // Left Chalkboard: Next Course Info
     ctx.fillStyle = '#fde047';
-    ctx.font = 'bold 36px "PingFang SC", "Microsoft YaHei", sans-serif';
+    ctx.font = 'bold 28px "PingFang SC", "Microsoft YaHei", sans-serif';
     if (next) {
       const sameCourseBreak = !slot.isClass && slot.targetRoom === room.roomId && next.start === slot.end;
-      ctx.fillText(
-        sameCourseBreak ? `☕ 课间休息中 · ${formatClock(next.start)} 本教室继续上课` : `📌 本教室下一节：${formatClock(next.start)}《${next.course}》`,
-        46,
-        150
+      wrapDrawLines(
+        ctx,
+        sameCourseBreak ? `☕ 课间休息 · ${formatClock(next.start)} 继续上课` : `📌 下一节：${formatClock(next.start)}《${next.course}》`,
+        32,
+        115,
+        565,
+        38
       );
       ctx.fillStyle = '#e2e8f0';
-      ctx.font = '27px "PingFang SC", sans-serif';
-      ctx.fillText(`• 第${next.periodNum}节 · ${next.teacher.replace(/^[^\s]+\s/, '')} · 内容：${next.boardTitle.split('：')[1] || next.boardTitle}`, 46, 215);
+      ctx.font = '23px "PingFang SC", sans-serif';
+      wrapDrawLines(
+        ctx,
+        `主讲：${next.teacher.replace(/^[^\s]+\s/, '')} · 课题：${next.boardTitle.split('：')[1] || next.boardTitle}`,
+        32,
+        215,
+        565,
+        34
+      );
+      // Right Chalkboard: High-Freedom Classroom Tips
+      ctx.fillStyle = '#86efac';
+      ctx.font = 'bold 26px "PingFang SC", sans-serif';
+      ctx.fillText('✨ 课堂高自由度互动指南', 676, 115);
+      ctx.fillStyle = '#e2e8f0';
+      ctx.font = '22px "PingFang SC", sans-serif';
+      ctx.fillText('• 前门常开直通讲台，左转即学生座位区', 676, 175);
+      ctx.fillText('• 后门默认关闭，迟到可悄悄推后门溜入', 676, 222);
+      ctx.fillText('• 课上可举手提问、传纸条，或自由旁听', 676, 269);
       if (nextAny && nextAny.roomId !== room.roomId && nextAny.start < next.start) {
         ctx.fillStyle = '#fca5a5';
-        ctx.font = 'bold 28px "PingFang SC", sans-serif';
-        ctx.fillText(`⚠️ 但 ${formatClock(nextAny.start)} 的《${nextAny.course}》在隔壁【${nextAny.roomId} 教室】！`, 46, 275);
-      } else {
-        ctx.fillStyle = '#86efac';
-        ctx.font = '26px "PingFang SC", sans-serif';
-        ctx.fillText('• 找一个发光座位坐下即可上课（学号 1 号，有点名的课请按 Space 答“到”）', 46, 275);
-      }
-      if (slot.isMeal) {
-        ctx.fillStyle = '#7dd3fc';
-        ctx.font = '25px "PingFang SC", sans-serif';
-        ctx.fillText('🍱 现在是吃饭时间：至单餐厅 / 便利店 / 运动区 都可以去逛逛', 46, 335);
+        ctx.fillText(`⚠️ ${formatClock(nextAny.start)}《${nextAny.course}》在隔壁 ${nextAny.roomId}`, 676, 325);
       }
     } else {
-      ctx.fillText('🎉 本教室今天的课程已全部结束！', 46, 165);
+      ctx.fillText('🎉 本教室今日课程已全部结束！', 34, 165);
       ctx.fillStyle = '#bbf7d0';
-      ctx.font = '28px "PingFang SC", sans-serif';
-      ctx.fillText('可点击右上角【📘 课堂笔记】复习今天 10 节课的干货，22:30 前记得回宿舍！', 46, 235);
+      ctx.font = '24px "PingFang SC", sans-serif';
+      wrapDrawLines(ctx, '点击右上角【📘 笔记】可随时回顾全天 10 节专业课重点知识。', 676, 165, 560, 36);
     }
   }
 
@@ -580,14 +610,15 @@ export function buildClassroomSystem(scene, classrooms, callbacks) {
       return { isWritingChalk: false };
     }
 
+    // LEFT CHALKBOARD (x: 24..616): Code Listing & Chalk Animation
     ctx.fillStyle = '#fde047';
-    ctx.font = 'bold 28px "PingFang SC", "Microsoft YaHei", sans-serif';
-    ctx.fillText(slot.boardTitle, 34, 46);
+    ctx.font = 'bold 22px "PingFang SC", "Microsoft YaHei", sans-serif';
+    ctx.fillText((slot.boardTitle || '').slice(0, 26), 26, 44);
     ctx.strokeStyle = 'rgba(253, 224, 71, 0.45)';
     ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.moveTo(34, 58);
-    ctx.lineTo(W - 34, 58);
+    ctx.moveTo(26, 56);
+    ctx.lineTo(612, 56);
     ctx.stroke();
 
     const totalChars = slot.codeLines.reduce((acc, l) => acc + l.length, 0);
@@ -605,12 +636,16 @@ export function buildClassroomSystem(scene, classrooms, callbacks) {
     } else writeRatio = 1.0;
 
     let charsBudget = Math.floor(totalChars * THREE.MathUtils.clamp(writeRatio, 0, 1));
-    ctx.font = 'bold 20px "Menlo", "Monaco", "Courier New", monospace';
-    let cursorX = 38;
-    let cursorY = 90;
+    ctx.font = 'bold 15.5px "Menlo", "Monaco", "Courier New", monospace';
+    let cursorX = 28;
+    let cursorY = 86;
     const commentToken = slot.lang === 'PY' || slot.lang === 'SH' ? '#' : '//';
-    const lineH = slot.codeLines.length > 13 ? 26 : 28;
+    const lineH = slot.codeLines.length > 12 ? 27 : 30;
 
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(18, 62, 600, H - 76);
+    ctx.clip();
     slot.codeLines.forEach((line, idx) => {
       const y = 86 + idx * lineH;
       if (line.length === 0 || charsBudget <= 0) return;
@@ -621,53 +656,77 @@ export function buildClassroomSystem(scene, classrooms, callbacks) {
       const commentIdx = sub.indexOf(commentToken);
       if (trimmed.startsWith(commentToken)) {
         ctx.fillStyle = '#86efac';
-        ctx.fillText(sub, 38, y);
+        ctx.fillText(sub, 26, y);
       } else if (trimmed.startsWith('#include') || trimmed.startsWith('typedef') || trimmed.startsWith('$')) {
         const cut = commentIdx > 0 ? commentIdx : sub.length;
         ctx.fillStyle = trimmed.startsWith('$') ? '#fde68a' : '#93c5fd';
-        ctx.fillText(sub.slice(0, cut), 38, y);
+        ctx.fillText(sub.slice(0, cut), 26, y);
         if (commentIdx > 0) {
           ctx.fillStyle = '#86efac';
-          ctx.fillText(sub.slice(cut), 38 + ctx.measureText(sub.slice(0, cut)).width, y);
+          ctx.fillText(sub.slice(cut), 26 + ctx.measureText(sub.slice(0, cut)).width, y);
         }
       } else if (commentIdx > 0) {
         const codePart = sub.slice(0, commentIdx);
         ctx.fillStyle = '#ffffff';
-        ctx.fillText(codePart, 38, y);
+        ctx.fillText(codePart, 26, y);
         ctx.fillStyle = '#86efac';
-        ctx.fillText(sub.slice(commentIdx), 38 + ctx.measureText(codePart).width, y);
+        ctx.fillText(sub.slice(commentIdx), 26 + ctx.measureText(codePart).width, y);
       } else {
         ctx.fillStyle = slot.lang === 'MATH' && /[TF] \|/.test(sub) ? '#e0f2fe' : '#ffffff';
-        ctx.fillText(sub, 38, y);
+        ctx.fillText(sub, 26, y);
       }
       if (take < line.length) {
-        cursorX = 38 + ctx.measureText(sub).width;
+        cursorX = Math.min(595, 26 + ctx.measureText(sub).width);
         cursorY = y;
       }
     });
-
     if (isWritingChalk) {
       ctx.fillStyle = '#fde047';
-      ctx.fillRect(cursorX + 4, cursorY - 18, 9, 22);
+      ctx.fillRect(cursorX + 4, cursorY - 15, 8, 19);
+    }
+    ctx.restore();
+
+    // RIGHT CHALKBOARD (x: 664..1256): Core Exam Takeaways, Live Lecture Outline & Roll-Call Status!
+    ctx.fillStyle = '#7dd3fc';
+    ctx.font = 'bold 23px "PingFang SC", sans-serif';
+    ctx.fillText(`📖 《${slot.course}》重点板书推导`, 668, 44);
+    ctx.strokeStyle = 'rgba(125, 211, 252, 0.4)';
+    ctx.beginPath();
+    ctx.moveTo(668, 56);
+    ctx.lineTo(1254, 56);
+    ctx.stroke();
+
+    ctx.fillStyle = '#e2e8f0';
+    ctx.font = '21px "PingFang SC", sans-serif';
+    let ry = wrapDrawLines(ctx, `课题：${slot.boardTitle}`, 668, 98, 575, 32);
+
+    if (slot.hasRollCall && progress < 0.16) {
+      ctx.fillStyle = 'rgba(56, 189, 248, 0.22)';
+      ctx.fillRect(666, ry + 8, 580, 74);
+      ctx.fillStyle = '#fde047';
+      ctx.font = 'bold 23px "PingFang SC", sans-serif';
+      ctx.fillText(
+        `📋 点名中：1号(${rollCallState.playerAnswered ? '✅已答到' : '⏳按Space答到'}) · 2~4号`,
+        680,
+        ry + 52
+      );
+      ry += 102;
     }
 
-    if (progress >= 0.72) {
-      ctx.fillStyle = 'rgba(253, 224, 71, 0.14)';
-      ctx.fillRect(30, H - 56, W - 60, 40);
-      ctx.fillStyle = '#fde047';
-      ctx.font = 'bold 20px "PingFang SC", sans-serif';
-      ctx.fillText(slot.boardTakeaway, 42, H - 30);
-    } else if (slot.hasRollCall && progress < 0.14) {
-      ctx.fillStyle = 'rgba(56, 189, 248, 0.2)';
-      ctx.fillRect(30, 120, W - 60, 120);
-      ctx.fillStyle = '#7dd3fc';
-      ctx.font = 'bold 30px "PingFang SC", sans-serif';
-      ctx.fillText(
-        `📋 考勤点名中：1号(玩家 ${rollCallState.playerAnswered ? '✅已到' : '⏳请答到!'}) · 2号 · 3号 · 4号 ……`,
-        52,
-        190
-      );
-    }
+    ctx.fillStyle = '#fde047';
+    ctx.font = 'bold 22px "PingFang SC", sans-serif';
+    ry = wrapDrawLines(ctx, slot.boardTakeaway || '', 668, ry + 18, 575, 34);
+
+    ctx.fillStyle = '#bbf7d0';
+    ctx.font = '20px "PingFang SC", sans-serif';
+    wrapDrawLines(
+      ctx,
+      '💡 请结合正中央【多媒体投影幕布】动态图解理解底层执行流程；入座后可按 [H] 举手提问互动！',
+      668,
+      Math.min(H - 85, ry + 24),
+      575,
+      30
+    );
 
     room.boardTexture.needsUpdate = true;
     return { isWritingChalk };
@@ -1060,19 +1119,22 @@ export function buildClassroomSystem(scene, classrooms, callbacks) {
       }
       if (!t.mesh.visible) {
         t.mesh.visible = true;
-        t.mesh.position.set(t.room.teacherPos.x, t.room.teacherPos.y, t.room.zCenter - 0.4);
+        t.mesh.position.set(t.room.teacherPos.x, t.room.teacherPos.y, t.room.teacherPos.z);
       }
-      const zc = t.room.zCenter;
+      const zFront = t.room.zMax;
       const writing = writingByRoom[t.room.roomId];
       if (writing) {
-        t.target.set(t.room.teacherPos.x + 0.6, t.room.teacherPos.y, zc - 2.3 + Math.sin(elapsed * 0.35) * 1.5);
-        t.targetYaw = Math.PI / 2;
+        // Walk between Left Chalkboard (x=155.1) and Right Chalkboard (x=165.3), facing South (+Z = yaw 0) at board!
+        const sideX = progress < 0.5 ? 155.1 + Math.sin(elapsed * 0.45) * 1.4 : 165.0 + Math.sin(elapsed * 0.45) * 1.4;
+        t.target.set(sideX, t.room.teacherPos.y, zFront - 0.95);
+        t.targetYaw = 0;
       } else if (progress >= 0.38 && progress <= 0.64) {
-        t.target.set(t.room.teacherPos.x, t.room.teacherPos.y, zc + 1.0);
-        t.targetYaw = -Math.PI / 2 - 0.3;
+        // Stand beside Center Multimedia Projector Screen (x=160.2), facing North (-Z = yaw PI) toward students!
+        t.target.set(158.0, t.room.teacherPos.y, zFront - 1.45);
+        t.targetYaw = Math.PI - 0.25;
       } else {
-        t.target.set(t.room.teacherPos.x, t.room.teacherPos.y, zc - 0.4);
-        t.targetYaw = -Math.PI / 2;
+        t.target.set(t.room.teacherPos.x, t.room.teacherPos.y, t.room.teacherPos.z);
+        t.targetYaw = Math.PI;
       }
       const dx = t.target.x - t.mesh.position.x;
       const dz = t.target.z - t.mesh.position.z;

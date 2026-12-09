@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import {
   RoundedBoxGeometry,
   createProceduralTextures,
@@ -39,54 +40,51 @@ export function buildCampusWorld(scene) {
     return mesh;
   }
 
-  // PBR Materials with Procedural Surface Textures
+  // Cool Lightweight Lambert Materials (zero per-pixel GGX specular / CubeUV IBL heat!)
   const mats = {
-    snowGround: new THREE.MeshStandardMaterial({ color: 0xf2f7fd, roughness: 0.88, metalness: 0.02 }),
-    snowPure: new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.82, metalness: 0.04 }),
-    road: new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.85 }),
-    curb: new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.75 }),
-    dormWallA: new THREE.MeshStandardMaterial({ map: textures.stoneFacadeTex, color: 0xeef2f7, roughness: 0.78 }),
-    dormWallB: new THREE.MeshStandardMaterial({ map: textures.stoneFacadeTex, color: 0xffedd5, roughness: 0.78 }),
-    dormTrim: new THREE.MeshStandardMaterial({ color: 0x2563eb, roughness: 0.5, metalness: 0.15 }),
-    woodFloor: new THREE.MeshStandardMaterial({ map: textures.woodTex, roughness: 0.62 }),
-    canteenTile: new THREE.MeshStandardMaterial({ color: 0xfef9c3, roughness: 0.45 }),
-    roomWall: new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.85 }),
-    woodFurniture: new THREE.MeshStandardMaterial({ map: textures.woodTex, color: 0xb07d4f, roughness: 0.52 }),
-    woodLight: new THREE.MeshStandardMaterial({ map: textures.woodTex, color: 0xe2b788, roughness: 0.55 }),
-    woodDark: new THREE.MeshStandardMaterial({ color: 0x5c3a21, roughness: 0.58 }),
-    bedFrame: new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.6, roughness: 0.35 }),
-    glass: new THREE.MeshStandardMaterial({
+    snowGround: new THREE.MeshLambertMaterial({ color: 0xf2f7fd }),
+    snowPure: new THREE.MeshLambertMaterial({ color: 0xffffff }),
+    road: new THREE.MeshLambertMaterial({ map: textures.avenuePaverTex, color: 0xdbe3ee }),
+    crosswalkBrick: new THREE.MeshLambertMaterial({ map: textures.stoneFacadeTex, color: 0xb47b67 }),
+    curb: new THREE.MeshLambertMaterial({ color: 0x94a3b8 }),
+    dormWallA: new THREE.MeshLambertMaterial({ map: textures.stoneFacadeTex, color: 0xeef2f7 }),
+    dormWallB: new THREE.MeshLambertMaterial({ map: textures.stoneFacadeTex, color: 0xffedd5 }),
+    dormTrim: new THREE.MeshLambertMaterial({ color: 0x2563eb }),
+    woodFloor: new THREE.MeshLambertMaterial({ map: textures.woodTex }),
+    canteenTile: new THREE.MeshLambertMaterial({ color: 0xfef9c3 }),
+    roomWall: new THREE.MeshLambertMaterial({ color: 0xf8fafc }),
+    woodFurniture: new THREE.MeshLambertMaterial({ map: textures.woodTex, color: 0xb07d4f }),
+    woodLight: new THREE.MeshLambertMaterial({ map: textures.woodTex, color: 0xe2b788 }),
+    woodDark: new THREE.MeshLambertMaterial({ color: 0x5c3a21 }),
+    bedFrame: new THREE.MeshLambertMaterial({ color: 0x475569 }),
+    glass: new THREE.MeshLambertMaterial({
       color: 0x93c5fd,
       transparent: true,
-      opacity: 0.48,
-      roughness: 0.15,
-      metalness: 0.25
+      opacity: 0.48
     }),
     warmWindow: new THREE.MeshBasicMaterial({ color: 0xfef08a }),
-    darkWindow: new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.3, metalness: 0.4 }),
-    canteenWall: new THREE.MeshStandardMaterial({ map: textures.stoneFacadeTex, color: 0xfef3c7, roughness: 0.75 }),
-    canteenRoof: new THREE.MeshStandardMaterial({ color: 0x991b1b, roughness: 0.55 }),
-    stone: new THREE.MeshStandardMaterial({ color: 0x9ca3af, roughness: 0.8 }),
-    riverWater: new THREE.MeshStandardMaterial({
+    darkWindow: new THREE.MeshLambertMaterial({ color: 0x334155 }),
+    canteenWall: new THREE.MeshLambertMaterial({ map: textures.stoneFacadeTex, color: 0xfef3c7 }),
+    canteenRoof: new THREE.MeshLambertMaterial({ color: 0x991b1b }),
+    stone: new THREE.MeshLambertMaterial({ color: 0x9ca3af }),
+    riverWater: new THREE.MeshLambertMaterial({
       map: textures.riverFlowTex,
       transparent: true,
-      opacity: 0.9,
-      roughness: 0.14,
-      metalness: 0.18
+      opacity: 0.9
     }),
-    trackRed: new THREE.MeshStandardMaterial({ color: 0xc2410c, roughness: 0.82 }),
-    courtBlue: new THREE.MeshStandardMaterial({ color: 0x1d4ed8, roughness: 0.75 }),
-    turfGreen: new THREE.MeshStandardMaterial({ color: 0x15803d, roughness: 0.85 }),
-    scienceWall: new THREE.MeshStandardMaterial({ map: textures.stoneFacadeTex, color: 0xdbeafe, roughness: 0.72 }),
-    sciencePillar: new THREE.MeshStandardMaterial({ color: 0x1e3a8a, roughness: 0.5, metalness: 0.15 }),
-    stairFloor: new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.65 }),
-    stairStep: new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.65 }),
-    metal: new THREE.MeshStandardMaterial({ color: 0x64748b, metalness: 0.65, roughness: 0.32 }),
-    serverBlack: new THREE.MeshStandardMaterial({ color: 0x111827, metalness: 0.5, roughness: 0.35 }),
+    trackRed: new THREE.MeshLambertMaterial({ color: 0xc2410c }),
+    courtBlue: new THREE.MeshLambertMaterial({ color: 0x1d4ed8 }),
+    turfGreen: new THREE.MeshLambertMaterial({ color: 0x15803d }),
+    scienceWall: new THREE.MeshLambertMaterial({ map: textures.stoneFacadeTex, color: 0xdbeafe }),
+    sciencePillar: new THREE.MeshLambertMaterial({ color: 0x1e3a8a }),
+    stairFloor: new THREE.MeshLambertMaterial({ color: 0xcbd5e1 }),
+    stairStep: new THREE.MeshLambertMaterial({ color: 0x94a3b8 }),
+    metal: new THREE.MeshLambertMaterial({ color: 0x64748b }),
+    serverBlack: new THREE.MeshLambertMaterial({ color: 0x111827 }),
     ledGreen: new THREE.MeshBasicMaterial({ color: 0x22c55e }),
     ledCyan: new THREE.MeshBasicMaterial({ color: 0x38bdf8 }),
-    hazardYellow: new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.5 }),
-    hazardOrange: new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.5 })
+    hazardYellow: new THREE.MeshLambertMaterial({ color: 0xfacc15 }),
+    hazardOrange: new THREE.MeshLambertMaterial({ color: 0xf97316 })
   };
 
   // ==================== 1. SKY, REAL-TIME SHADOWS, ORGANIC SNOW HILLS & 3D WIND RIBBONS ====================
@@ -98,14 +96,14 @@ export function buildCampusWorld(scene) {
   const dirLight = new THREE.DirectionalLight(0xfff8e7, 1.35);
   dirLight.position.set(45, 95, 45);
   dirLight.castShadow = true;
-  // Tight player-following 1024x1024 shadow frustum (4x lower fillrate + sharper shadows + culls 85% of distant geometry!)
-  dirLight.shadow.mapSize.set(1024, 1024);
+  // Tight player-following 768x768 shadow frustum (56m x 56m local box -> 44% fewer shadow pixels, throttled to 12Hz!)
+  dirLight.shadow.mapSize.set(768, 768);
   dirLight.shadow.camera.near = 8;
-  dirLight.shadow.camera.far = 185;
-  dirLight.shadow.camera.left = -34;
-  dirLight.shadow.camera.right = 34;
-  dirLight.shadow.camera.top = 34;
-  dirLight.shadow.camera.bottom = -34;
+  dirLight.shadow.camera.far = 175;
+  dirLight.shadow.camera.left = -28;
+  dirLight.shadow.camera.right = 28;
+  dirLight.shadow.camera.top = 28;
+  dirLight.shadow.camera.bottom = -28;
   dirLight.shadow.bias = -0.0007;
   scene.add(dirLight);
   scene.add(dirLight.target);
@@ -181,7 +179,7 @@ export function buildCampusWorld(scene) {
     return -1;
   }
 
-  const snowCount = 900;
+  const snowCount = 560;
   const snowPositions = new Float32Array(snowCount * 3);
   for (let i = 0; i < snowCount; i++) {
     const sx = -32 + (Math.random() - 0.5) * 92;
@@ -206,27 +204,57 @@ export function buildCampusWorld(scene) {
   const snowParticles = new THREE.Points(snowGeo, snowMat);
   scene.add(snowParticles);
 
-  // ==================== 2. CAMPUS ROADS ====================
-  addBox(10, 0.04, 122, mats.road, 0, 0.0, 59);
-  addBox(0.5, 0.14, 120, mats.snowPure, -5.2, 0.07, 60);
-  addBox(0.5, 0.14, 120, mats.snowPure, 5.2, 0.07, 60);
+  // ==================== 2. COLLEGIATE HERRINGBONE GRANITE AVENUES, CURBSTONES & BRICK CROSSWALKS (ZERO-CLIPPING!) ====================
+  // Dormitory Promenade (x = 0, z: 0 .. 120)
+  addBox(10, 0.036, 122, mats.road, 0, 0.0, 59);
+  addBox(0.62, 0.10, 120, mats.curb, -5.25, 0.05, 60);
+  addBox(0.44, 0.05, 120, mats.snowPure, -5.28, 0.11, 60);
+  addBox(0.62, 0.10, 120, mats.curb, 5.25, 0.05, 60);
+  addBox(0.44, 0.05, 120, mats.snowPure, 5.28, 0.11, 60);
 
-  addBox(144, 0.04, 10, mats.road, 66, 0.0, 0);
-  addBox(124, 0.14, 0.5, mats.snowPure, 66, 0.07, -5.2);
+  // Central River & Playground Boulevard (z = 0, x: -6 .. 138)
+  addBox(144, 0.036, 10, mats.road, 66, 0.0, 0);
+  addBox(124, 0.10, 0.62, mats.curb, 66, 0.05, -5.25);
+  addBox(124, 0.05, 0.44, mats.snowPure, 66, 0.11, -5.28);
   // Leave curb opening at z=+5.2 around x=62 for the open Playground entrance!
-  addBox(52, 0.14, 0.5, mats.snowPure, 31, 0.07, 5.2);
-  addBox(60, 0.14, 0.5, mats.snowPure, 97, 0.07, 5.2);
-  addBox(8.5, 0.045, 5.0, mats.road, 62, 0.005, 7.2); // Walkway into playground
+  addBox(52, 0.10, 0.62, mats.curb, 31, 0.05, 5.25);
+  addBox(52, 0.05, 0.44, mats.snowPure, 31, 0.11, 5.28);
+  addBox(60, 0.10, 0.62, mats.curb, 97, 0.05, 5.25);
+  addBox(60, 0.05, 0.44, mats.snowPure, 97, 0.11, 5.28);
+  addBox(8.5, 0.04, 5.0, mats.road, 62, 0.004, 7.2); // Walkway into playground
 
   // Walkway into 至单餐厅 at corner (x: -10..-5, z = -2)
-  addBox(5.5, 0.045, 5.2, mats.road, -7.5, 0.005, -2.0);
+  addBox(5.5, 0.04, 5.2, mats.road, -7.5, 0.004, -2.0);
 
   // Science & Library Avenue extended North past 理科楼 all the way to the 4-Story 山东大学图书馆 (x = 130, z: 5 .. -165)!
-  addBox(10, 0.04, 170, mats.road, 130, 0.0, -80);
-  addBox(0.5, 0.14, 164, mats.snowPure, 124.8, 0.07, -82);
-  addBox(0.5, 0.14, 34, mats.snowPure, 135.2, 0.07, -20);
-  addBox(0.5, 0.14, 18, mats.snowPure, 135.2, 0.07, -91);
-  addBox(8, 0.045, 11, mats.road, 138.5, 0.005, -44);
+  addBox(10, 0.036, 170, mats.road, 130, 0.0, -80);
+  addBox(0.62, 0.10, 164, mats.curb, 124.75, 0.05, -82);
+  addBox(0.44, 0.05, 164, mats.snowPure, 124.72, 0.11, -82);
+  addBox(0.62, 0.10, 34, mats.curb, 135.25, 0.05, -20);
+  addBox(0.44, 0.05, 34, mats.snowPure, 135.28, 0.11, -20);
+  addBox(0.62, 0.10, 18, mats.curb, 135.25, 0.05, -91);
+  addBox(0.44, 0.05, 18, mats.snowPure, 135.28, 0.11, -91);
+  addBox(8, 0.04, 11, mats.road, 138.5, 0.004, -44);
+
+  // Decorative Sandstone/Terracotta Pedestrian Crosswalk Inlays & Median Paver Stripes (y = 0.012, flush & zero-clip!)
+  [
+    [0, 102.0, 9.2, 3.2],   // Dorm 1 & Vehicle Plaza crossing
+    [0, 7.5, 9.2, 3.0],     // Canteen / Convenience Store crossing
+    [62, 0.0, 3.2, 9.2],    // Playground Main Gate crossing
+    [130, -44.0, 9.2, 3.6], // Science Building Portico crossing
+    [130, -126.0, 9.2, 4.4] // SDU Main Library Archway crossing
+  ].forEach(([cx, cz, cw, cd]) => {
+    addBox(cw, 0.024, cd, mats.crosswalkBrick, cx, 0.011, cz);
+    const horizontal = cw > cd;
+    const count = 5;
+    for (let s = -2; s <= 2; s++) {
+      if (horizontal) {
+        addBox(1.1, 0.026, cd * 0.76, mats.snowPure, cx + s * 1.75, 0.012, cz);
+      } else {
+        addBox(cw * 0.76, 0.026, 1.1, mats.snowPure, cx, 0.012, cz + s * 1.75);
+      }
+    }
+  });
 
   // ==================== 3. SPACIOUS ENLARGED DORM 1: ROOM 101 (13.0m x 10.2m) + 5.0m WIDE CORRIDOR + WARDROBE & GLB BEDS ====================
   // Layout:
@@ -409,6 +437,21 @@ export function buildCampusWorld(scene) {
     maxDist: 3.8
   });
 
+  // 2B) Protagonist's Insulated Thermos Water Cup on Room 101 Study Desk (thermos_cup.glb — 主人公宿舍有水杯可带上!)
+  const dormThermos = new THREE.Group();
+  dormThermos.position.set(-31.78, 0.77, 94.08);
+  attachGlbToGroup(dormThermos, 'thermos_cup.glb', {
+    scale: 1.15,
+    hitBox: [0.22, 0.34, 0.22]
+  });
+  scene.add(dormThermos);
+  interactables.push({
+    id: 'thermosCup',
+    mesh: dormThermos,
+    label: '🥤 带上宿舍保温随行水杯（可在教学楼/图书馆/走廊饮水机接水喝！）',
+    maxDist: 3.8
+  });
+
   // 3) Four-Season Wardrobe (dorm_wardrobe.glb) + Full-Length Dressing Mirror on East Wall (x = -26.65, z = 98.2, facing West -X!)
   const wardrobeGroup = new THREE.Group();
   wardrobeGroup.position.set(-26.62, 0, 98.4);
@@ -549,6 +592,23 @@ export function buildCampusWorld(scene) {
     });
   });
 
+  // Smart Hot/Warm Water Dispenser in Dorm 1 Corridor (x = -16.8, z = 104.0, facing +Z South!)
+  const dormWaterDispenser = new THREE.Group();
+  dormWaterDispenser.position.set(-16.8, 0, 104.02);
+  attachGlbToGroup(dormWaterDispenser, 'water_dispenser.glb', {
+    rotationY: -Math.PI / 2,
+    hitBox: [0.75, 1.55, 0.65]
+  });
+  scene.add(dormWaterDispenser);
+  addCollider(-17.2, -16.4, 103.65, 104.38, 0, 1.55);
+  interactables.push({
+    id: 'waterDispenser',
+    mesh: dormWaterDispenser,
+    locationName: '1栋公寓走廊饮水站',
+    label: '💧 在【公寓智能饮水机】接热水/温水（支持宿舍水杯接水）',
+    maxDist: 3.8
+  });
+
   // ==================== WIDENED DORM 1 ACCESS LOBBY (x in [-12.0, -5.0], z in [100.5, 111.5]) ====================
   addBox(0.25, 3.95, 3.0, mats.dormWallA, -12.0, 1.98, 102.0, scene, true); // West lobby north wing
   addBox(0.25, 3.95, 3.0, mats.dormWallA, -12.0, 1.98, 110.0, scene, true); // West lobby south wing
@@ -622,30 +682,47 @@ export function buildCampusWorld(scene) {
   sensorSign.rotation.y = -Math.PI / 2;
   scene.add(sensorSign);
 
-  addBox(0.35, 1.15, 3.8, mats.metal, -6.3, 0.58, 102.5, scene, true);
-  addBox(0.35, 1.15, 3.8, mats.metal, -6.3, 0.58, 109.5, scene, true);
-  const readerPillar = addBox(0.45, 1.25, 0.4, mats.sciencePillar, -6.3, 0.63, 104.55, scene, true);
+  // Upgraded 3D Smart Champagne-Titanium & OLED Speed-Gate Turnstiles (smart_turnstile_gate.glb)!
+  addBox(0.22, 1.18, 3.0, mats.glass, -6.3, 0.59, 102.2, scene, true);
+  addBox(0.22, 1.18, 3.0, mats.glass, -6.3, 0.59, 109.8, scene, true);
+
+  const dormSmartGateA = new THREE.Group();
+  dormSmartGateA.position.set(-6.3, 0, 105.0);
+  attachGlbToGroup(dormSmartGateA, 'smart_turnstile_gate.glb', {
+    rotationY: Math.PI, // Faces West (-X) toward incoming Dorm 1 residents!
+    hitBox: [1.6, 1.5, 1.3]
+  });
+  scene.add(dormSmartGateA);
+
+  const dormSmartGateB = new THREE.Group();
+  dormSmartGateB.position.set(-6.3, 0, 107.0);
+  attachGlbToGroup(dormSmartGateB, 'smart_turnstile_gate.glb', {
+    rotationY: Math.PI,
+    hitBox: [1.6, 1.5, 1.3]
+  });
+  scene.add(dormSmartGateB);
+
   const gateLedMat = new THREE.MeshBasicMaterial({ color: 0xef4444 });
-  const gateLed = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.18, 0.22), gateLedMat);
-  gateLed.position.set(-6.05, 1.12, 104.55);
+  const gateLed = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.16, 0.22), gateLedMat);
+  gateLed.position.set(-6.85, 1.06, 105.52);
   scene.add(gateLed);
 
   const gateFlapPivot = new THREE.Group();
-  gateFlapPivot.position.set(-6.3, 0.65, 104.75);
+  gateFlapPivot.position.set(-6.3, 0.62, 104.58);
   const gateFlapMesh = new THREE.Mesh(
-    new THREE.BoxGeometry(0.08, 0.72, 2.55),
-    new THREE.MeshLambertMaterial({ color: 0xf87171, transparent: true, opacity: 0.75 })
+    new THREE.BoxGeometry(0.06, 0.72, 2.84),
+    new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.52 })
   );
-  gateFlapMesh.position.set(0, 0, 1.28);
+  gateFlapMesh.position.set(0, 0, 1.42);
   gateFlapPivot.add(gateFlapMesh);
   scene.add(gateFlapPivot);
-  const gateCollider = addCollider(-6.55, -6.05, 104.4, 107.6, 0, 2.2);
+  const gateCollider = addCollider(-6.55, -6.05, 104.3, 107.7, 0, 2.2);
 
-  [readerPillar, gateFlapMesh, sensorSign, sensorPad].forEach((m) => {
+  [dormSmartGateA, dormSmartGateB, gateFlapMesh, sensorSign, sensorPad].forEach((m) => {
     interactables.push({
       id: 'gateReader',
       mesh: m,
-      label: '💳 刷门禁卡出楼',
+      label: '😊 智能门禁刷脸/刷卡出楼',
       maxDist: 4.2
     });
   });
@@ -776,27 +853,124 @@ export function buildCampusWorld(scene) {
   parkingSign.rotation.y = -Math.PI / 2;
   scene.add(parkingSign);
 
+  // ==================== MULTI-VEHICLE FLEETS: E-SCOOTERS, BICYCLES, KICK SCOOTERS & WINTER SLEDS! ====================
+  const VEHICLE_CATALOG = {
+    scooter: {
+      model: 'campus_scooter.glb',
+      scale: 1.12,
+      hitBox: [1.55, 1.25, 0.72],
+      icon: '🛵',
+      name: '共享小电驴',
+      desc: '坐姿骑行 · 极速省力',
+      rideClip: 'RideScooter',
+      speedNormal: 11.8,
+      speedBoost: 14.6,
+      meshY: 0.05,
+      avatarYOffset: 0.06,
+      avatarForwardOffset: -0.05,
+      bankFactor: 0.18
+    },
+    bicycle: {
+      model: 'campus_bicycle.glb',
+      scale: 1.05,
+      hitBox: [1.78, 1.08, 0.66],
+      icon: '🚲',
+      name: '校园通勤自行车',
+      desc: '俯身扶把 · 双腿真实踩踏骑行',
+      rideClip: 'RideBike',
+      speedNormal: 8.8,
+      speedBoost: 12.2,
+      meshY: 0.02,
+      avatarYOffset: 0.04,
+      avatarForwardOffset: -0.08,
+      bankFactor: 0.24
+    },
+    kick_scooter: {
+      model: 'kick_scooter.glb',
+      scale: 1.08,
+      hitBox: [1.15, 1.05, 0.56],
+      icon: '🛴',
+      name: '铝合金滑板车',
+      desc: '单脚踏板 · 右腿蹬雪灵巧滑行',
+      rideClip: 'RideKick',
+      speedNormal: 7.4,
+      speedBoost: 10.4,
+      meshY: 0.02,
+      avatarYOffset: 0.08,
+      avatarForwardOffset: -0.06,
+      bankFactor: 0.20
+    },
+    sled: {
+      model: 'winter_sled.glb',
+      scale: 1.12,
+      hitBox: [1.42, 0.62, 0.68],
+      icon: '🛷',
+      name: '冬日实木弯橇雪橇',
+      desc: '低姿坐滑 · 雪地漂移畅滑',
+      rideClip: 'RideSled',
+      speedNormal: 9.2,
+      speedBoost: 13.2,
+      meshY: 0.02,
+      avatarYOffset: 0.01,
+      avatarForwardOffset: -0.08,
+      bankFactor: 0.28
+    }
+  };
+
   const campusScooters = [];
-  for (let i = 0; i < 4; i++) {
-    const vz = 99.3 + i * 1.75;
-    const scooterGroup = new THREE.Group();
-    scooterGroup.position.set(9.4, 0.08, vz);
-    attachGlbToGroup(scooterGroup, 'campus_scooter.glb', {
-      scale: 1.15,
-      hitBox: [1.55, 1.25, 0.72]
+  const vehiclePlacements = [
+    // Dorm 1 Parking Canopy (all 4 vehicle types right outside Dorm 1!)
+    { type: 'scooter', x: 9.4, z: 98.8, rotY: 0 },
+    { type: 'bicycle', x: 9.4, z: 100.8, rotY: 0 },
+    { type: 'kick_scooter', x: 9.4, z: 102.7, rotY: 0 },
+    { type: 'sled', x: 9.4, z: 104.6, rotY: 0 },
+    // Canteen & Convenience Store Crossroads Hub
+    { type: 'bicycle', x: 7.2, z: 8.6, rotY: -Math.PI / 2 },
+    { type: 'kick_scooter', x: 7.2, z: 10.4, rotY: -Math.PI / 2 },
+    { type: 'sled', x: -6.8, z: 9.8, rotY: 0 },
+    // Science Building & 4-Story SDU Library Forecourt Hubs
+    { type: 'bicycle', x: 123.6, z: -49.5, rotY: Math.PI / 2 },
+    { type: 'sled', x: 123.6, z: -51.6, rotY: Math.PI / 2 },
+    { type: 'scooter', x: 123.6, z: -118.5, rotY: Math.PI / 2 },
+    { type: 'kick_scooter', x: 123.6, z: -120.4, rotY: Math.PI / 2 }
+  ];
+
+  vehiclePlacements.forEach((vp, i) => {
+    const spec = VEHICLE_CATALOG[vp.type];
+    const vGroup = new THREE.Group();
+    vGroup.position.set(vp.x, spec.meshY, vp.z);
+    vGroup.rotation.y = vp.rotY;
+    attachGlbToGroup(vGroup, spec.model, {
+      scale: spec.scale,
+      hitBox: spec.hitBox,
+      isExterior: true
     });
-    scene.add(scooterGroup);
-    const scCollider = addCollider(8.65, 10.15, vz - 0.34, vz + 0.34, 0, 1.25);
-    const scooterRec = { index: i + 1, mesh: scooterGroup, collider: scCollider };
-    campusScooters.push(scooterRec);
+    scene.add(vGroup);
+    const scCollider = addCollider(vp.x - 0.62, vp.x + 0.62, vp.z - 0.34, vp.z + 0.34, 0, 1.15);
+    const vehicleRec = {
+      index: i + 1,
+      vehicleType: vp.type,
+      icon: spec.icon,
+      name: spec.name,
+      rideClip: spec.rideClip,
+      speedNormal: spec.speedNormal,
+      speedBoost: spec.speedBoost,
+      meshY: spec.meshY,
+      avatarYOffset: spec.avatarYOffset,
+      avatarForwardOffset: spec.avatarForwardOffset,
+      bankFactor: spec.bankFactor,
+      mesh: vGroup,
+      collider: scCollider
+    };
+    campusScooters.push(vehicleRec);
     interactables.push({
       id: 'vehicle',
-      mesh: scooterGroup,
-      scooterData: scooterRec,
-      label: `🛵 骑上校园共享小电驴 #${i + 1}（极速畅游校园）`,
+      mesh: vGroup,
+      scooterData: vehicleRec,
+      label: `${spec.icon} 使用【${spec.name}】（${spec.desc} · 按 F 下车）`,
       maxDist: 4.2
     });
-  }
+  });
 
   // ==================== 6. FULLY DEVELOPED CANTEEN: 餐厅1 · 至单餐厅 (6 WINDOWS + POS CARD PAYMENT) ====================
   // Interior bounds: x in [-34.0, -10.0], z in [-14.0, +8.0], ceiling y = 7.6
@@ -979,6 +1153,43 @@ export function buildCampusWorld(scene) {
       friendDiner.rotation.y = Math.PI;
       scene.add(friendDiner);
     }
+  });
+
+  // High-Freedom Standing Bistro Tables & Queuing/Chatting Standing Canteen Diners!
+  [[-12.8, -6.2], [-12.8, 2.4]].forEach(([bx, bz], bIdx) => {
+    const bTop = new THREE.Mesh(new THREE.CylinderGeometry(0.54, 0.54, 0.05, 14), mats.woodLight);
+    bTop.position.set(bx, 1.04, bz);
+    const bPole = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.08, 1.02, 10), mats.metal);
+    bPole.position.set(bx, 0.51, bz);
+    const bBase = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.30, 0.03, 12), mats.metal);
+    bBase.position.set(bx, 0.015, bz);
+    scene.add(bTop, bPole, bBase);
+    addCollider(bx - 0.55, bx + 0.55, bz - 0.55, bz + 0.55, 0, 1.1);
+
+    const standerA = createPersonMesh({ variant: bIdx * 3 + 7, isSeated: false });
+    standerA.position.set(bx - 0.72, 0, bz - 0.15);
+    standerA.rotation.y = Math.PI / 2;
+    standerA.userData.playAnim?.('Phone', 0, 1.0);
+    scene.add(standerA);
+
+    const standerB = createPersonMesh({ variant: bIdx * 3 + 9, isSeated: false });
+    standerB.position.set(bx + 0.72, 0, bz + 0.15);
+    standerB.rotation.y = -Math.PI / 2;
+    standerB.userData.playAnim?.('Talk', 0, 0.95);
+    scene.add(standerB);
+  });
+
+  // Standing students queuing & browsing food windows along x = -28.0!
+  [
+    { x: -28.0, z: -7.4, rotY: -Math.PI / 2, model: 'summer_shirt_male.glb', anim: 'Idle' },
+    { x: -27.8, z: -1.4, rotY: -Math.PI / 2 + 0.18, model: 'autumn_cardigan_female.glb', anim: 'Phone' },
+    { x: -28.1, z: 4.3, rotY: -Math.PI / 2 - 0.15, model: 'winter_parka_male.glb', anim: 'Talk' }
+  ].forEach((sq) => {
+    const qPerson = createPersonMesh({ model: sq.model, isSeated: false });
+    qPerson.position.set(sq.x, 0, sq.z);
+    qPerson.rotation.y = sq.rotY;
+    qPerson.userData.playAnim?.(sq.anim, 0, 1.0);
+    scene.add(qPerson);
   });
 
   // Corner Road Sign
@@ -1175,8 +1386,8 @@ export function buildCampusWorld(scene) {
   });
 
   const soccerBall = new THREE.Mesh(
-    new THREE.SphereGeometry(0.26, 16, 16),
-    new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.45 })
+    new THREE.SphereGeometry(0.26, 14, 14),
+    new THREE.MeshLambertMaterial({ color: 0xffffff })
   );
   soccerBall.position.set(52, 0.28, 30);
   soccerBall.castShadow = true;
@@ -1231,8 +1442,8 @@ export function buildCampusWorld(scene) {
   scene.add(bballCourtSign);
 
   const basketball = new THREE.Mesh(
-    new THREE.SphereGeometry(0.125, 18, 18),
-    new THREE.MeshStandardMaterial({ color: 0xea580c, roughness: 0.55 })
+    new THREE.SphereGeometry(0.125, 14, 14),
+    new THREE.MeshLambertMaterial({ color: 0xea580c })
   );
   basketball.position.set(101.5, 0.16, 19.6);
   basketball.castShadow = true;
@@ -1248,7 +1459,7 @@ export function buildCampusWorld(scene) {
   });
 
   // 2. 🏓 Table Tennis / Ping-Pong Arena (South-Center Plaza x = 101.5, z = 41.0)
-  addBox(11.6, 0.045, 14.5, new THREE.MeshStandardMaterial({ color: 0x991b1b, roughness: 0.78 }), 101.5, 0.02, 41.2);
+  addBox(11.6, 0.045, 14.5, mats.canteenRoof, 101.5, 0.02, 41.2);
   const pingPongTableMain = new THREE.Group();
   pingPongTableMain.position.set(102.6, 0.02, 41.2);
   attachGlbToGroup(pingPongTableMain, 'sport_pingpong.glb', {
@@ -1287,7 +1498,7 @@ export function buildCampusWorld(scene) {
   });
 
   // 3. 🏸 Regulation Badminton Court (East Plaza x = 115.8, z = 30.5, 6.1m x 13.4m)
-  const bmGreenMat = new THREE.MeshStandardMaterial({ color: 0x059669, roughness: 0.72 });
+  const bmGreenMat = new THREE.MeshLambertMaterial({ color: 0x059669 });
   addBox(8.6, 0.05, 16.4, bmGreenMat, 115.8, 0.022, 30.5);
   // White BWF court boundary & service lines (6.1m x 13.4m -> x: 112.75..118.85, z: 23.8..37.2)
   addBox(6.1, 0.056, 0.08, mats.snowPure, 115.8, 0.028, 23.8);
@@ -1464,7 +1675,7 @@ export function buildCampusWorld(scene) {
 
   const animatedLabProps = [];
   const scienceElevatorDoors = [];
-  const matElevDoor = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, metalness: 0.78, roughness: 0.24 });
+  const matElevDoor = new THREE.MeshLambertMaterial({ color: 0xcbd5e1 });
 
   for (let f = 0; f < 5; f++) {
     const baseY = f * FLOOR_H;
@@ -1721,119 +1932,221 @@ export function buildCampusWorld(scene) {
     }
   }
 
-  // ==================== 11. 5F CLASSROOMS: 501 (C语言 8:00-9:50) & 502 (Python 10:10-12:00) ====================
+  // ==================== 11. 5F CLASSROOMS: 501 & 502 (FRONT DOOR OPEN -> PODIUM AHEAD -> TURN LEFT FOR SEATS -> BACK DOOR CLOSED -> CENTER PROJECTOR + LEFT/RIGHT CHALKBOARDS!) ====================
   const Y5 = 16.0;
-  // 5F Corridor Partition Wall (x = 150.0) with Doorway 501 [-54.4..-52.0] and Doorway 502 [-70.4..-68.0]
-  addBox(0.28, 4.0, 3.4, mats.roomWall, 150.0, Y5 + 2.0, -50.3, scene, true);
-  addBox(0.28, 4.0, 13.6, mats.roomWall, 150.0, Y5 + 2.0, -61.2, scene, true);
-  addBox(0.28, 4.0, 12.0, mats.roomWall, 150.0, Y5 + 2.0, -76.4, scene, true);
-  // Dividing Wall between 501 & 502
+  // Smart Water Dispenser on 5F Classroom Corridor Landing (x = 148.2, z = -49.6) & 1F Study Lobby!
+  [0, 16.0].forEach((wy, idx) => {
+    const sciWater = new THREE.Group();
+    sciWater.position.set(148.4, wy, -49.4);
+    attachGlbToGroup(sciWater, 'water_dispenser.glb', {
+      rotationY: Math.PI / 2,
+      hitBox: [0.75, 1.55, 0.65]
+    });
+    scene.add(sciWater);
+    addCollider(148.0, 148.8, -49.8, -49.0, wy, wy + 1.55);
+    interactables.push({
+      id: 'waterDispenser',
+      mesh: sciWater,
+      locationName: `理科楼 ${idx === 0 ? '1F' : '5F'} 直饮水站`,
+      label: `💧 在【理科楼 ${idx === 0 ? '1F' : '5F'} 智能饮水机】接温水/热水`,
+      maxDist: 3.8
+    });
+  });
+
+  // 5F Corridor Partition Wall at x = 150.0 with TWO Doorways per Classroom:
+  //   501 (z in [-65.3, -49.0]): Front Door (OPEN) z in [-52.2, -50.4], Back Door (CLOSED) z in [-64.2, -62.4]
+  //   502 (z in [-82.2, -65.7]): Front Door (OPEN) z in [-68.9, -67.1], Back Door (CLOSED) z in [-81.0, -79.2]
+  // Solid wall segments along x = 150.0:
+  addBox(0.28, 4.0, 1.6, mats.roomWall, 150.0, Y5 + 2.0, -49.6, scene, true);   // [-50.4 .. -48.8]
+  addBox(0.28, 4.0, 10.2, mats.roomWall, 150.0, Y5 + 2.0, -57.3, scene, true);  // [-62.4 .. -52.2]
+  addBox(0.28, 4.0, 2.9, mats.roomWall, 150.0, Y5 + 2.0, -65.65, scene, true);  // [-67.1 .. -64.2]
+  addBox(0.28, 4.0, 10.3, mats.roomWall, 150.0, Y5 + 2.0, -74.05, scene, true); // [-79.2 .. -68.9]
+  addBox(0.28, 4.0, 1.6, mats.roomWall, 150.0, Y5 + 2.0, -81.8, scene, true);   // [-82.6 .. -81.0]
+  // Door headers above all 4 doorways (y: Y5 + 2.55 .. Y5 + 4.0)
+  [-51.3, -63.3, -68.0, -80.1].forEach((dz) => {
+    addBox(0.28, 1.45, 1.84, mats.roomWall, 150.0, Y5 + 3.28, dz);
+  });
+
+  // Dividing Wall between 501 & 502 (z = -65.5)
   addBox(19.6, 4.0, 0.3, mats.roomWall, 159.8, Y5 + 2.0, -65.5, scene, true);
 
   const classrooms = [];
+  const classroomDoors = [];
 
-  function buildClassroomInterior({ roomId, roomTitle, courseHint, zMin, zMax, doorZ }) {
+  function buildClassroomInterior({ roomId, roomTitle, courseHint, zMin, zMax, frontDoorZ, backDoorZ }) {
     const zCenter = (zMin + zMax) / 2;
+    const zTeachWall = zMax - 0.24; // South Front Teaching Wall!
 
-    const doorSign = createSignMesh({
-      text: roomTitle,
+    // Front Door Plaque ("前门 · 常开") & Back Door Plaque ("后门 · 常关")
+    const frontSign = createSignMesh({
+      text: `${roomTitle} · 前门`,
       subtext: courseHint,
-      width: 2.8,
-      height: 0.85,
+      width: 2.5,
+      height: 0.72,
       bgColor: roomId === '501' ? '#1e3a8a' : '#0f766e',
       borderColor: '#fde047',
-      fontSize: 42
+      fontSize: 38
     });
-    doorSign.position.set(149.82, Y5 + 2.2, doorZ - 3.0);
-    doorSign.rotation.y = -Math.PI / 2;
-    scene.add(doorSign);
+    frontSign.position.set(149.82, Y5 + 2.85, frontDoorZ);
+    frontSign.rotation.y = -Math.PI / 2;
+    scene.add(frontSign);
+
+    const backSign = createSignMesh({
+      text: `${roomId} 教室 · 后门`,
+      subtext: '默认关闭 · 可轻推从后排溜入',
+      width: 1.9,
+      height: 0.56,
+      bgColor: '#334155',
+      borderColor: '#94a3b8',
+      fontSize: 34
+    });
+    backSign.position.set(149.82, Y5 + 2.82, backDoorZ);
+    backSign.rotation.y = -Math.PI / 2;
+    scene.add(backSign);
+
+    // 1) Animated Front Door (Default OPEN = swung 92° neatly against front wall!) & Back Door (Default CLOSED!)
+    const frontPivot = new THREE.Group();
+    frontPivot.position.set(150.0, Y5, frontDoorZ + 0.88);
+    const frontDoorLeaf = new THREE.Mesh(new THREE.BoxGeometry(0.10, 2.52, 1.76), mats.woodDark);
+    frontDoorLeaf.position.set(0, 1.26, -0.88);
+    const fWindow = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.72, 0.42), mats.glass);
+    fWindow.position.set(0, 1.62, -0.88);
+    frontPivot.add(frontDoorLeaf, fWindow);
+    frontPivot.rotation.y = -Math.PI * 0.52; // Kept OPEN by default!
+    scene.add(frontPivot);
+    const frontCollider = addCollider(149.82, 150.18, frontDoorZ - 0.9, frontDoorZ + 0.9, Y5, Y5 + 2.55);
+    frontCollider.enabled = false; // Open by default!
+
+    const backPivot = new THREE.Group();
+    backPivot.position.set(150.0, Y5, backDoorZ - 0.88);
+    const backDoorLeaf = new THREE.Mesh(new THREE.BoxGeometry(0.10, 2.52, 1.76), mats.woodDark);
+    backDoorLeaf.position.set(0, 1.26, 0.88);
+    const bWindow = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.72, 0.42), mats.glass);
+    bWindow.position.set(0, 1.62, 0.88);
+    backPivot.add(backDoorLeaf, bWindow);
+    backPivot.rotation.y = 0; // Kept CLOSED by default!
+    scene.add(backPivot);
+    const backCollider = addCollider(149.82, 150.18, backDoorZ - 0.9, backDoorZ + 0.9, Y5, Y5 + 2.55);
+    backCollider.enabled = true; // Closed by default!
+
+    const frontDoorRec = { roomId, kind: 'front', isOpen: true, pivot: frontPivot, openAngle: -Math.PI * 0.52, collider: frontCollider };
+    const backDoorRec = { roomId, kind: 'back', isOpen: false, pivot: backPivot, openAngle: Math.PI * 0.52, collider: backCollider };
+    classroomDoors.push(frontDoorRec, backDoorRec);
+
+    interactables.push({
+      id: 'classroomDoor',
+      mesh: frontDoorLeaf,
+      doorData: frontDoorRec,
+      label: `🚪 开关【${roomId}教室 · 前门】（通常保持开启）`,
+      maxDist: 3.6
+    });
+    interactables.push({
+      id: 'classroomDoor',
+      mesh: backDoorLeaf,
+      doorData: backDoorRec,
+      label: `🚪 悄悄推开/关上【${roomId}教室 · 后门】（后门默认关闭）`,
+      maxDist: 3.6
+    });
 
     addVirtualLight(0xfffdf5, 1.15, 22, 160, Y5 + 3.6, zCenter);
 
-    // Podium Stage & Meshy 3D Multimedia Lecture Podium (.glb)
-    addBox(3.0, 0.24, 11.5, mats.woodFurniture, 167.6, Y5 + 0.12, zCenter, scene, true);
+    // 2) Step in Front Door (facing +X East) -> PODIUM STAGE IS RIGHT AHEAD (进门就是讲台!)
+    // Raised podium platform along South Front Wall (x in [153.6, 166.2], z in [zMax - 2.55, zMax - 0.30])
+    addBox(12.6, 0.22, 2.25, mats.woodFurniture, 159.9, Y5 + 0.11, zMax - 1.42, scene, true);
     const podiumGroup = new THREE.Group();
-    podiumGroup.position.set(166.7, Y5 + 0.24, zCenter + 2.4);
+    podiumGroup.position.set(155.4, Y5 + 0.22, zMax - 1.75);
     attachGlbToGroup(podiumGroup, 'lecture_podium.glb', {
-      scale: 1.22,
-      rotationY: -Math.PI / 2
+      scale: 1.18,
+      rotationY: Math.PI // Faces North (-Z) toward all student seats!
     });
     scene.add(podiumGroup);
-    addCollider(166.15, 167.25, zCenter + 1.55, zCenter + 3.25, Y5, Y5 + 1.45);
+    addCollider(154.6, 156.2, zMax - 2.3, zMax - 1.2, Y5, Y5 + 1.45);
 
-    // Large High-Res 3D Green Chalkboard (1280x512 CanvasTexture for crisp C / Python code!)
-    addBox(0.14, 2.55, 6.8, mats.woodDark, 169.5, Y5 + 2.2, zCenter - 2.3);
-    const boardCanvas = document.createElement('canvas');
-    boardCanvas.width = 1280;
-    boardCanvas.height = 512;
-    const boardTexture = new THREE.CanvasTexture(boardCanvas);
-    boardTexture.colorSpace = THREE.SRGBColorSpace;
-    const boardSurface = new THREE.Mesh(
-      new THREE.PlaneGeometry(6.5, 2.32),
-      new THREE.MeshBasicMaterial({ map: boardTexture })
-    );
-    boardSurface.position.set(169.41, Y5 + 2.2, zCenter - 2.3);
-    boardSurface.rotation.y = -Math.PI / 2;
-    scene.add(boardSurface);
-
-    // 3D Multimedia Video Projector Screen
-    addBox(0.16, 2.4, 4.3, mats.metal, 169.5, Y5 + 2.2, zCenter + 3.5);
+    // 3) Front Teaching Wall (z = zTeachWall): CENTER PROJECTOR SCREEN + CEILING PROJECTOR, FLANKED BY LEFT & RIGHT CHALKBOARDS!
+    // Center Motorized Multimedia Video Projector Screen (x = 160.2) + 3D Ceiling Projector Rig!
+    addBox(4.15, 2.36, 0.14, mats.metal, 160.2, Y5 + 2.22, zTeachWall);
     const videoCanvas = document.createElement('canvas');
     videoCanvas.width = 640;
     videoCanvas.height = 360;
     const videoTexture = new THREE.CanvasTexture(videoCanvas);
     videoTexture.colorSpace = THREE.SRGBColorSpace;
     const videoSurface = new THREE.Mesh(
-      new THREE.PlaneGeometry(4.05, 2.18),
+      new THREE.PlaneGeometry(3.92, 2.14),
       new THREE.MeshBasicMaterial({ map: videoTexture })
     );
-    videoSurface.position.set(169.4, Y5 + 2.2, zCenter + 3.5);
-    videoSurface.rotation.y = -Math.PI / 2;
+    videoSurface.position.set(160.2, Y5 + 2.22, zTeachWall - 0.09);
+    videoSurface.rotation.y = Math.PI; // Faces North (-Z) toward student rows!
     scene.add(videoSurface);
 
-    // 4 rows x 4 cols = 16 Student Desks
-    // Separate slots into:
-    // - earlyNpcSlots (already seated before player arrives!)
-    // - lateNpcSlots (empty at first; NPC classmates walk in AFTER player enters and sit here!)
-    // - playerSeats (selectable seats for player #1!)
-    const rowXs = [163.2, 160.2, 157.2, 154.2];
-    const colOffsets = [-4.5, -1.5, 1.5, 4.5];
+    // Ceiling-mounted 3D Multimedia Projector aimed at Center Screen
+    addBox(0.08, 0.52, 0.08, mats.metal, 160.2, Y5 + 3.72, zMax - 3.4);
+    addBox(0.46, 0.18, 0.38, mats.snowPure, 160.2, Y5 + 3.40, zMax - 3.4);
+    addBox(0.12, 0.12, 0.08, mats.ledCyan, 160.2, Y5 + 3.38, zMax - 3.18);
+
+    // Left & Right Flanking Green Chalkboards (两侧是黑板: Left x = 155.1, Right x = 165.3!)
+    const boardCanvas = document.createElement('canvas');
+    boardCanvas.width = 1280;
+    boardCanvas.height = 512;
+    const boardTexture = new THREE.CanvasTexture(boardCanvas);
+    boardTexture.colorSpace = THREE.SRGBColorSpace;
+
+    // Left Chalkboard (Code & Core Lecture Board at x = 155.1) + Right Chalkboard (x = 165.3, UV-split left/right halves of 1280x512!)
+    [155.1, 165.3].forEach((bx, sideIdx) => {
+      addBox(4.85, 2.40, 0.14, mats.woodDark, bx, Y5 + 2.22, zTeachWall);
+      addBox(4.88, 0.08, 0.24, mats.metal, bx, Y5 + 1.02, zTeachWall - 0.08); // Chalk tray
+      const bGeo = new THREE.PlaneGeometry(4.62, 2.18);
+      // Map Left Chalkboard to left half [0..0.52] and Right Chalkboard to right half [0.48..1.0] of the 1280x512 chalkboard canvas!
+      const uvAttr = bGeo.attributes.uv;
+      const u0 = sideIdx === 0 ? 0.0 : 0.48;
+      const u1 = sideIdx === 0 ? 0.52 : 1.0;
+      for (let ui = 0; ui < uvAttr.count; ui++) {
+        const u = uvAttr.getX(ui);
+        uvAttr.setX(ui, u < 0.5 ? u0 : u1);
+      }
+      const bSurf = new THREE.Mesh(bGeo, new THREE.MeshBasicMaterial({ map: boardTexture }));
+      bSurf.position.set(bx, Y5 + 2.22, zTeachWall - 0.09);
+      bSurf.rotation.y = Math.PI; // Faces North (-Z) toward student rows!
+      scene.add(bSurf);
+    });
+
+    // 4) Turn Left (-Z North) after entering Front Door -> 4 Rows x 4 Cols of Student Seats Facing South (+Z) toward Front Wall!
+    const rowZs = [zMax - 4.8, zMax - 7.5, zMax - 10.2, zMax - 12.9];
+    const colXs = [154.0, 158.0, 162.0, 166.0];
     const earlyNpcSlots = [];
     const lateNpcSlots = [];
     const playerSeats = [];
 
     const playerIndices = new Set([1, 5, 6, 9, 10, 14]);
-    const lateIndices = new Set([3, 8, 12]); // 3 classmates who walk into the classroom AFTER player!
+    const lateIndices = new Set([3, 8, 12]);
 
     let idx = 0;
-    rowXs.forEach((rx, rIdx) => {
-      colOffsets.forEach((cz, cIdx) => {
-        const sz = zCenter + cz;
-        // Rounded Beveled Classroom Desk + Tubular Metal Legs + Ergonomic Curved Chair!
+    rowZs.forEach((rz, rIdx) => {
+      colXs.forEach((cx, cIdx) => {
+        // Desk sits +0.42m South (+Z) of chair, facing South (+Z) toward Center Projector & Twin Chalkboards!
         const deskBoard = new THREE.Mesh(
-          new RoundedBoxGeometry(0.75, 0.06, 1.5, 3, 0.025),
+          new RoundedBoxGeometry(1.5, 0.06, 0.72, 2, 0.025),
           mats.woodFurniture
         );
-        deskBoard.position.set(rx + 0.42, Y5 + 0.74, sz);
+        deskBoard.position.set(cx, Y5 + 0.74, rz + 0.42);
         scene.add(deskBoard);
-        [-0.62, 0.62].forEach((dzLeg) => {
+        [-0.62, 0.62].forEach((dxLeg) => {
           const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.74, 8), mats.metal);
-          leg.position.set(rx + 0.42, Y5 + 0.37, sz + dzLeg);
+          leg.position.set(cx + dxLeg, Y5 + 0.37, rz + 0.42);
           scene.add(leg);
         });
-        addCollider(rx + 0.04, rx + 0.8, sz - 0.75, sz + 0.75, Y5, Y5 + 0.78);
+        addCollider(cx - 0.75, cx + 0.75, rz + 0.06, rz + 0.78, Y5, Y5 + 0.78);
 
         const cChair = createCurvedChairMesh(0x475569);
-        cChair.rotation.y = -Math.PI / 2; // Backrest at -X, facing +X podium
-        cChair.position.set(rx - 0.25, Y5, sz);
+        cChair.rotation.y = Math.PI; // Backrest on North (-Z), seat faces South (+Z) toward podium & blackboards!
+        cChair.position.set(cx, Y5, rz - 0.22);
         scene.add(cChair);
 
         if (playerIndices.has(idx)) {
           const cushion = new THREE.Mesh(
-            new THREE.CylinderGeometry(0.24, 0.24, 0.06, 20),
+            new THREE.CylinderGeometry(0.24, 0.24, 0.06, 16),
             new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.82 })
           );
-          cushion.position.set(rx - 0.25, Y5 + 0.49, sz);
+          cushion.position.set(cx, Y5 + 0.49, rz - 0.22);
           scene.add(cushion);
 
           const seatInfo = {
@@ -1843,7 +2156,9 @@ export function buildCampusWorld(scene) {
             row: rIdx + 1,
             col: cIdx + 1,
             mesh: cushion,
-            seatPos: new THREE.Vector3(rx - 0.22, Y5, sz)
+            seatPos: new THREE.Vector3(cx, Y5, rz - 0.20),
+            deskPos: new THREE.Vector3(cx, Y5 + 0.765, rz + 0.40),
+            lookYaw: Math.PI // Facing South (+Z) toward center projector & twin chalkboards!
           };
           playerSeats.push(seatInfo);
           interactables.push({
@@ -1854,10 +2169,10 @@ export function buildCampusWorld(scene) {
             maxDist: 3.5
           });
         } else if (lateIndices.has(idx)) {
-          lateNpcSlots.push({ x: rx - 0.24, y: Y5, z: sz, doorZ });
+          lateNpcSlots.push({ x: cx, y: Y5, z: rz - 0.20, doorZ: frontDoorZ, seatYaw: 0 });
         } else {
-          addBox(0.32, 0.04, 0.44, mats.metal, rx + 0.4, Y5 + 0.78, sz);
-          earlyNpcSlots.push({ x: rx - 0.24, y: Y5, z: sz });
+          addBox(0.44, 0.04, 0.32, mats.metal, cx, Y5 + 0.78, rz + 0.42);
+          earlyNpcSlots.push({ x: cx, y: Y5, z: rz - 0.20, seatYaw: 0 });
         }
         idx++;
       });
@@ -1869,12 +2184,18 @@ export function buildCampusWorld(scene) {
       zMin,
       zMax,
       zCenter,
-      doorZ,
+      doorZ: frontDoorZ,
+      frontDoorZ,
+      backDoorZ,
+      frontDoorRec,
+      backDoorRec,
+      podiumBounds: { minX: 153.4, maxX: 166.4, minZ: zMax - 2.65, maxZ: zMax - 0.2 },
       boardCanvas,
       boardTexture,
       videoCanvas,
       videoTexture,
-      teacherPos: new THREE.Vector3(167.8, Y5 + 0.24, zCenter - 0.4),
+      teacherPos: new THREE.Vector3(157.8, Y5 + 0.22, zMax - 1.55),
+      teacherFaceYaw: 0, // Facing North (-Z) in Three.js avatar (+Z local = North? Wait: character faces +Z in local space, so rotation.y = Math.PI faces -Z North!)
       earlyNpcSlots,
       lateNpcSlots,
       playerSeats
@@ -1887,7 +2208,8 @@ export function buildCampusWorld(scene) {
     courseHint: '早 08:00 C语言 · 午 14:00 数据结构 · 晚 19:00 Linux/Git',
     zMin: -65.3,
     zMax: -49.0,
-    doorZ: -53.2
+    frontDoorZ: -51.3,
+    backDoorZ: -63.3
   });
 
   buildClassroomInterior({
@@ -1896,7 +2218,8 @@ export function buildCampusWorld(scene) {
     courseHint: '早 10:10 Python程序设计 · 午 16:10 离散数学',
     zMin: -82.2,
     zMax: -65.7,
-    doorZ: -69.2
+    frontDoorZ: -68.0,
+    backDoorZ: -80.1
   });
 
   // ==================== 11B. 4-STORY SHANDONG UNIVERSITY MAIN LIBRARY (沿着理科楼往前走 · 山东大学四层图书馆!) ====================
@@ -1905,7 +2228,8 @@ export function buildCampusWorld(scene) {
     addCollider,
     addVirtualLight,
     interactables,
-    mats
+    mats,
+    textures
   });
 
   // Directional Campus Road Sign outside 理科楼 pointing ahead (-Z) to 山东大学图书馆!
@@ -2142,6 +2466,255 @@ export function buildCampusWorld(scene) {
     return '山大校园';
   }
 
+  // ==================== 14. ZONE-AWARE STATIC GEOMETRY MERGER & O(1) INDOOR OCCLUSION CULLER ====================
+  // Collapses ~2,200 static architectural/furniture draw calls into ~35 merged meshes and freezes world matrices!
+  const zoneGroups = {
+    outdoor: new THREE.Group(),
+    dorm1_interior: new THREE.Group(),
+    canteen_interior: new THREE.Group(),
+    science_1F: new THREE.Group(),
+    science_2F: new THREE.Group(),
+    science_3F: new THREE.Group(),
+    science_4F: new THREE.Group(),
+    science_5F: new THREE.Group(),
+    library_1F: new THREE.Group(),
+    library_2F: new THREE.Group(),
+    library_3F: new THREE.Group(),
+    library_4F: new THREE.Group()
+  };
+  Object.values(zoneGroups).forEach((zg) => {
+    zg.matrixAutoUpdate = false;
+    scene.add(zg);
+  });
+
+  function classifyIndoorZone(wx, wy, wz) {
+    if (wx > -38.8 && wx < -12.3 && wz > 93.4 && wz < 108.2 && wy < 3.6) return 'dorm1_interior';
+    if (wx > -33.7 && wx < -10.5 && wz > -13.7 && wz < 7.7 && wy > 0.04 && wy < 4.5) return 'canteen_interior';
+    if (wx > 142.45 && wx < 169.55 && wz > -82.25 && wz < -39.15 && wy < 19.6) {
+      const f = Math.min(5, Math.max(1, Math.floor((wy + 0.25) / FLOOR_H) + 1));
+      return `science_${f}F`;
+    }
+    if (wx > 144.45 && wx < 177.55 && wz > -151.55 && wz < -100.45 && wy < 16.4) {
+      const f = Math.min(4, Math.max(1, Math.floor((wy + 0.25) / LIB_FLOOR_H) + 1));
+      return `library_${f}F`;
+    }
+    return 'outdoor';
+  }
+
+  {
+    scene.updateMatrixWorld(true);
+    ground.updateMatrixWorld(true);
+    ground.matrixAutoUpdate = false;
+    ground.matrixWorldAutoUpdate = false;
+
+    const dynamicSet = new Set([
+      ground,
+      riverMesh,
+      snowParticles,
+      spaceStage.stage,
+      portalGroup,
+      booksGroup,
+      dormLaptop,
+      classroomDeskKit,
+      dormDoorPivot,
+      gateFlapPivot,
+      mainDoorLeftPivot,
+      mainDoorRightPivot,
+      soccerBall,
+      basketball,
+      sduLibrary.libGateFlapL,
+      sduLibrary.libGateFlapR,
+      ...Object.values(zoneGroups)
+    ]);
+
+    interactables.forEach((it) => {
+      if (it.mesh) dynamicSet.add(it.mesh);
+    });
+    campusScooters.forEach((sc) => sc.mesh && dynamicSet.add(sc.mesh));
+    animatedLabProps.forEach((p) => p.mesh && dynamicSet.add(p.mesh));
+    scienceElevatorDoors.forEach((ed) => {
+      dynamicSet.add(ed.doorL);
+      dynamicSet.add(ed.doorR);
+    });
+    (sduLibrary.libraryElevatorDoors || []).forEach((ed) => {
+      dynamicSet.add(ed.doorL);
+      dynamicSet.add(ed.doorR);
+    });
+    classroomDoors.forEach((cd) => dynamicSet.add(cd.pivot));
+    dynamicSet.add(dormThermos);
+    streetLamps.forEach((l) => {
+      // Keep only the glowing bulb mesh excluded so its night brightness animates; merge the 45 static iron lamp parts!
+      l.traverse((c) => {
+        if (c.isMesh && c.material === l.userData.bulbMat) dynamicSet.add(c);
+      });
+    });
+    courtFloodLights.forEach((fl) => {
+      if (fl.bulbMesh) dynamicSet.add(fl.bulbMesh);
+    });
+
+    function hasExcludedAncestor(obj) {
+      let cur = obj;
+      while (cur && cur !== scene) {
+        if (dynamicSet.has(cur) || cur.userData?.__isGlbContainer) return true;
+        cur = cur.parent;
+      }
+      return false;
+    }
+
+    const buckets = new Map();
+    const toRemove = [];
+    const _wPos = new THREE.Vector3();
+
+    scene.traverse((obj) => {
+      if (!obj.isMesh || obj.isSkinnedMesh || obj.isInstancedMesh) return;
+      if (hasExcludedAncestor(obj)) return;
+      if (Array.isArray(obj.material) || !obj.material || !obj.material.isMeshLambertMaterial) return;
+      if (obj.material.transparent) return;
+      // Exclude any mesh using dynamic LED/sensor materials
+      if (obj.material === gateLedMat || obj.material === sensorPadMat) return;
+      if (!obj.geometry || !obj.geometry.attributes.position) return;
+
+      let geo = obj.geometry.index ? obj.geometry.toNonIndexed() : obj.geometry.clone();
+      geo.applyMatrix4(obj.matrixWorld);
+
+      const vCount = geo.attributes.position.count;
+      if (!geo.attributes.normal) {
+        geo.computeVertexNormals();
+      }
+      if (!geo.attributes.uv) {
+        geo.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(vCount * 2), 2));
+      }
+      // Strip any extraneous attributes so mergeGeometries attributes match 100%
+      for (const attrName of Object.keys(geo.attributes)) {
+        if (attrName !== 'position' && attrName !== 'normal' && attrName !== 'uv') {
+          geo.deleteAttribute(attrName);
+        }
+      }
+
+      geo.computeBoundingBox();
+      geo.boundingBox.getCenter(_wPos);
+      const zone = classifyIndoorZone(_wPos.x, _wPos.y, _wPos.z);
+      const key = `${zone}|${obj.material.uuid}`;
+      let b = buckets.get(key);
+      if (!b) {
+        b = { zone, material: obj.material, geos: [], castShadow: false };
+        buckets.set(key, b);
+      }
+      if (obj.castShadow && zone === 'outdoor') b.castShadow = true;
+      b.geos.push(geo);
+      toRemove.push(obj);
+    });
+
+    for (const m of toRemove) {
+      if (m.parent) m.parent.remove(m);
+    }
+
+    for (const b of buckets.values()) {
+      if (b.geos.length === 0) continue;
+      const merged = mergeGeometries(b.geos, false);
+      b.geos.forEach((g) => g.dispose());
+      if (!merged) continue;
+      merged.computeBoundingSphere();
+      const mesh = new THREE.Mesh(merged, b.material);
+      mesh.castShadow = b.castShadow;
+      mesh.receiveShadow = b.zone === 'outdoor' || b.zone === 'dorm1_interior' || b.zone === 'library_1F';
+      mesh.matrixAutoUpdate = false;
+      mesh.matrixWorldAutoUpdate = false;
+      zoneGroups[b.zone].add(mesh);
+    }
+
+    // Also place remaining static direct children of scene (indoor signs, glass partitions, interactive seats, blackboards)
+    // into their indoor zoneGroup so hiding an unvisited building/floor culls its signs, glass & seats in O(1)!
+    const rootProtected = new Set([
+      hemiLight,
+      dirLight,
+      dirLight.target,
+      ...pooledLights,
+      ground,
+      riverMesh,
+      snowParticles,
+      spaceStage.stage,
+      portalGroup,
+      classroomDeskKit,
+      dormDoorPivot,
+      gateFlapPivot,
+      mainDoorLeftPivot,
+      mainDoorRightPivot,
+      soccerBall,
+      basketball,
+      sduLibrary.libGateFlapL,
+      sduLibrary.libGateFlapR,
+      ...Object.values(zoneGroups)
+    ]);
+    campusScooters.forEach((sc) => sc.mesh && rootProtected.add(sc.mesh));
+    animatedLabProps.forEach((p) => p.mesh && rootProtected.add(p.mesh));
+    scienceElevatorDoors.forEach((ed) => {
+      rootProtected.add(ed.doorL);
+      rootProtected.add(ed.doorR);
+    });
+    (sduLibrary.libraryElevatorDoors || []).forEach((ed) => {
+      rootProtected.add(ed.doorL);
+      rootProtected.add(ed.doorR);
+    });
+    classroomDoors.forEach((cd) => rootProtected.add(cd.pivot));
+    rootProtected.add(dormThermos);
+
+    const directChildren = [...scene.children];
+    for (const child of directChildren) {
+      if (rootProtected.has(child) || child.isLight || child.isInstancedMesh) continue;
+      if (child.userData?.__isGlbContainer) continue;
+      // Prune completely empty static wrapper groups left after merging!
+      let hasRenderable = false;
+      child.traverse((c) => {
+        if (c.isMesh || c.isSprite || c.isPoints || c.isLine) hasRenderable = true;
+      });
+      if (!hasRenderable) {
+        scene.remove(child);
+        continue;
+      }
+      child.getWorldPosition(_wPos);
+      // Do not move meshes positioned at origin (0,0,0) whose vertices span world coords (e.g. wind ribbons)
+      if (_wPos.lengthSq() < 0.01) continue;
+      const zName = classifyIndoorZone(_wPos.x, _wPos.y, _wPos.z);
+      if (zName !== 'outdoor') {
+        zoneGroups[zName].add(child);
+      }
+    }
+  }
+
+  function setZoneVisible(zg, vis) {
+    if (zg.visible !== vis) {
+      zg.visible = vis;
+      zg.matrixWorldAutoUpdate = vis;
+      if (vis) zg.updateMatrixWorld(true);
+    }
+  }
+
+  function updateZoneVisibility(playerPos) {
+    const px = playerPos.x;
+    const py = playerPos.y;
+    const pz = playerPos.z;
+
+    setZoneVisible(zoneGroups.dorm1_interior, px >= -41.0 && px <= -2.0 && pz >= 91.0 && pz <= 113.5);
+    setZoneVisible(zoneGroups.canteen_interior, px <= 4.0 && pz >= -19.0 && pz <= 15.0);
+
+    const nearSci = px >= 122.0 && px <= 173.0 && pz >= -86.0 && pz <= -32.0;
+    const insideSci = px >= 137.5 && px <= 172.0 && pz >= -84.0 && pz <= -36.5;
+    for (let f = 1; f <= 5; f++) {
+      const fy = (f - 1) * FLOOR_H;
+      const showFloor = (f === 1 && nearSci) || (insideSci && Math.abs(fy - py) <= 5.2);
+      setZoneVisible(zoneGroups[`science_${f}F`], showFloor);
+    }
+
+    const nearLib = px >= 118.0 && px <= 181.0 && pz >= -156.0 && pz <= -94.0;
+    const insideLib = px >= 138.5 && px <= 180.0 && pz >= -153.5 && pz <= -98.5;
+    for (let f = 1; f <= 4; f++) {
+      const fy = (f - 1) * LIB_FLOOR_H;
+      const showFloor = (f === 1 && nearLib) || (insideLib && Math.abs(fy - py) <= 5.5);
+      setZoneVisible(zoneGroups[`library_${f}F`], showFloor);
+    }
+  }
+
   return {
     interactables,
     colliders,
@@ -2154,14 +2727,17 @@ export function buildCampusWorld(scene) {
     resolveFloorY,
     getLocationLabel,
     updateActiveLights,
+    updateZoneVisibility,
     refs: {
       spaceStage,
       portalGroup,
       booksGroup,
       dormLaptop,
+      dormThermos,
       classroomDeskKit,
       deskLaptop,
       deskBook,
+      classroomDoors,
       dormDoorPivot,
       dormDoorCollider,
       dormDoorMesh,

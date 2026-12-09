@@ -1,10 +1,15 @@
 import * as THREE from 'three';
-import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { buildCampusWorld } from './world.js';
 import { buildNPCManager } from './npc.js';
 import { buildClassroomSystem, KNOWLEDGE_CARDS } from './classroom.js';
 import { buildPlaygroundSports } from './sports.js';
-import { createPersonMesh, SEASONAL_WARDROBE_OUTFITS } from './helpers.js';
+import {
+  createPersonMesh,
+  createDetailedBookMesh,
+  WARDROBE_BY_GENDER,
+  MALE_WARDROBE_OUTFITS,
+  FEMALE_WARDROBE_OUTFITS
+} from './helpers.js';
 import { LIB_FLOOR_H } from './sduLibrary.js';
 import { updateAllGlbMixers } from './modelLoader.js';
 import { sound } from './audio.js';
@@ -57,13 +62,24 @@ const state = {
   eveningToastShown: false,
   dismissedShown: false,
 
-  // Mobility, Wardrobe, Library & Dynamic Random Events
+  // Mobility, Gender Wardrobe, Thermos, Library & Dynamic Random Events
+  playerGender: 'male',
   currentOutfitId: 'winter_puffer',
+  packedThermos: false,
+  thermosWaterType: null,
+  heldBookSpec: null,
   hasLuckinCup: false,
   swipedLibraryFace: false,
   reservedLibSeatNo: null,
   punchTimer: 0,
   ridingScooter: null,
+  vehicleTurnBank: 0,
+  prevPlayerYaw: 0.05,
+  podiumWarnCooldown: 0,
+  leaveWarnCooldown: 0,
+  questionCooldown: 0,
+  classroomStayTimer: 0,
+  classroomLastActiveRoom: null,
   speedBuffTimer: 0,
   canteenDiscountTimer: 0,
   snowFlurryTimer: 0,
@@ -75,29 +91,26 @@ const state = {
   rollCallActive: false
 };
 
-// ==================== THREE.JS SCENE & CAMERA ====================
+// ==================== THREE.JS SCENE & LOW-HEAT THERMAL RENDERER ====================
 const container = document.getElementById('canvas-container');
 const renderer = new THREE.WebGLRenderer({
-  antialias: window.devicePixelRatio < 2,
-  powerPreference: 'high-performance'
+  antialias: false,
+  powerPreference: 'low-power',
+  stencil: false
 });
-// Cap Retina DPR at 1.35 to cut GPU fragment & MSAA overdraw by ~55% while staying razor-sharp!
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.35));
+renderer.setPixelRatio(1.0);
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.shadowMap.enabled = true;
+renderer.shadowMap.autoUpdate = false;
+renderer.shadowMap.needsUpdate = true;
 renderer.shadowMap.type = THREE.PCFShadowMap;
-renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.05;
+renderer.toneMapping = THREE.NoToneMapping;
 container.appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
-const pmremGenerator = new THREE.PMREMGenerator(renderer);
-scene.environment = pmremGenerator.fromScene(new RoomEnvironment(), 0.04).texture;
-scene.environmentIntensity = 0.68;
-pmremGenerator.dispose();
 
-const camera = new THREE.PerspectiveCamera(68, window.innerWidth / window.innerHeight, 0.1, 600);
+const camera = new THREE.PerspectiveCamera(68, window.innerWidth / window.innerHeight, 0.15, 340);
 camera.rotation.order = 'YXZ';
 
 const world = buildCampusWorld(scene);
@@ -240,44 +253,96 @@ let playerAvatar = createPersonMesh({
 playerAvatar.visible = false;
 scene.add(playerAvatar);
 
-function attachPlayerLuckinCup() {
-  if (!state.hasLuckinCup || !playerAvatar) return;
-  if (playerAvatar.getObjectByName('__PlayerLuckinCup__')) return;
-  const cup = new THREE.Group();
-  cup.name = '__PlayerLuckinCup__';
-  const body = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.045, 0.035, 0.135, 12),
-    new THREE.MeshStandardMaterial({ color: 0x0022ab, roughness: 0.38 })
-  );
-  const lid = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.048, 0.048, 0.018, 12),
-    new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.35 })
-  );
-  lid.position.y = 0.075;
-  cup.add(body, lid);
+function clearPlayerHandProps() {
+  if (!playerAvatar) return;
+  const toRemove = [];
+  playerAvatar.traverse((o) => {
+    if (o.name === '__PlayerHandProp__' || o.name === '__PlayerLuckinCup__') {
+      toRemove.push(o);
+    }
+  });
+  toRemove.forEach((o) => o.parent?.remove(o));
+}
+
+function reattachPlayerHandProps() {
+  if (!playerAvatar) return;
+  clearPlayerHandProps();
+
+  let prop = null;
+  if (state.heldBookSpec) {
+    prop = createDetailedBookMesh({
+      title: state.heldBookSpec.shortTitle || state.heldBookSpec.title,
+      subtitle: state.heldBookSpec.subtitle,
+      badge: state.heldBookSpec.badge,
+      coverColor: state.heldBookSpec.coverColor,
+      accentColor: state.heldBookSpec.accentColor,
+      width: 0.22,
+      depth: 0.30,
+      thickness: 0.042
+    });
+  } else if (state.hasLuckinCup) {
+    prop = new THREE.Group();
+    const body = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.045, 0.035, 0.135, 10),
+      new THREE.MeshLambertMaterial({ color: 0x0022ab })
+    );
+    const lid = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.048, 0.048, 0.018, 10),
+      new THREE.MeshLambertMaterial({ color: 0xffffff })
+    );
+    lid.position.y = 0.075;
+    prop.add(body, lid);
+  } else if (state.thermosWaterType) {
+    prop = new THREE.Group();
+    const body = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.038, 0.036, 0.175, 12),
+      new THREE.MeshLambertMaterial({ color: 0x1e3a5f })
+    );
+    const goldRing = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.039, 0.039, 0.022, 12),
+      new THREE.MeshLambertMaterial({ color: 0xd4af37 })
+    );
+    goldRing.position.y = 0.068;
+    const cap = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.037, 0.038, 0.034, 12),
+      new THREE.MeshLambertMaterial({ color: 0xf8fafc })
+    );
+    cap.position.y = 0.095;
+    prop.add(body, goldRing, cap);
+  }
+
+  if (!prop) return;
+  prop.name = '__PlayerHandProp__';
   if (playerAvatar.userData?.attachRightHandProp) {
-    playerAvatar.userData.attachRightHandProp(cup);
+    playerAvatar.userData.attachRightHandProp(prop);
   } else {
-    cup.position.set(-0.22, 0.84, 0.04);
-    playerAvatar.add(cup);
+    prop.position.set(-0.22, 0.84, 0.04);
+    playerAvatar.add(prop);
   }
 }
 
-function swapPlayerOutfit(outfit) {
+function attachPlayerLuckinCup() {
+  reattachPlayerHandProps();
+}
+
+function swapPlayerOutfit(outfit, { showThirdPerson = true } = {}) {
   state.currentOutfitId = outfit.id;
+  if (outfit.gender && outfit.gender !== state.playerGender) {
+    state.playerGender = outfit.gender;
+  }
   scene.remove(playerAvatar);
   playerAvatar = createPersonMesh({ model: outfit.model });
   playerAvatar.position.copy(player.pos);
   playerAvatar.rotation.y = player.avatarYaw;
-  if (!state.isSeated) {
+  if (!state.isSeated && state.started && showThirdPerson) {
     state.thirdPerson = true;
     playerAvatar.visible = true;
     elBtnToggleView.textContent = '👁️ 第三人称';
   } else {
-    playerAvatar.visible = false;
+    playerAvatar.visible = state.started && state.thirdPerson && !state.isSeated;
   }
   scene.add(playerAvatar);
-  attachPlayerLuckinCup();
+  reattachPlayerHandProps();
 }
 
 const soccer = {
@@ -310,8 +375,14 @@ function updateQuestUI() {
 
 // ==================== NEW MODALS: FOUR-SEASON WARDROBE, ELEVATORS, LUCKIN COFFEE & 2F/4F PRINTERS ====================
 const elWardrobeModal = document.getElementById('wardrobe-modal');
+const elWardrobeModalTitle = document.getElementById('wardrobe-modal-title');
 const elWardrobeGrid = document.getElementById('wardrobe-items-grid');
 const elWardrobeStatus = document.getElementById('wardrobe-status');
+const elBookshelfModal = document.getElementById('bookshelf-modal');
+const elBookshelfTitle = document.getElementById('bookshelf-modal-title');
+const elBookshelfGrid = document.getElementById('bookshelf-items-grid');
+const elBookshelfStatus = document.getElementById('bookshelf-status');
+const elBtnPutbackBook = document.getElementById('btn-putback-book');
 const elElevatorModal = document.getElementById('elevator-modal');
 const elElevatorTitle = document.getElementById('elevator-modal-title');
 const elElevatorLed = document.getElementById('elevator-led-screen');
@@ -325,10 +396,48 @@ const elPrinterGrid = document.getElementById('printer-items-grid');
 const elPrinterStatus = document.getElementById('printer-status');
 
 let activeWardrobeFilter = 'all';
+
+function syncGenderWardrobeUI() {
+  const isFemale = state.playerGender === 'female';
+  document.querySelectorAll('.gender-pill[data-gender]').forEach((b) => {
+    b.classList.toggle('selected', b.dataset.gender === state.playerGender);
+  });
+  document.querySelectorAll('.gender-wardrobe-btn[data-wgender]').forEach((b) => {
+    b.classList.toggle('active', b.dataset.wgender === state.playerGender);
+  });
+  if (elWardrobeModalTitle) {
+    elWardrobeModalTitle.textContent = isFemale
+      ? '👗 101寝室 · 女大学生专属四季衣橱（9套夏/秋/冬精致穿搭）'
+      : '👕 101寝室 · 男大学生专属四季衣橱（11套夏/秋/冬精致穿搭）';
+  }
+}
+
+function setPlayerGender(gender, { showThirdPerson = false, silent = false } = {}) {
+  const nextGender = gender === 'female' ? 'female' : 'male';
+  state.playerGender = nextGender;
+  const genderPool = WARDROBE_BY_GENDER[nextGender] || MALE_WARDROBE_OUTFITS;
+  if (!genderPool.some((o) => o.id === state.currentOutfitId)) {
+    const defaultOutfit =
+      nextGender === 'female'
+        ? FEMALE_WARDROBE_OUTFITS.find((o) => o.id === 'f_winter_berry') || FEMALE_WARDROBE_OUTFITS[0]
+        : MALE_WARDROBE_OUTFITS.find((o) => o.id === 'winter_puffer') || MALE_WARDROBE_OUTFITS[0];
+    if (defaultOutfit) {
+      swapPlayerOutfit(defaultOutfit, { showThirdPerson });
+    }
+  }
+  syncGenderWardrobeUI();
+  renderWardrobeItems();
+  if (!silent && state.started) {
+    const label = nextGender === 'female' ? '👧 女大学生主角（专属9套四季女装衣橱）' : '👦 男大学生主角（专属11套四季男装衣橱）';
+    showToast(`✨ 已切换为${label}！`, 'success');
+  }
+}
+
 function renderWardrobeItems() {
   if (!elWardrobeGrid) return;
   elWardrobeGrid.innerHTML = '';
-  const list = SEASONAL_WARDROBE_OUTFITS.filter(
+  const genderPool = WARDROBE_BY_GENDER[state.playerGender] || MALE_WARDROBE_OUTFITS;
+  const list = genderPool.filter(
     (o) => activeWardrobeFilter === 'all' || o.season === activeWardrobeFilter
   );
   list.forEach((outfit) => {
@@ -339,11 +448,12 @@ function renderWardrobeItems() {
       <div class="outfit-season-badge">${outfit.seasonLabel}</div>
       <div class="vending-item-icon">${outfit.icon}</div>
       <div class="vending-item-name">${outfit.name}</div>
+      <div class="outfit-desc-sub">${outfit.desc}</div>
       <div class="vending-item-price">${state.currentOutfitId === outfit.id ? '✅ 当前穿着' : '点击立即换穿'}</div>
     `;
     btn.addEventListener('click', () => {
       sound.playBookPack();
-      swapPlayerOutfit(outfit);
+      swapPlayerOutfit(outfit, { showThirdPerson: true });
       renderWardrobeItems();
       elWardrobeStatus.textContent = `✅ 已换上【${outfit.seasonLabel} · ${outfit.name}】（${outfit.desc}）！`;
       showToast(`👕 已换装：【${outfit.name}】！`, 'success');
@@ -351,6 +461,33 @@ function renderWardrobeItems() {
     elWardrobeGrid.appendChild(btn);
   });
 }
+
+document.querySelectorAll('.gender-pill[data-gender]').forEach((pill) => {
+  pill.addEventListener('click', () => {
+    sound.ensure();
+    sound.playClick();
+    setPlayerGender(pill.dataset.gender, { showThirdPerson: false, silent: true });
+    if (elCatBubbleMsg) {
+      elCatBubbleMsg.innerHTML =
+        state.playerGender === 'female'
+          ? '喵~ 已选择 <strong>女大学生主角</strong>！101寝室为你准备了专属的连衣裙、风衣、牛角扣大衣等 9 套四季女装衣橱哦~'
+          : '喵~ 已选择 <strong>男大学生主角</strong>！101寝室为你准备了专属的短袖衬衫、风衣、派克羽绒等 11 套四季男装衣橱哦~';
+    }
+  });
+});
+
+document.querySelectorAll('.gender-wardrobe-btn[data-wgender]').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    sound.playClick();
+    setPlayerGender(btn.dataset.wgender, { showThirdPerson: true, silent: false });
+    if (elWardrobeStatus) {
+      elWardrobeStatus.textContent =
+        state.playerGender === 'female'
+          ? '👗 当前展示【女大学生专属衣橱】（含法式连衣裙、英伦卡其风衣、樱花粉开衫、牛角扣大衣等 9 套穿搭）'
+          : '👕 当前展示【男大学生专属衣橱】（含日系叠穿衬衫、深炭灰长风衣、焦糖开衫、极地派克羽绒等 11 套穿搭）';
+    }
+  });
+});
 
 document.querySelectorAll('#wardrobe-season-tabs .season-tab').forEach((tab) => {
   tab.addEventListener('click', () => {
@@ -397,16 +534,16 @@ const ELEVATOR_SPECS = {
     }
   },
   library: {
-    title: '🛗 山东大学图书馆 · 中央电梯 (1F - 4F)',
+    title: '🛗 山东大学图书馆 · 艺廊中央电梯 (1F - 4F)',
     floors: [
-      { f: 1, desc: '总大厅 · 瑞幸咖啡 · 选座阅览', y: 0.0 },
-      { f: 2, desc: '自然科学区 · 自助打印机', y: LIB_FLOOR_H * 1 },
-      { f: 3, desc: '计算机与人工智能文献区', y: LIB_FLOOR_H * 2 },
-      { f: 4, desc: '静音研讨区 · 自助打印机', y: LIB_FLOOR_H * 3 }
+      { f: 1, desc: '艺术特展大厅 · 屏风瑞幸沙龙 · 人文馆', y: 0.0 },
+      { f: 2, desc: '自然科学阅览馆 · 自助打印机', y: LIB_FLOOR_H * 1 },
+      { f: 3, desc: '计算机与人工智能典藏馆', y: LIB_FLOOR_H * 2 },
+      { f: 4, desc: '欧式静音研讨厅 · 自助打印机', y: LIB_FLOOR_H * 3 }
     ],
     arrive: (fy) => {
-      player.pos.set(161.8, fy, -126.0);
-      player.yaw = Math.PI / 2; // Face West (-X) out of central elevator passage!
+      player.pos.set(165.4, fy, -146.4);
+      player.yaw = Math.PI; // Face South (+Z) down the L-turn walnut gallery elevator corridor!
       player.pitch = -0.04;
     }
   }
@@ -430,6 +567,8 @@ function openElevatorModal(buildingKey, curFloor) {
       if (state.isSeated) standUpFromSeat();
       if (state.ridingScooter) dismountScooter(true);
       spec.arrive(fl.y);
+      world.updateZoneVisibility(player.pos);
+      if (renderer.shadowMap.enabled) renderer.shadowMap.needsUpdate = true;
       closeElevatorModal();
       sound.playBell();
       showToast(`🛗 叮~ 电梯已平稳抵达 ${fl.f}F（${fl.desc}）`, 'success');
@@ -550,6 +689,222 @@ function closePrinterModal() {
 }
 document.getElementById('btn-close-printer')?.addEventListener('click', closePrinterModal);
 
+// SDU Library 1F-4F Interactive Neoclassical Bookshelf Book Picker (靠近书架可选书拿在手中!)
+const LIBRARY_SHELF_BOOKS = [
+  {
+    id: 'clrs',
+    icon: '📕',
+    title: '《算法导论 (CLRS 原书第4版)》',
+    shortTitle: '算法导论',
+    subtitle: 'Introduction to Algorithms',
+    badge: '计算机典藏',
+    coverColor: '#7f1d1d',
+    accentColor: '#fde047',
+    kp: 10,
+    excerpt: '红黑树通过五条着色性质保证最长路径不超过最短路径的两倍，维持 O(log n) 平衡检索！'
+  },
+  {
+    id: 'csapp',
+    icon: '📘',
+    title: '《深入理解计算机系统 (CS:APP)》',
+    shortTitle: 'CS:APP',
+    subtitle: 'Computer Systems',
+    badge: '系统圣经',
+    coverColor: '#1e3a8a',
+    accentColor: '#38bdf8',
+    kp: 10,
+    excerpt: '信息就是位 + 上下文；善用空间局部性与时间局部性可让 L1/L2 Cache 命中率大幅跃升！'
+  },
+  {
+    id: 'palladio',
+    icon: '🏛️',
+    title: '《建筑四书 · 欧洲古典柱式与拱券美学》',
+    shortTitle: '古典建筑史',
+    subtitle: 'Quattro Libri',
+    badge: '欧美艺术馆藏',
+    coverColor: '#3f2e21',
+    accentColor: '#eab308',
+    kp: 10,
+    excerpt: '帕拉第奥母题以拱券与爱奥尼柱式构筑秩序与光影比例，恰如这座四层主馆的欧美艺廊空间！'
+  },
+  {
+    id: 'aima',
+    icon: '🤖',
+    title: '《人工智能：现代方法 (AIMA)》',
+    shortTitle: '人工智能',
+    subtitle: 'Artificial Intelligence',
+    badge: 'AI前沿文献',
+    coverColor: '#065f46',
+    accentColor: '#6ee7b7',
+    kp: 10,
+    excerpt: '从启发式 A* 搜索、贝叶斯推理到 Transformer 注意力机制，智能体在环境中持续感知与决策！'
+  },
+  {
+    id: 'renaissance',
+    icon: '🎨',
+    title: '《文艺复兴天球仪与达·芬奇手稿图录》',
+    shortTitle: '文艺复兴图录',
+    subtitle: 'Renaissance Codex',
+    badge: '善本特展配套',
+    coverColor: '#4c1d95',
+    accentColor: '#f5d0fe',
+    kp: 10,
+    excerpt: '黄铜经纬天球仪与透视学手稿将几何理性与人文艺术完美交融，可在一楼进门特展区对照赏析！'
+  },
+  {
+    id: 'threebody',
+    icon: '🌌',
+    title: '《三体 · 黑暗森林与宇宙社会学》',
+    shortTitle: '三体典藏版',
+    subtitle: 'The Three-Body Problem',
+    badge: '科幻人文热榜',
+    coverColor: '#0f172a',
+    accentColor: '#38bdf8',
+    kp: 8,
+    excerpt: '给岁月以文明，而不是给文明以岁月——冬日午后坐在绿罩台灯旁翻阅科幻经典格外沉浸！'
+  }
+];
+const readShelfBookIds = new Set();
+
+function renderBookshelfItems() {
+  if (!elBookshelfGrid) return;
+  elBookshelfGrid.innerHTML = '';
+  if (elBtnPutbackBook) {
+    elBtnPutbackBook.classList.toggle('hidden', !state.heldBookSpec);
+  }
+  LIBRARY_SHELF_BOOKS.forEach((bk) => {
+    const isHeld = state.heldBookSpec?.id === bk.id;
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = `vending-item-card ${isHeld ? 'active-outfit' : ''}`.trim();
+    btn.innerHTML = `
+      <div class="outfit-season-badge">${bk.badge}</div>
+      <div class="vending-item-icon">${bk.icon}</div>
+      <div class="vending-item-name">${bk.title}</div>
+      <div class="outfit-desc-sub">${bk.excerpt}</div>
+      <div class="vending-item-price">${isHeld ? '📖 当前正拿在手中' : '✋ 点击从书架取下拿在手中'}</div>
+    `;
+    btn.addEventListener('click', () => {
+      state.heldBookSpec = bk;
+      state.hasLuckinCup = false;
+      reattachPlayerHandProps();
+      if (!state.isSeated) {
+        state.thirdPerson = true;
+        playerAvatar.visible = true;
+        elBtnToggleView.textContent = '👁️ 第三人称';
+      }
+      let gain = 2;
+      if (!readShelfBookIds.has(bk.id)) {
+        readShelfBookIds.add(bk.id);
+        gain = bk.kp;
+        state.libraryVisits++;
+      }
+      state.knowledgePoints += gain;
+      sound.playBookPack();
+      updateCardHUD();
+      renderBookshelfItems();
+      if (elBookshelfStatus) {
+        elBookshelfStatus.textContent = `✅ 已取下${bk.title}握在右手研读（学力 +${gain}）：${bk.excerpt}`;
+      }
+      showToast(`📚 已从书架取下${bk.title}拿在手中！（学力 +${gain}）`, 'success');
+    });
+    elBookshelfGrid.appendChild(btn);
+  });
+}
+
+function openBookshelfModal(shelfTitle = '欧式胡桃木典藏书架') {
+  state.pausedModal = true;
+  if (document.pointerLockElement) document.exitPointerLock();
+  if (elBookshelfTitle) elBookshelfTitle.textContent = `📚 山东大学图书馆 · ${shelfTitle}`;
+  renderBookshelfItems();
+  elBookshelfModal?.classList.remove('hidden');
+  sound.playClick();
+}
+function closeBookshelfModal() {
+  state.pausedModal = false;
+  elBookshelfModal?.classList.add('hidden');
+}
+document.getElementById('btn-close-bookshelf')?.addEventListener('click', closeBookshelfModal);
+elBtnPutbackBook?.addEventListener('click', () => {
+  if (!state.heldBookSpec) return;
+  const oldTitle = state.heldBookSpec.title;
+  state.heldBookSpec = null;
+  reattachPlayerHandProps();
+  sound.playBookPack();
+  renderBookshelfItems();
+  if (elBookshelfStatus) elBookshelfStatus.textContent = `📥 已将${oldTitle}整齐归还回胡桃木书架。`;
+  showToast(`📥 已将${oldTitle}放回书架`, 'info');
+});
+
+// High-Freedom Classroom Interactions (Raise Hand Question [H] & Whisper/Pass Note)
+function triggerClassroomQuestion() {
+  if (!state.started || state.pausedModal) return;
+  const curRoom = (state.isSeated && state.activeSeat?.roomId) || getPlayerRoomId();
+  const slot = classroomSystem.getSlotForTime(state.gameMinutes);
+  if (!curRoom) {
+    showToast('🙋 请先进入理科楼 5F 的 501 或 502 教室再举手互动哦！', 'info');
+    return;
+  }
+  if (!slot.isClass || slot.roomId !== curRoom) {
+    showToast(`💡 当前 ${curRoom} 教室处于课间自由自习时段，可与同学交流或去隔壁看看~`, 'info');
+    return;
+  }
+  if (state.questionCooldown > 0) {
+    showToast('🙋 老师正在解答上一个问题，稍等片刻再继续追问~', 'info');
+    return;
+  }
+  state.questionCooldown = 10;
+  state.knowledgePoints += 8;
+  state.greetedCount++;
+  if (!state.isSeated) {
+    playerAvatar.userData.playAnim?.('Wave', 0.12, 1.1);
+  }
+  sound.playCardBeep(true);
+  updateCardHUD();
+  npcManager.triggerClassroomReaction(curRoom, 'question');
+  const teacherReplies = [
+    `👏 “1号同学这个问题问到点子上了！在《${slot.course}》里，底层内存与复杂度边界正是核心考点，平时分加分！”`,
+    `🌟 “非常好！1号同学举一反三的思路很清晰，大家可以把刚才这个边界条件记进课堂笔记！”`,
+    `💡 “问得漂亮！能当堂发现这个细节说明真正听进去了，给1号同学点赞！”`
+  ];
+  const line = teacherReplies[Math.floor(Math.random() * teacherReplies.length)];
+  showLectureSubtitle(slot.teacher || '👨‍🏫 授课教师', line, true);
+  showToast(`🙋 你在《${slot.course}》课堂踊跃举手提问，老师当堂表扬（学力 +8）！`, 'success');
+}
+
+function triggerClassroomWhisper() {
+  if (!state.started || state.pausedModal) return;
+  const curRoom = (state.isSeated && state.activeSeat?.roomId) || getPlayerRoomId();
+  if (!curRoom) {
+    showToast('🤫 走进教室入座或靠近同学才能传小纸条哦！', 'info');
+    return;
+  }
+  const slot = classroomSystem.getSlotForTime(state.gameMinutes);
+  sound.playBookPack();
+  state.greetedCount++;
+  if (slot.isClass && slot.roomId === curRoom && Math.random() < 0.28) {
+    npcManager.triggerClassroomReaction(curRoom, 'podium');
+    showLectureSubtitle(
+      slot.teacher || '👨‍🏫 授课教师',
+      '👀 “底下哪两位同学在传小纸条呢？抬头看中间投影仪和两边黑板的推导！”',
+      false
+    );
+    showToast('👀 传纸条动作太大被讲台上的老师一眼捕捉到了哈哈！', 'warn');
+    return;
+  }
+  state.knowledgePoints += 3;
+  updateCardHUD();
+  const notes = [
+    '🤫 同桌纸条回复：「嘘！下课一起冲图书馆一楼穿过屏风那家欧式瑞幸沙龙喝生椰拿铁！」',
+    '🤫 前排学霸纸条：「左边黑板第三行指针解引用是重点，随堂自测必考，快记下来！（学力 +3）」',
+    '🤫 后排舍友纸条：「待会午休去操场单挑新升级的立体抛物线篮球和乒乓球！」'
+  ];
+  showToast(notes[Math.floor(Math.random() * notes.length)], 'success');
+}
+
+document.getElementById('btn-class-question')?.addEventListener('click', triggerClassroomQuestion);
+document.getElementById('btn-class-whisper')?.addEventListener('click', triggerClassroomWhisper);
+
 // Player [V] Fighting / Sparring Action
 function triggerPlayerPunch() {
   if (!state.started || state.pausedModal || state.isSeated) return;
@@ -557,6 +912,20 @@ function triggerPlayerPunch() {
   state.punchTimer = 0.48;
   sound.playBookPack();
   playerAvatar.userData.playAnim?.('Brawl', 0.08, 1.35);
+
+  // Abnormal Classroom Behavior Feedback: Fighting inside an active lecture!
+  const curRoom = getPlayerRoomId();
+  const curSlot = classroomSystem.getSlotForTime(state.gameMinutes);
+  if (curRoom && curSlot.isClass && curSlot.roomId === curRoom) {
+    npcManager.triggerClassroomReaction(curRoom, 'chaos');
+    showLectureSubtitle(
+      curSlot.teacher || '👨‍🏫 授课教师',
+      '😡 “干什么呢1号同学？！正在上专业课你在教室里挥拳动手？全班都看着你呢，再闹平时分清零警告！”',
+      true
+    );
+    showToast('🚨【课堂反常行为反馈】你在上课期间挥拳闹事，引发全班震惊侧目与老师严厉点名警告！', 'warn');
+    return;
+  }
 
   const res = npcManager.throwPunchAtNearest(player.pos, player.yaw, (attackerName, pushX, pushZ) => {
     // Counter-punch knockback from feisty NPC!
@@ -738,28 +1107,59 @@ function renderNotesModalContent() {
 }
 renderNotesModalContent();
 
-// ==================== RIDEABLE CAMPUS ELECTRIC SCOOTER ====================
+// ==================== MULTI-VEHICLE RIDING (BICYCLE / KICK SCOOTER / WINTER SLED / E-SCOOTER) ====================
 function mountScooter(scooterRec) {
   if (!scooterRec || state.isSeated) return;
   if (playgroundSports.getActiveMode()) playgroundSports.exitSport(true);
   if (state.ridingScooter) dismountScooter(true);
 
   state.ridingScooter = scooterRec;
+  state.vehicleTurnBank = 0;
+  state.prevPlayerYaw = player.yaw;
   scooterRec.collider.enabled = false;
   player.pos.set(scooterRec.mesh.position.x, 0, scooterRec.mesh.position.z);
-  elBtnDismountScooter?.classList.remove('hidden');
+
+  // Switch automatically to 3rd-person view so the player sees the character's dedicated riding posture & banking!
+  state.thirdPerson = true;
+  playerAvatar.visible = true;
+  elBtnToggleView.textContent = '👁️ 第三人称';
+
+  const vName = scooterRec.name || '共享小电驴';
+  const vIcon = scooterRec.icon || '🛵';
+  if (elBtnDismountScooter) {
+    elBtnDismountScooter.textContent = `${vIcon} 下${vName.slice(-3)}(F)`;
+    elBtnDismountScooter.classList.remove('hidden');
+  }
+
+  playerAvatar.userData.playAnim?.(scooterRec.rideClip || 'RideScooter', 0.16, 0.85);
   sound.playCardBeep(true);
-  showToast(`🛵 已骑上共享小电驴 #${scooterRec.index}！WASD 极速畅行校园，按 [F] 或点右上角按钮随时停车！`, 'success');
+
+  const poseHints = {
+    bicycle: '俯身双手握把 · 双腿真实交替踩踏（Shift 站立冲刺加速）',
+    kick_scooter: '单脚稳踩铝踏板 · 右腿灵巧蹬雪滑行',
+    sled: '低姿屈膝坐上实木弯橇 · 双手扶木柄雪地畅滑',
+    scooter: '端坐宽鞍扶把 · 电动极速省力巡航'
+  };
+  const hint = poseHints[scooterRec.vehicleType] || 'WASD 畅行校园，Shift 加速';
+  showToast(`${vIcon} 已骑上【${vName}】！${hint}，按 [F] 随时停车~`, 'success');
 }
 
 function dismountScooter(silent = false) {
   const sc = state.ridingScooter;
   if (!sc) return;
   state.ridingScooter = null;
-  // Park scooter neatly beside player so player doesn't get stuck inside its collider
-  const parkX = player.pos.x + Math.cos(player.yaw) * 0.85;
-  const parkZ = player.pos.z - Math.sin(player.yaw) * 0.85;
-  sc.mesh.position.set(parkX, player.pos.y + 0.06, parkZ);
+  state.vehicleTurnBank = 0;
+  // Reset vehicle & character roll/banking cleanly
+  sc.mesh.rotation.x = 0;
+  sc.mesh.rotation.z = 0;
+  playerAvatar.rotation.x = 0;
+  playerAvatar.rotation.z = 0;
+  playerAvatar.userData.playAnim?.(state.hasLuckinCup ? 'Phone' : 'Idle', 0.18, 1.0);
+
+  // Park vehicle neatly beside player so player doesn't get stuck inside its collider
+  const parkX = player.pos.x + Math.cos(player.yaw) * 0.88;
+  const parkZ = player.pos.z - Math.sin(player.yaw) * 0.88;
+  sc.mesh.position.set(parkX, player.pos.y + (sc.meshY ?? 0.04), parkZ);
   sc.collider.minX = parkX - 0.65;
   sc.collider.maxX = parkX + 0.65;
   sc.collider.minZ = parkZ - 0.35;
@@ -768,7 +1168,7 @@ function dismountScooter(silent = false) {
   elBtnDismountScooter?.classList.add('hidden');
   if (!silent) {
     sound.playLock();
-    showToast('🛵 小电驴已稳稳停好！随时可再次骑乘~', 'info');
+    showToast(`${sc.icon || '🛵'} 【${sc.name || '载具'}】已稳稳停靠好！随时可再次骑乘~`, 'info');
   }
 }
 elBtnDismountScooter?.addEventListener('click', () => dismountScooter(false));
@@ -776,11 +1176,22 @@ elBtnDismountScooter?.addEventListener('click', () => dismountScooter(false));
 // ==================== 3D PARABOLIC SNOWBALL THROWING (KeyG / HUD Button) ====================
 const activeSnowballs = [];
 const snowPuffs = [];
-const snowballGeo = new THREE.SphereGeometry(0.085, 12, 12);
-const snowballMat = new THREE.MeshStandardMaterial({ color: 0xf8fbff, roughness: 0.7 });
+const snowballGeo = new THREE.SphereGeometry(0.085, 10, 10);
+const snowballMat = new THREE.MeshLambertMaterial({ color: 0xf8fbff });
 
 function throwParabolicSnowball() {
   if (!state.started || state.pausedModal || state.isSeated) return;
+  const curRoom = getPlayerRoomId();
+  const curSlot = classroomSystem.getSlotForTime(state.gameMinutes);
+  if (curRoom && curSlot.isClass && curSlot.roomId === curRoom) {
+    npcManager.triggerClassroomReaction(curRoom, 'chaos');
+    showLectureSubtitle(
+      curSlot.teacher || '👨‍🏫 授课教师',
+      '🥶 “谁在教室里扔雪球？！把外面雪团带进五楼往讲台扔是吧？1号同学下课留一下！”',
+      true
+    );
+    showToast('❄️【课堂反常行为反馈】你在正在上课的教室里扔出雪球，全班惊呼，老师当场点名批评！', 'warn');
+  }
   const isIndoors = world.getIndoorRoofY(player.pos.x, player.pos.z) > 0 && player.pos.y < 1;
   if (isIndoors && player.pos.z > 95) {
     showToast('❄️ 寝室里别打雪仗哈哈，出门到雪地里尽情扔雪球吧！', 'info');
@@ -978,6 +1389,8 @@ function updateCosmicIntro(dt) {
       state.introPlaying = false;
       state.started = true;
       state.portalFadeTimer = 3.2;
+      world.updateZoneVisibility(player.pos);
+      if (renderer.shadowMap.enabled) renderer.shadowMap.needsUpdate = true;
       elCosmicOverlay.classList.add('hidden');
       elHud.classList.remove('hidden');
       updateQuestUI();
@@ -1050,6 +1463,7 @@ elBtnQuickSports?.addEventListener('click', () => {
     closeKioskModal();
     closeFaceVendingModal();
     closeWardrobeModal();
+    closeBookshelfModal();
     closeElevatorModal();
     closeLuckinModal();
     closePrinterModal();
@@ -1062,6 +1476,8 @@ elBtnQuickSports?.addEventListener('click', () => {
   const nextMode = cur === 'basketball' ? 'pingpong' : cur === 'pingpong' ? 'badminton' : 'basketball';
   player.pos.y = 0;
   playgroundSports.enterSport(nextMode);
+  world.updateZoneVisibility(player.pos);
+  if (renderer.shadowMap.enabled) renderer.shadowMap.needsUpdate = true;
   updateQuestUI();
 });
 
@@ -1130,9 +1546,9 @@ function standUpFromSeat() {
   elBtnStandUp.classList.add('hidden');
   if (state.activeSeat) {
     if (state.activeSeat.isLibrarySeat) {
-      player.pos.set(state.activeSeat.seatPos.x, state.activeSeat.seatPos.y, state.activeSeat.seatPos.z + 0.55);
+      player.pos.set(state.activeSeat.seatPos.x, state.activeSeat.seatPos.y, state.activeSeat.seatPos.z + 0.58);
     } else {
-      player.pos.set(state.activeSeat.seatPos.x - 0.55, 16.0, state.activeSeat.seatPos.z);
+      player.pos.set(state.activeSeat.seatPos.x, 16.0, state.activeSeat.seatPos.z - 0.46);
     }
   }
   playerAvatar.visible = state.thirdPerson;
@@ -1222,6 +1638,36 @@ function triggerInteraction(target) {
       showToast('📚 已将《C程序设计语言》与《Python核心编程》等教材装进书包！', 'success');
       break;
 
+    case 'thermosCup':
+      if (state.packedThermos) return;
+      state.packedThermos = true;
+      if (world.refs.dormThermos) world.refs.dormThermos.visible = false;
+      sound.playBookPack();
+      showToast('🥤 已带上宿舍【保温随行水杯】！可在公寓走廊、理科楼或图书馆各层智能饮水机随时接温水/热茶~', 'success');
+      break;
+
+    case 'waterDispenser': {
+      const loc = target.locationName || '校园智能直饮水站';
+      if (state.packedThermos) {
+        const teaChoices = ['45°C 甘甜温开水', '98°C 枸杞红枣暖胃茶', '85°C 茉莉清香热茶'];
+        const chosenDrink = teaChoices[(state.mealsPaid + state.knowledgePoints) % teaChoices.length];
+        state.thermosWaterType = chosenDrink;
+        state.hasLuckinCup = false;
+        state.heldBookSpec = null;
+        reattachPlayerHandProps();
+        state.speedBuffTimer = 95;
+        state.knowledgePoints += 3;
+        sound.playWash();
+        updateCardHUD();
+        showToast(`💧 用宿舍保温杯在【${loc}】接满了【${chosenDrink}】！暖心润嗓，精神百倍（学力 +3）~`, 'success');
+      } else {
+        state.speedBuffTimer = 35;
+        sound.playWash();
+        showToast(`💧 在【${loc}】用纸杯喝了口温水！（提示：101寝室书桌上有你的专属保温水杯，带上可随身蓄水哦~）`, 'info');
+      }
+      break;
+    }
+
     case 'wash':
       performQuickWash();
       break;
@@ -1239,10 +1685,25 @@ function triggerInteraction(target) {
         state.swipedLibraryFace = true;
         world.refs.sduLibrary.libFaceGateCollider.enabled = false;
         sound.playFaceScan();
-        showToast('😊 滴！人脸识别通过：1号同学，欢迎进入山东大学图书馆（左转1F瑞幸，直行中央电梯，中左大楼梯）！', 'success');
+        showToast(
+          '😊 滴！智能门禁刷脸通过：正前方为【善本艺术特展】，左侧为【从右向左拾级大楼梯】，从右向左穿过【艺廊屏风】即达【瑞幸沙龙】，直走左转再直走即达【中央电梯】！',
+          'success'
+        );
       } else {
-        showToast('✅ 刷脸闸机已开启，请直接入馆！', 'info');
+        showToast('✅ 智能门禁闸机已开启，请直接入馆！', 'info');
       }
+      break;
+
+    case 'libraryExhibition':
+      state.knowledgePoints += 8;
+      state.libraryVisits++;
+      sound.playBell();
+      updateCardHUD();
+      showToast('🏛️ 驻足赏析【馆藏西方古典建筑与文艺复兴天球浑仪善本特展】，美学素养提升（学力 +8）！', 'success');
+      break;
+
+    case 'libraryBookshelf':
+      openBookshelfModal(target.shelfTitle || '欧式胡桃木典藏书架');
       break;
 
     case 'luckinCoffee':
@@ -1273,6 +1734,7 @@ function triggerInteraction(target) {
       state.libraryVisits++;
       state.knowledgePoints += 12;
       world.refs.classroomDeskKit.position.copy(lSeat.deskPos);
+      world.refs.classroomDeskKit.rotation.y = 0;
       world.refs.deskLaptop.visible = true;
       world.refs.deskBook.visible = true;
       world.refs.classroomDeskKit.visible = true;
@@ -1545,6 +2007,39 @@ function triggerInteraction(target) {
       break;
     }
 
+    case 'classroomDoor': {
+      const door = target.doorData;
+      if (!door) break;
+      door.isOpen = !door.isOpen;
+      door.collider.enabled = !door.isOpen;
+      sound.playDoorOpen();
+
+      const curSlot = classroomSystem.getSlotForTime(state.gameMinutes);
+      const inActiveClass = curSlot.isClass && curSlot.roomId === door.roomId;
+      if (door.kind === 'back' && door.isOpen && inActiveClass) {
+        npcManager.triggerClassroomReaction(door.roomId, 'backdoor');
+        showLectureSubtitle(
+          curSlot.teacher || '👨‍🏫 授课教师',
+          '👀 “后门谁推开了？迟到了想从后门悄悄溜进后排？我都看见了啊，快找位置坐下！”',
+          true
+        );
+        showToast('👀【环境反馈】你推开了关闭的教室后门，讲台老师和后排同学纷纷回头看你！', 'warn');
+      } else if (door.kind === 'front' && !door.isOpen && inActiveClass) {
+        showLectureSubtitle(
+          curSlot.teacher || '👨‍🏫 授课教师',
+          '🚪 “前门别关上哈，一般前门保持常开通风，也方便同学进出！”',
+          false
+        );
+        showToast(`🚪 你关上了 ${door.roomId} 前门，老师提醒前门一般保持开启通风~`, 'info');
+      } else {
+        showToast(
+          `🚪 已${door.isOpen ? '推开' : '关上'}【${door.roomId}教室 · ${door.kind === 'front' ? '前门' : '后门'}】`,
+          'info'
+        );
+      }
+      break;
+    }
+
     case 'seat': {
       if (state.ridingScooter) dismountScooter(true);
       if (playgroundSports.getActiveMode()) playgroundSports.exitSport(true);
@@ -1558,16 +2053,21 @@ function triggerInteraction(target) {
 
       npcManager.notifyPlayerEnteredClassroom(seat.roomId);
 
-      if (state.packedLaptop || state.packedBooks) {
-        world.refs.classroomDeskKit.position.set(seat.seatPos.x + 0.62, 16.765, seat.seatPos.z);
+      if (state.packedLaptop || state.packedBooks || state.heldBookSpec) {
+        if (seat.deskPos) {
+          world.refs.classroomDeskKit.position.copy(seat.deskPos);
+        } else {
+          world.refs.classroomDeskKit.position.set(seat.seatPos.x, 16.765, seat.seatPos.z + 0.58);
+        }
+        world.refs.classroomDeskKit.rotation.y = Math.PI;
         world.refs.deskLaptop.visible = state.packedLaptop;
-        world.refs.deskBook.visible = state.packedBooks;
+        world.refs.deskBook.visible = Boolean(state.packedBooks || state.heldBookSpec);
         world.refs.classroomDeskKit.visible = true;
       }
 
       playerAvatar.visible = false;
       player.pos.copy(seat.seatPos);
-      player.yaw = -Math.PI / 2;
+      player.yaw = seat.lookYaw ?? Math.PI; // Facing South (+Z) toward Center Projector & Flanking Left/Right Chalkboards!
       player.pitch = 0.02;
       elBtnStandUp.classList.remove('hidden');
       elClassControls.classList.remove('hidden');
@@ -1619,6 +2119,11 @@ window.addEventListener('keydown', (e) => {
 
   if (e.code === 'KeyV') {
     triggerPlayerPunch();
+    return;
+  }
+
+  if (e.code === 'KeyH') {
+    triggerClassroomQuestion();
     return;
   }
 
@@ -1755,6 +2260,7 @@ function pickInteractableAtNDC(ndc) {
     if (!item.mesh.visible) continue;
     if (item.id === 'books' && state.packedBooks) continue;
     if (item.id === 'laptop' && state.packedLaptop) continue;
+    if (item.id === 'thermosCup' && state.packedThermos) continue;
     if (item.id === 'seat' && state.isSeated) continue;
     if (item.id === 'dormMainDoor' && !state.swipedGate) continue;
     if (item.id === 'gateReader' && state.swipedGate) continue;
@@ -1834,6 +2340,16 @@ function updateHoverInteractable() {
       labelText = `🍖 投喂宠粮并摸摸【${target.catData.name}】（让它跟着你！）`;
     } else if (target.id === 'dormBed') {
       labelText = state.gameMinutes >= 1110 ? '🌙 在 1号床铺 入睡并查看今日总结' : '🛏️ 在 1号床铺 午休小憩 (+25分钟)';
+    } else if (target.id === 'classroomDoor' && target.doorData) {
+      const dd = target.doorData;
+      const dTitle = dd.kind === 'front' ? '前门' : '后门';
+      labelText = dd.isOpen
+        ? `🚪 关上【${dd.roomId}教室 · ${dTitle}】`
+        : `🚪 推开【${dd.roomId}教室 · ${dTitle}】${dd.kind === 'back' ? '（从后排悄悄溜入）' : ''}`;
+    } else if (target.id === 'waterDispenser') {
+      labelText = state.packedThermos
+        ? `💧 用随身保温水杯在【${target.locationName || '饮水机'}】接温水/热茶`
+        : `💧 在【${target.locationName || '饮水机'}】饮水（回101桌前可带上专属保温杯）`;
     }
 
     activeHoverTarget = target;
@@ -1878,15 +2394,18 @@ function updatePlayerMovement(dt) {
   const isRunning = keys['ShiftLeft'] || keys['ShiftRight'];
   const buffMul = state.speedBuffTimer > 0 ? 1.16 : 1.0;
 
-  // Calibrated natural human speeds (3.25 m/s brisk walk, 5.45 m/s run) + fast 11.8 / 14.5 m/s electric scooter!
+  // Calibrated natural human speeds (3.25 m/s brisk walk, 5.45 m/s run) + vehicle-specific riding speeds!
   let speed;
-  if (state.ridingScooter) {
-    speed = isRunning ? 14.5 : 11.8;
+  const activeVehicle = state.ridingScooter;
+  if (activeVehicle) {
+    speed = isRunning ? (activeVehicle.speedBoost || 13.8) : (activeVehicle.speedNormal || 10.5);
   } else {
     speed = (isRunning ? 5.45 : 3.25) * buffMul;
   }
 
-  if (moveForward !== 0 || moveRight !== 0) {
+  const isMovingInput = moveForward !== 0 || moveRight !== 0;
+
+  if (isMovingInput) {
     const len = Math.hypot(moveForward, moveRight);
     moveForward /= len;
     moveRight /= len;
@@ -1911,9 +2430,19 @@ function updatePlayerMovement(dt) {
     const targetY = world.resolveFloorY(player.pos.x, player.pos.z, player.pos.y);
     player.pos.y = THREE.MathUtils.lerp(player.pos.y, targetY, Math.min(1, dt * 22));
 
-    // Auto-dismount scooter if entering Science Building stairwell
-    if (state.ridingScooter && player.pos.x >= 141.5 && player.pos.y > 0.35) {
-      dismountScooter(false);
+    // Environmental feedback & auto-dismount if riding any vehicle inside an indoor hall!
+    if (state.ridingScooter) {
+      const enteredBuilding =
+        (player.pos.x >= 143.0 && player.pos.z >= -82.4 && player.pos.z <= -39.0) ||
+        (player.pos.x >= 145.6 && player.pos.z >= -151.6 && player.pos.z <= -100.4) ||
+        (player.pos.x <= -11.2 && player.pos.z >= -13.8 && player.pos.z <= 7.8) ||
+        (player.pos.x <= -5.8 && player.pos.z >= 100.6 && player.pos.z <= 111.4);
+      if (enteredBuilding || player.pos.y > 0.45) {
+        const vName = state.ridingScooter.name || '载具';
+        dismountScooter(true);
+        sound.playCardBeep(false);
+        showToast(`👮【环境反馈】门岗/周围同学惊呼：“同学！${vName}不能骑进室内大厅呀！”（已自动停靠门边）`, 'warn');
+      }
     }
 
     if (!state.ridingScooter) {
@@ -1937,22 +2466,24 @@ function updatePlayerMovement(dt) {
       soccer.vel.copy(pushDir.multiplyScalar(Math.min(16, speed * 1.65)));
     }
 
-    playerAvatar.position.copy(player.pos);
-    player.avatarYaw = lerpAngle(player.avatarYaw, Math.atan2(vx, vz), Math.min(1, dt * 12));
-    playerAvatar.rotation.y = player.avatarYaw;
+    if (!state.ridingScooter) {
+      playerAvatar.position.copy(player.pos);
+      player.avatarYaw = lerpAngle(player.avatarYaw, Math.atan2(vx, vz), Math.min(1, dt * 12));
+      playerAvatar.rotation.set(0, player.avatarYaw, 0);
 
-    if (state.punchTimer > 0) {
-      state.punchTimer -= dt;
-      playerAvatar.userData.playAnim?.('Brawl', 0.1, 1.35);
-    } else if (state.ridingScooter) {
-      playerAvatar.userData.playAnim?.('Idle', 0.2, 1.0);
-    } else if (isRunning) {
-      playerAvatar.userData.playAnim?.('Run', 0.18, speed / 5.15);
-    } else {
-      playerAvatar.userData.playAnim?.('Walk', 0.18, speed / 2.25);
+      if (state.punchTimer > 0) {
+        state.punchTimer -= dt;
+        playerAvatar.userData.playAnim?.('Brawl', 0.1, 1.35);
+      } else if (isRunning) {
+        playerAvatar.userData.playAnim?.('Run', 0.18, speed / 5.15);
+      } else {
+        playerAvatar.userData.playAnim?.('Walk', 0.18, speed / 2.25);
+      }
     }
-  } else {
+  } else if (!state.ridingScooter) {
     playerAvatar.position.copy(player.pos);
+    playerAvatar.rotation.x = 0;
+    playerAvatar.rotation.z = 0;
     if (state.punchTimer > 0) {
       state.punchTimer -= dt;
       playerAvatar.userData.playAnim?.('Brawl', 0.1, 1.35);
@@ -1961,11 +2492,42 @@ function updatePlayerMovement(dt) {
     }
   }
 
-  // Keep mounted electric scooter smoothly aligned under player (-X front basket points along travel yaw!)
+  // Keep mounted vehicle & rider posture/angles/banking precisely synchronized!
   if (state.ridingScooter) {
-    const scMesh = state.ridingScooter.mesh;
-    scMesh.position.set(player.pos.x, player.pos.y + 0.05, player.pos.z);
-    scMesh.rotation.y = player.yaw - Math.PI / 2;
+    const sc = state.ridingScooter;
+    const scMesh = sc.mesh;
+    let yawDiff = ((player.yaw - state.prevPlayerYaw + Math.PI) % (Math.PI * 2)) - Math.PI;
+    if (yawDiff < -Math.PI) yawDiff += Math.PI * 2;
+    state.prevPlayerYaw = player.yaw;
+
+    const turnRate = yawDiff / Math.max(dt, 0.008);
+    const targetBank = isMovingInput
+      ? THREE.MathUtils.clamp(-turnRate * (sc.bankFactor || 0.22) * 0.16, -0.24, 0.24)
+      : 0;
+    state.vehicleTurnBank = THREE.MathUtils.lerp(state.vehicleTurnBank, targetBank, Math.min(1, dt * 10));
+
+    // All vehicle .glbs face local -X -> rotation.y = player.yaw - PI/2 aligns front wheel/prow with travel vector (-sin(yaw), -cos(yaw))!
+    scMesh.position.set(player.pos.x, player.pos.y + (sc.meshY ?? 0.04), player.pos.z);
+    scMesh.rotation.set(state.vehicleTurnBank, player.yaw - Math.PI / 2, 0, 'YXZ');
+
+    const fwdX = -Math.sin(player.yaw);
+    const fwdZ = -Math.cos(player.yaw);
+    const fOff = sc.avatarForwardOffset ?? -0.06;
+    const yOff = sc.avatarYOffset ?? 0.05;
+    player.avatarYaw = Math.atan2(fwdX, fwdZ);
+    playerAvatar.position.set(
+      player.pos.x + fwdX * fOff,
+      player.pos.y + yOff,
+      player.pos.z + fwdZ * fOff
+    );
+    playerAvatar.rotation.set(0, player.avatarYaw, -state.vehicleTurnBank, 'YXZ');
+
+    const clipName = sc.rideClip || 'RideScooter';
+    const isPedalOrKick = clipName === 'RideBike' || clipName === 'RideKick';
+    const clipSpeed = isMovingInput ? (isRunning ? 1.42 : 1.08) : (isPedalOrKick ? 0.04 : 0.45);
+    playerAvatar.userData.playAnim?.(clipName, 0.16, clipSpeed);
+  } else {
+    state.prevPlayerYaw = player.yaw;
   }
 
   // Auto-close Room 101 door behind player once they step out into the corridor
@@ -2148,10 +2710,19 @@ function updateWorldAnimations(dt) {
     );
   }
 
-  // Smoothly slide open stainless-steel Elevator Doors whenever player approaches within 3.6m!
+  // Smoothly animate 501/502 Classroom Front & Back Doors
+  if (world.refs.classroomDoors) {
+    for (let i = 0; i < world.refs.classroomDoors.length; i++) {
+      const cd = world.refs.classroomDoors[i];
+      const targetRot = cd.isOpen ? cd.openAngle : 0;
+      cd.pivot.rotation.y = THREE.MathUtils.lerp(cd.pivot.rotation.y, targetRot, Math.min(1, dt * 8));
+    }
+  }
+
+  // Smoothly slide open stainless-steel Elevator Doors whenever player approaches within 3.8m!
   const allElevDoors = [
-    ...(world.refs.scienceElevatorDoors || []).map((d) => ({ ...d, wx: 144.9, wz: -39.24, wy: (d.floor - 1) * 4.0 })),
-    ...(sduLib?.libraryElevatorDoors || []).map((d) => ({ ...d, wx: 164.1, wz: -126.0, wy: (d.floor - 1) * LIB_FLOOR_H }))
+    ...(world.refs.scienceElevatorDoors || []).map((d) => ({ ...d, wx: d.wx ?? 144.9, wz: d.wz ?? -39.24, wy: (d.floor - 1) * 4.0 })),
+    ...(sduLib?.libraryElevatorDoors || []).map((d) => ({ ...d, wx: d.wx ?? 165.4, wz: d.wz ?? -149.0, wy: (d.floor - 1) * LIB_FLOOR_H }))
   ];
   for (let i = 0; i < allElevDoors.length; i++) {
     const ed = allElevDoors[i];
@@ -2180,42 +2751,55 @@ function updateWorldAnimations(dt) {
     }
   }
 
-  // Snowflakes (boosted speed during random snow flurry event!)
+  // Snowflakes & Wind Ribbons (skip CPU/GPU particle upload when player is deep indoors!)
   if (state.snowFlurryTimer > 0) state.snowFlurryTimer -= dt;
-  const fallMult = state.snowFlurryTimer > 0 ? 1.85 : 1.0;
-  world.snowParticles.material.size = state.snowFlurryTimer > 0 ? 0.34 : 0.25;
-
-  // Local 92m x 92m Toroidal Snow Window wrapped around player (65% fewer particles, richer local snow!)
-  const posAttr = world.snowParticles.geometry.attributes.position;
-  const arr = posAttr.array;
   const px = player.pos.x;
   const pz = player.pos.z;
-  const windDrift = Math.sin(state.elapsed * 0.8) * dt * 0.42 * fallMult;
-  const fallStep = dt * 2.5 * fallMult;
+  const deepIndoors =
+    (px < -26.0 && pz > 93.2 && pz < 103.5) ||
+    (px >= 143.5 && pz >= -82.5 && pz <= -39.0 && player.pos.y >= 2.5) ||
+    (px >= 145.5 && pz >= -151.8 && pz <= -100.2 && player.pos.y >= 2.5) ||
+    (px >= -34.0 && px <= -10.5 && pz >= -14.0 && pz <= 8.0);
 
-  for (let i = 0; i < arr.length; i += 3) {
-    arr[i + 1] -= fallStep;
-    arr[i] += (i & 1 ? windDrift : -windDrift * 0.6);
+  if (deepIndoors) {
+    if (world.snowParticles.visible) world.snowParticles.visible = false;
+  } else {
+    if (!world.snowParticles.visible) world.snowParticles.visible = true;
+    const fallMult = state.snowFlurryTimer > 0 ? 1.85 : 1.0;
+    world.snowParticles.material.size = state.snowFlurryTimer > 0 ? 0.34 : 0.25;
 
-    // Wrap horizontally within [-46m, +46m] of player
-    const dx = arr[i] - px;
-    if (dx > 46) arr[i] -= 92;
-    else if (dx < -46) arr[i] += 92;
+    const posAttr = world.snowParticles.geometry.attributes.position;
+    const arr = posAttr.array;
+    const windDrift = Math.sin(state.elapsed * 0.8) * dt * 0.42 * fallMult;
+    const fallStep = dt * 2.5 * fallMult;
 
-    const dz = arr[i + 2] - pz;
-    if (dz > 46) arr[i + 2] -= 92;
-    else if (dz < -46) arr[i + 2] += 92;
+    for (let i = 0; i < arr.length; i += 3) {
+      arr[i + 1] -= fallStep;
+      arr[i] += (i & 1 ? windDrift : -windDrift * 0.6);
 
-    const roofY = world.getIndoorRoofY(arr[i], arr[i + 2]);
-    const minY = roofY > 0 ? roofY + 0.35 : 0;
-    if (arr[i + 1] < minY) {
-      arr[i + 1] = Math.max(32, minY + 10 + (i % 9));
+      const dx = arr[i] - px;
+      if (dx > 46) arr[i] -= 92;
+      else if (dx < -46) arr[i] += 92;
+
+      const dz = arr[i + 2] - pz;
+      if (dz > 46) arr[i + 2] -= 92;
+      else if (dz < -46) arr[i + 2] += 92;
+
+      const roofY = world.getIndoorRoofY(arr[i], arr[i + 2]);
+      const minY = roofY > 0 ? roofY + 0.35 : 0;
+      if (arr[i + 1] < minY) {
+        arr[i + 1] = Math.max(32, minY + 10 + (i % 9));
+      }
     }
+    posAttr.needsUpdate = true;
   }
-  posAttr.needsUpdate = true;
 
-  if (world.windRibbons) world.windRibbons.update(dt, state.elapsed);
-  if (world.textures?.riverFlowTex) world.textures.riverFlowTex.offset.x -= dt * 0.16;
+  if (world.windRibbons && !deepIndoors) {
+    world.windRibbons.update(dt, state.elapsed, player.pos);
+  }
+  if (world.textures?.riverFlowTex && Math.abs(pz - -19) < 55) {
+    world.textures.riverFlowTex.offset.x -= dt * 0.16;
+  }
 
   world.animatedLabProps.forEach((p) => {
     if (p.type === 'spin') {
@@ -2309,6 +2893,57 @@ function updateTimeSystem(dt) {
   const playerOn5F = player.pos.x >= 142 && player.pos.y >= 15.2;
   const activeRoom = currentSeatRoom || getPlayerRoomId();
   const info = classroomSystem.update(dt, state.elapsed, state.gameMinutes, activeRoom, playerOn5F);
+
+  // Cooldowns & Classroom Abnormal Behavior Environmental Feedback (登上讲台 / 中途早退溜走)
+  if (state.podiumWarnCooldown > 0) state.podiumWarnCooldown -= dt;
+  if (state.leaveWarnCooldown > 0) state.leaveWarnCooldown -= dt;
+  if (state.questionCooldown > 0) state.questionCooldown -= dt;
+
+  if (slot.isClass && activeRoom === slot.roomId) {
+    state.classroomStayTimer += dt;
+    if (state.classroomStayTimer > 2.5) {
+      state.classroomLastActiveRoom = activeRoom;
+    }
+    if (!state.isSeated && state.podiumWarnCooldown <= 0) {
+      const roomObj = world.classrooms.find((r) => r.roomId === activeRoom);
+      const pb = roomObj?.podiumBounds;
+      if (
+        pb &&
+        player.pos.x >= pb.minX &&
+        player.pos.x <= pb.maxX &&
+        player.pos.z >= pb.minZ &&
+        player.pos.z <= pb.maxZ
+      ) {
+        state.podiumWarnCooldown = 14;
+        npcManager.triggerClassroomReaction(activeRoom, 'podium');
+        showLectureSubtitle(
+          slot.teacher || '👨‍🏫 授课教师',
+          '😳 “哎？1号同学！上课时间大步走上讲台，是要替老师讲黑板这段代码吗？快回下面坐好！”',
+          true
+        );
+        showToast('😳【反常行为环境反馈】你上课期间走上了讲台，全班同学哄堂大笑，老师点名催你回座！', 'warn');
+      }
+    }
+  } else {
+    if (
+      slot.isClass &&
+      state.classroomLastActiveRoom === slot.roomId &&
+      activeRoom !== slot.roomId &&
+      playerOn5F &&
+      state.leaveWarnCooldown <= 0
+    ) {
+      state.leaveWarnCooldown = 22;
+      npcManager.triggerClassroomReaction(slot.roomId, 'leave');
+      showLectureSubtitle(
+        slot.teacher || '👨‍🏫 授课教师',
+        '🤨 “1号同学，课才讲到一半怎么就往门外溜了？去接水早点回来啊！”',
+        false
+      );
+      showToast('🤨【早退环境反馈】你中途走出正在上课的教室，身后传来老师的叮嘱与同学的议论~', 'info');
+    }
+    state.classroomStayTimer = 0;
+    state.classroomLastActiveRoom = null;
+  }
 
   elClock.textContent = info.clockText;
   elPhase.textContent = info.slot.label;
@@ -2407,35 +3042,199 @@ function renderMinimap() {
   ctx.restore();
 }
 
-// ==================== MAIN ANIMATION LOOP ====================
-const clock = new THREE.Clock();
-const _ndcCenter = new THREE.Vector2(0, 0);
+// ==================== SMART THERMAL GOVERNOR & ADAPTIVE FRAME-PACED MAIN LOOP ====================
+const THERMAL_PROFILES = [
+  {
+    id: 'cool',
+    label: '🧊 冰感省电',
+    activeFps: 36,
+    idleFps: 15,
+    dpr: 1.0,
+    shadows: true,
+    shadowInterval: 0.11,
+    desc: '低温低功耗档（36帧动态 / 静止15帧 / DPR 1.0 / 节能光影）'
+  },
+  {
+    id: 'ultracool',
+    label: '❄️ 极冷零影',
+    activeFps: 30,
+    idleFps: 12,
+    dpr: 0.9,
+    shadows: false,
+    shadowInterval: 999,
+    desc: '极致降温静音档（30帧 / 关闭实时阴影渲染 / 超低发热）'
+  },
+  {
+    id: 'smooth',
+    label: '⚡ 高帧流畅',
+    activeFps: 60,
+    idleFps: 24,
+    dpr: Math.min(window.devicePixelRatio || 1, 1.2),
+    shadows: true,
+    shadowInterval: 0.055,
+    desc: '高帧率流畅档（60帧 / 高清渲染）'
+  }
+];
+
+let thermalProfileIdx = 0;
+let lastUserActivityMs = performance.now();
+let lastRenderedFrameMs = 0;
+let lastSimTickMs = performance.now();
+let shadowRefreshAccum = 0;
+let zoneCullAccum = 0;
 let hoverThrottleTimer = 0;
 let minimapThrottleTimer = 0;
+let modalSettledRender = false;
+let titleWarmupDone = false;
 
-function animate() {
+function markUserActive() {
+  lastUserActivityMs = performance.now();
+  modalSettledRender = false;
+}
+
+['keydown', 'mousedown', 'wheel', 'touchstart', 'pointerdown'].forEach((ev) => {
+  window.addEventListener(ev, markUserActive, { passive: true });
+});
+window.addEventListener(
+  'mousemove',
+  () => {
+    if (isDragging || document.pointerLockElement === renderer.domElement) {
+      lastUserActivityMs = performance.now();
+    }
+  },
+  { passive: true }
+);
+
+function applyThermalProfile(idx, silent = false) {
+  thermalProfileIdx = idx % THERMAL_PROFILES.length;
+  const prof = THERMAL_PROFILES[thermalProfileIdx];
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, prof.dpr));
+  renderer.setSize(window.innerWidth, window.innerHeight);
+
+  if (renderer.shadowMap.enabled !== prof.shadows) {
+    renderer.shadowMap.enabled = prof.shadows;
+    scene.traverse((obj) => {
+      if (obj.isMesh && obj.material) {
+        if (Array.isArray(obj.material)) obj.material.forEach((m) => (m.needsUpdate = true));
+        else obj.material.needsUpdate = true;
+      }
+    });
+  }
+  if (prof.shadows) {
+    renderer.shadowMap.needsUpdate = true;
+  }
+
+  const btn = document.getElementById('btn-thermal-mode');
+  if (btn) btn.textContent = prof.label;
+  markUserActive();
+  if (!silent) {
+    sound.playClick();
+    showToast(`${prof.label}已启用：${prof.desc}`, 'success');
+  }
+}
+
+document.getElementById('btn-thermal-mode')?.addEventListener('click', () => {
+  applyThermalProfile((thermalProfileIdx + 1) % THERMAL_PROFILES.length, false);
+});
+applyThermalProfile(0, true);
+world.updateZoneVisibility(player.pos);
+
+function isPlayerActivelyMoving() {
+  return Boolean(
+    keys['KeyW'] ||
+      keys['KeyS'] ||
+      keys['KeyA'] ||
+      keys['KeyD'] ||
+      keys['ArrowUp'] ||
+      keys['ArrowDown'] ||
+      keys['ArrowLeft'] ||
+      keys['ArrowRight'] ||
+      state.introPlaying ||
+      state.punchTimer > 0 ||
+      activeSnowballs.length > 0 ||
+      soccer.vel.lengthSq() > 0.05 ||
+      playgroundSports.getActiveMode()
+  );
+}
+
+function animate(nowMs = performance.now()) {
   requestAnimationFrame(animate);
-  const dt = Math.min(0.05, clock.getDelta());
+
+  // 1) Zero-Wattage Sleep when browser tab is hidden!
+  if (document.hidden) {
+    lastSimTickMs = nowMs;
+    return;
+  }
+
+  // 2) Zero-Wattage Sleep on opaque Title Screen (after 1 warmup compile frame)!
+  if (!state.started && !state.introPlaying) {
+    if (!titleWarmupDone && nowMs > 400) {
+      titleWarmupDone = true;
+      world.updateZoneVisibility(player.pos);
+      updateAllGlbMixers(0.016, camera, player.pos);
+      renderer.shadowMap.needsUpdate = true;
+      renderer.render(scene, camera);
+    }
+    lastSimTickMs = nowMs;
+    return;
+  }
+
+  // 3) Zero-Wattage Sleep while any UI Modal is open (render 1 settled frame, then 0 GPU draws)!
+  if (state.pausedModal) {
+    if (!modalSettledRender) {
+      modalSettledRender = true;
+      updateAllGlbMixers(0.016, camera, player.pos);
+      if (renderer.shadowMap.enabled) renderer.shadowMap.needsUpdate = true;
+      renderer.render(scene, camera);
+    }
+    lastSimTickMs = nowMs;
+    return;
+  }
+  modalSettledRender = false;
+
+  // 4) Adaptive FPS Pacer (36 FPS active / 15 FPS when standing still > 1.6s — prevents 120Hz ProMotion overheating!)
+  const prof = THERMAL_PROFILES[thermalProfileIdx];
+  if (isPlayerActivelyMoving()) {
+    lastUserActivityMs = nowMs;
+  }
+  const isIdle = nowMs - lastUserActivityMs > 1600;
+  const targetFps = state.introPlaying ? Math.max(45, prof.activeFps) : isIdle ? prof.idleFps : prof.activeFps;
+  const minFrameIntervalMs = 1000 / targetFps - 1.2;
+
+  if (nowMs - lastRenderedFrameMs < minFrameIntervalMs) {
+    return;
+  }
+
+  const dt = Math.min(0.08, Math.max(0.001, (nowMs - lastSimTickMs) * 0.001));
+  lastSimTickMs = nowMs;
+  lastRenderedFrameMs = nowMs;
   state.elapsed += dt;
 
   if (state.introPlaying) {
     updateCosmicIntro(dt);
-  } else if (state.started && !state.pausedModal) {
+  } else if (state.started) {
     updatePlayerMovement(dt);
 
-    // Throttle hover raycasting to ~15Hz
+    // Update indoor/multi-floor static zone visibility at ~10Hz
+    zoneCullAccum -= dt;
+    if (zoneCullAccum <= 0) {
+      zoneCullAccum = 0.1;
+      world.updateZoneVisibility(player.pos);
+    }
+
+    // Throttle hover raycasting to ~12Hz
     hoverThrottleTimer -= dt;
     if (hoverThrottleTimer <= 0) {
-      hoverThrottleTimer = 0.066;
+      hoverThrottleTimer = 0.082;
       updateHoverInteractable();
     }
 
     updateTimeSystem(dt);
 
-    // Throttle 2D canvas minimap redraw to ~20Hz
+    // Throttle 2D canvas minimap redraw to ~12Hz (skip completely when standing still!)
     minimapThrottleTimer -= dt;
-    if (minimapThrottleTimer <= 0) {
-      minimapThrottleTimer = 0.05;
+    if (minimapThrottleTimer <= 0 && (!isIdle || minimapThrottleTimer < -0.5)) {
+      minimapThrottleTimer = 0.085;
       renderMinimap();
     }
   }
@@ -2445,20 +3244,42 @@ function animate() {
   updateWorldAnimations(dt);
   updateAllGlbMixers(dt, camera, player.pos);
 
+  // 5) Throttle Shadow-Map Depth Render Pass (~9Hz in Cool Mode instead of 120Hz -> 92% less shadow GPU heat!)
+  if (prof.shadows) {
+    shadowRefreshAccum += dt;
+    if (shadowRefreshAccum >= prof.shadowInterval) {
+      shadowRefreshAccum = 0;
+      renderer.shadowMap.needsUpdate = true;
+    }
+  }
+
   renderer.render(scene, camera);
+
+  // Update DOM tooltip telemetry at ~1Hz so live draw-call & shader savings are inspectable without overhead
+  if (zoneCullAccum >= 0.09) {
+    const tBtn = document.getElementById('btn-thermal-mode');
+    if (tBtn) {
+      tBtn.title = `点击切换降温档位 | DrawCalls:${renderer.info.render.calls} | Tris:${renderer.info.render.triangles} | Shaders:${renderer.info.programs ? renderer.info.programs.length : 0}`;
+    }
+  }
 }
 
 window.__SNOWGAME_RENDER_INFO__ = () => ({
+  thermalMode: THERMAL_PROFILES[thermalProfileIdx].id,
   calls: renderer.info.render.calls,
   triangles: renderer.info.render.triangles,
+  programs: renderer.info.programs ? renderer.info.programs.length : 0,
   geometries: renderer.info.memory.geometries,
   textures: renderer.info.memory.textures
 });
 
 window.addEventListener('resize', () => {
+  const prof = THERMAL_PROFILES[thermalProfileIdx];
   camera.aspect = window.innerWidth / window.innerHeight;
   camera.updateProjectionMatrix();
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, prof.dpr));
   renderer.setSize(window.innerWidth, window.innerHeight);
+  markUserActive();
 });
 
 camera.position.set(player.pos.x, player.eyeHeight, player.pos.z);

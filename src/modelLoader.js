@@ -37,18 +37,30 @@ export function loadGlbTemplate(url) {
                   );
                 }
               }
-              const mats = Array.isArray(child.material) ? child.material : [child.material];
-              for (const mat of mats) {
-                if (!mat) continue;
-                if (typeof mat.roughness === 'number') {
-                  mat.roughness = Math.max(mat.roughness, 0.58);
-                }
-                if (typeof mat.metalness === 'number') {
-                  mat.metalness = Math.min(mat.metalness, 0.25);
-                }
-                if ('envMapIntensity' in mat) {
-                  mat.envMapIntensity = 0.75;
-                }
+              const convertToCoolLambert = (mat) => {
+                if (!mat || (!mat.isMeshStandardMaterial && !mat.isMeshPhysicalMaterial)) return mat;
+                if (mat.userData?.__coolLambert) return mat.userData.__coolLambert;
+                const lambert = new THREE.MeshLambertMaterial({
+                  name: mat.name || '',
+                  color: mat.color ? mat.color.clone() : new THREE.Color(0xffffff),
+                  map: mat.map || null,
+                  vertexColors: Boolean(mat.vertexColors),
+                  emissive: mat.emissive ? mat.emissive.clone() : new THREE.Color(0x000000),
+                  emissiveMap: mat.emissiveMap || null,
+                  emissiveIntensity: typeof mat.emissiveIntensity === 'number' ? mat.emissiveIntensity : 1.0,
+                  transparent: Boolean(mat.transparent),
+                  opacity: typeof mat.opacity === 'number' ? mat.opacity : 1.0,
+                  alphaTest: typeof mat.alphaTest === 'number' ? mat.alphaTest : 0,
+                  side: mat.side
+                });
+                mat.userData = mat.userData || {};
+                mat.userData.__coolLambert = lambert;
+                return lambert;
+              };
+              if (Array.isArray(child.material)) {
+                child.material = child.material.map(convertToCoolLambert);
+              } else if (child.material) {
+                child.material = convertToCoolLambert(child.material);
               }
             }
           });
@@ -71,6 +83,7 @@ export function loadGlbTemplate(url) {
  * and asynchronously attach a static or rigged/animated .glb model into it.
  */
 export function attachGlbToGroup(group, modelFile, options = {}) {
+  group.userData.__isGlbContainer = true;
   const url = modelFile.startsWith('./') || modelFile.startsWith('/') ? modelFile : `./models/${modelFile}`;
 
   if (options.hitBox) {
@@ -132,11 +145,17 @@ export function attachGlbToGroup(group, modelFile, options = {}) {
       let maxDim = 2.0;
       if (options.hitBox) {
         maxDim = Math.max(options.hitBox[0], options.hitBox[1], options.hitBox[2]) * 0.75;
+      } else if (modelFile.includes('clock_tower')) {
+        maxDim = 16.0;
       } else if (modelFile.includes('library')) {
         maxDim = 18.0;
       } else if (modelFile.includes('kiosk')) {
         maxDim = 6.5;
       }
+
+      const isExterior =
+        Boolean(options.isExterior) ||
+        /clock_tower|library_portal|campus_library|campus_kiosk|security_booth|sport_|scooter/i.test(modelFile);
 
       if (gltf.animations && gltf.animations.length > 0) {
         const mixer = new THREE.AnimationMixer(root);
@@ -164,6 +183,7 @@ export function attachGlbToGroup(group, modelFile, options = {}) {
           }
           activeAction = target;
           activeName = resolvedName;
+          if (mixerRecord) mixerRecord.activeClipName = resolvedName;
         }
 
         playClip(desiredClip, 0, desiredSpeed);
@@ -178,6 +198,8 @@ export function attachGlbToGroup(group, modelFile, options = {}) {
           root,
           meshChildren,
           isCharacter: true,
+          isExterior: false,
+          activeClipName: activeName,
           radius: Math.max(1.35, maxDim),
           mixer,
           actions,
@@ -186,14 +208,16 @@ export function attachGlbToGroup(group, modelFile, options = {}) {
           castShadowActive: true
         };
         trackedGlbInstances.push(mixerRecord);
-      } else if (hasSkinned || maxDim <= 3.5) {
-        // Track smaller static props for shadow distance LOD
+      } else {
+        // Track ALL static .glb props for indoor zone occlusion, frustum culling, matrix freeze & shadow LOD!
         trackedGlbInstances.push({
           group,
           root,
           meshChildren,
           isCharacter: false,
-          radius: Math.max(1.5, maxDim),
+          isExterior,
+          activeClipName: null,
+          radius: Math.max(1.6, maxDim),
           mixer: null,
           accumDt: 0,
           castShadowActive: true
@@ -303,15 +327,18 @@ export function updateAllGlbMixers(dt, camera = null, playerPos = null) {
     const dz = gz - pz;
     const distSq = dx * dx + dy * dy + dz * dz;
 
-    // 1) Hard distance cull (> 84m for characters/props) + Indoor/Outdoor Zone Occlusion
-    const maxVisDistSq = rec.isCharacter ? 84 * 84 : 115 * 115;
-    if (distSq > maxVisDistSq || (rec.isCharacter && isZoneOccluded(gx, gy, gz, px, py, pz))) {
-      if (rec.root.visible) rec.root.visible = false;
+    // 1) Hard distance cull + Indoor/Multi-Floor Zone Occlusion + Skeleton Matrix Freeze!
+    const maxVisDistSq = rec.isCharacter ? 70 * 70 : rec.isExterior ? 165 * 165 : 85 * 85;
+    if (distSq > maxVisDistSq || (!rec.isExterior && isZoneOccluded(gx, gy, gz, px, py, pz))) {
+      if (rec.root.visible) {
+        rec.root.visible = false;
+        rec.group.matrixWorldAutoUpdate = false;
+      }
       continue;
     }
 
-    // 2) Bounding-Sphere Frustum Test (keep characters within 8m unculled so nearby shadows/turns are seamless)
-    let inView = distSq <= 64;
+    // 2) Bounding-Sphere Frustum Test
+    let inView = distSq <= 49;
     if (!inView) {
       _sphere.center.set(gx, gy + rec.radius * 0.65, gz);
       _sphere.radius = rec.radius;
@@ -319,14 +346,21 @@ export function updateAllGlbMixers(dt, camera = null, playerPos = null) {
     }
 
     if (!inView) {
-      if (rec.root.visible) rec.root.visible = false;
+      if (rec.root.visible) {
+        rec.root.visible = false;
+        rec.group.matrixWorldAutoUpdate = false;
+      }
       continue;
     }
 
-    if (!rec.root.visible) rec.root.visible = true;
+    if (!rec.root.visible) {
+      rec.root.visible = true;
+      rec.group.matrixWorldAutoUpdate = true;
+      rec.group.updateMatrixWorld(true);
+    }
 
-    // 3) Dynamic Shadow-Caster Distance LOD (only cast crisp shadows within 24m of player!)
-    const wantShadow = distSq <= 24 * 24;
+    // 3) Tight Dynamic Shadow-Caster Distance LOD (only cast shadows within 17m of player!)
+    const wantShadow = distSq <= 17 * 17;
     if (wantShadow !== rec.castShadowActive) {
       rec.castShadowActive = wantShadow;
       for (let m = 0; m < rec.meshChildren.length; m++) {
@@ -334,14 +368,17 @@ export function updateAllGlbMixers(dt, camera = null, playerPos = null) {
       }
     }
 
-    // 4) 3-Tier Skeletal Animation Temporal Throttling (60Hz near -> 20Hz mid -> 10Hz far)
+    // 4) Thermal-Aware 4-Tier Skeletal Animation Throttling (freeze seated background NPCs > 13m!)
     if (rec.mixer) {
-      if (distSq <= 22 * 22) {
+      if (rec.activeClipName === 'Sit' && distSq > 13 * 13) {
+        continue;
+      }
+      if (distSq <= 16 * 16) {
         rec.mixer.update(dt + rec.accumDt);
         rec.accumDt = 0;
       } else {
         rec.accumDt += dt;
-        const interval = distSq <= 48 * 48 ? 0.05 : 0.11;
+        const interval = distSq <= 36 * 36 ? 0.068 : 0.135;
         if (rec.accumDt >= interval) {
           rec.mixer.update(rec.accumDt);
           rec.accumDt = 0;

@@ -107,9 +107,9 @@ export function buildNPCManager(scene, classrooms, interactables) {
 
   // Lightweight 3D handheld Luckin Klein-blue cup & smartphone props for daily-life NPCs!
   const luckinCupGeo = new THREE.CylinderGeometry(0.044, 0.034, 0.13, 10);
-  const luckinCupMat = new THREE.MeshStandardMaterial({ color: 0x0022ab, roughness: 0.4 });
+  const luckinCupMat = new THREE.MeshLambertMaterial({ color: 0x0022ab });
   const luckinLidGeo = new THREE.CylinderGeometry(0.047, 0.047, 0.018, 10);
-  const luckinLidMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.35 });
+  const luckinLidMat = new THREE.MeshLambertMaterial({ color: 0xffffff });
   const phonePropGeo = new THREE.BoxGeometry(0.075, 0.145, 0.012);
   const phonePropMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
 
@@ -588,7 +588,7 @@ export function buildNPCManager(scene, classrooms, interactables) {
         phaseOffset: idx * 0.65 + rIdx
       });
       npcMesh.position.set(slot.x, slot.y, slot.z);
-      npcMesh.rotation.y = Math.PI / 2; // Facing +X toward blackboard
+      npcMesh.rotation.y = 0; // Facing South (+Z) toward Front Teaching Wall (Center Projector & Twin Chalkboards!)
 
       const bubble = createSpeechBubbleSprite(`${info.name}：认真预习中~`);
       bubble.position.set(0, 1.48, 0);
@@ -643,7 +643,7 @@ export function buildNPCManager(scene, classrooms, interactables) {
         phaseOffset: idx * 0.7 + 1.1
       });
       seatedMesh.position.set(slot.x, slot.y, slot.z);
-      seatedMesh.rotation.y = Math.PI / 2;
+      seatedMesh.rotation.y = 0; // Facing South (+Z) toward Front Teaching Wall!
       seatedMesh.visible = false;
       scene.add(seatedMesh);
 
@@ -652,11 +652,12 @@ export function buildNPCManager(scene, classrooms, interactables) {
       seatedBubble.visible = false;
       seatedMesh.add(seatedBubble);
 
+      // Enter through open Front Door (z = slot.doorZ), step in past podium, turn Left (-Z) to seat row!
       const waypoints = [
         new THREE.Vector3(146.8, 16.0, startZ),
         new THREE.Vector3(146.8, 16.0, slot.doorZ),
-        new THREE.Vector3(152.2, 16.0, slot.doorZ),
-        new THREE.Vector3(slot.x - 0.55, 16.0, slot.z),
+        new THREE.Vector3(152.0, 16.0, slot.doorZ),
+        new THREE.Vector3(152.0, 16.0, slot.z - 0.55),
         new THREE.Vector3(slot.x, 16.0, slot.z)
       ];
 
@@ -1239,6 +1240,51 @@ export function buildNPCManager(scene, classrooms, interactables) {
     });
   }
 
+  function triggerClassroomReaction(roomId, mode = 'podium') {
+    const linesByMode = {
+      podium: [
+        '😂 哈哈1号直接走上讲台了！社牛啊！',
+        '🤣 这是要替老师讲课吗？！',
+        '👀 勇士！竟敢站讲台上挡投影仪！'
+      ],
+      backdoor: [
+        '🤫 嘘——1号从后门悄悄溜进来了！',
+        '👀 后门开了！猫着腰进来的哈哈~',
+        '🤭 快坐后排，老师正在写板书没回头！'
+      ],
+      chaos: [
+        '😱 卧槽！上课时间在教室里闹起来了？！',
+        '😨 快住手啊！老师脸色都变了！',
+        '🤯 这也太狂了，学分不要啦？！'
+      ],
+      question: [
+        '👏 不愧是1号大神，这问题问到点子上了！',
+        '📝 快记下来，老师刚讲的是期末必考题！',
+        '👍 卷王带飞全班哈哈！'
+      ],
+      leave: [
+        '😮 哎？课还没下1号就大摇大摆走出去了？',
+        '🤭 当着老师面早退，太真实了…'
+      ]
+    };
+    const pool = linesByMode[mode] || linesByMode.podium;
+    let count = 0;
+    classroomNPCs.forEach((c, idx) => {
+      if (c.roomId !== roomId || count >= 3) return;
+      const targetMesh = c.seated && c.seatedMesh ? c.seatedMesh : c.mesh;
+      if (!targetMesh.visible) return;
+      if ((idx + count) % 2 === 0) {
+        const b = c.seated && c.seatedBubble ? c.seatedBubble : c.bubble;
+        if (b) {
+          updateSpeechBubbleSprite(b, pool[count % pool.length], mode === 'chaos' ? '#fca5a5' : '#fde047');
+          b.visible = true;
+        }
+        c.waveTimer = 4.2;
+        count++;
+      }
+    });
+  }
+
   return {
     update,
     greetNPC,
@@ -1246,6 +1292,7 @@ export function buildNPCManager(scene, classrooms, interactables) {
     notifySnowballHitNear,
     notifyPlayerEnteredClassroom,
     triggerNPCRollCall,
+    triggerClassroomReaction,
     throwPunchAtNearest,
     mediateBrawl,
     getFollowingPet: () => followingPet

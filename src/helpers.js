@@ -85,7 +85,70 @@ export function createProceduralTextures() {
   riverFlowTex.repeat.set(6, 1);
   riverFlowTex.colorSpace = THREE.SRGBColorSpace;
 
-  return { woodTex, stoneFacadeTex, riverFlowTex };
+  // 4. Collegiate Herringbone Granite & Sandstone Avenue Pavers (Zero-clipping decorative campus promenade!)
+  const pCanvas = document.createElement('canvas');
+  pCanvas.width = 256;
+  pCanvas.height = 256;
+  const pctx = pCanvas.getContext('2d');
+  pctx.fillStyle = '#576578';
+  pctx.fillRect(0, 0, 256, 256);
+  const stoneShades = ['#64748b', '#526071', '#6e7f94', '#5c6b7d'];
+  const bw = 32;
+  const bh = 16;
+  for (let gy = 0; gy < 256; gy += bh) {
+    const row = Math.floor(gy / bh);
+    for (let gx = 0; gx < 256; gx += bw) {
+      const stag = (row % 2) * 16;
+      const px = (gx + stag) % 256;
+      pctx.fillStyle = stoneShades[(row + Math.floor(gx / bw)) % stoneShades.length];
+      pctx.fillRect(px + 1, gy + 1, bw - 2, bh - 2);
+      pctx.fillStyle = 'rgba(226, 232, 240, 0.14)';
+      pctx.fillRect(px + 1, gy + 1, bw - 2, 2);
+    }
+  }
+  // Subtle frost-dusted paver borders along left & right avenue edges
+  pctx.fillStyle = 'rgba(203, 213, 225, 0.35)';
+  pctx.fillRect(4, 0, 8, 256);
+  pctx.fillRect(244, 0, 8, 256);
+  const avenuePaverTex = new THREE.CanvasTexture(pCanvas);
+  avenuePaverTex.wrapS = avenuePaverTex.wrapT = THREE.RepeatWrapping;
+  avenuePaverTex.repeat.set(2, 24);
+  avenuePaverTex.colorSpace = THREE.SRGBColorSpace;
+
+  // 5. European Art-Gallery Warm Herringbone Oak Parquet & Brass Inlay Floor
+  const eCanvas = document.createElement('canvas');
+  eCanvas.width = 256;
+  eCanvas.height = 256;
+  const ectx = eCanvas.getContext('2d');
+  ectx.fillStyle = '#c9a67a';
+  ectx.fillRect(0, 0, 256, 256);
+  const oakTones = ['#d4b287', '#be986b', '#cca87c', '#b58d5f'];
+  for (let r = 0; r < 8; r++) {
+    for (let c = 0; c < 8; c++) {
+      ectx.fillStyle = oakTones[(r + c) % oakTones.length];
+      ectx.fillRect(c * 32 + 1, r * 32 + 1, 30, 30);
+      ectx.strokeStyle = 'rgba(92, 61, 40, 0.22)';
+      ectx.lineWidth = 1.5;
+      ectx.beginPath();
+      if ((r + c) % 2 === 0) {
+        ectx.moveTo(c * 32, r * 32 + 16);
+        ectx.lineTo(c * 32 + 32, r * 32 + 16);
+      } else {
+        ectx.moveTo(c * 32 + 16, r * 32);
+        ectx.lineTo(c * 32 + 16, r * 32 + 32);
+      }
+      ectx.stroke();
+    }
+  }
+  ectx.strokeStyle = 'rgba(212, 175, 55, 0.32)';
+  ectx.lineWidth = 3;
+  ectx.strokeRect(4, 4, 248, 248);
+  const euroParquetTex = new THREE.CanvasTexture(eCanvas);
+  euroParquetTex.wrapS = euroParquetTex.wrapT = THREE.RepeatWrapping;
+  euroParquetTex.repeat.set(8, 12);
+  euroParquetTex.colorSpace = THREE.SRGBColorSpace;
+
+  return { woodTex, stoneFacadeTex, riverFlowTex, avenuePaverTex, euroParquetTex };
 }
 
 /**
@@ -216,19 +279,17 @@ export function createCurvedPitchedRoof({
     0,
     -(rBox.min.z + rBox.max.z) / 2
   );
-  const roofMat = new THREE.MeshStandardMaterial({
-    color: roofColor,
-    roughness: 0.65,
-    metalness: 0.1
+  const roofMat = new THREE.MeshLambertMaterial({
+    color: roofColor
   });
   const roofMesh = new THREE.Mesh(roofGeo, roofMat);
-  roofMesh.castShadow = true;
+  roofMesh.castShadow = false;
   roofMesh.receiveShadow = true;
   group.add(roofMesh);
 
   if (withSnow) {
     const snowGeo = roofGeo.clone();
-    const snowMat = new THREE.MeshStandardMaterial({ color: 0xf8fbff, roughness: 0.85 });
+    const snowMat = new THREE.MeshLambertMaterial({ color: 0xf8fbff });
     const snowCap = new THREE.Mesh(snowGeo, snowMat);
     snowCap.scale.set(1.01, 0.92, 1.01);
     snowCap.position.y = 0.16;
@@ -274,8 +335,8 @@ export function createArchBridgeGroup({ name = '听雪桥' } = {}) {
     -(bBox.min.z + bBox.max.z) / 2
   );
 
-  const stoneMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.8 });
-  const snowMat = new THREE.MeshStandardMaterial({ color: 0xf8fbff, roughness: 0.9 });
+  const stoneMat = new THREE.MeshLambertMaterial({ color: 0x94a3b8 });
+  const snowMat = new THREE.MeshLambertMaterial({ color: 0xf8fbff });
 
   const archMesh = new THREE.Mesh(bridgeGeo, stoneMat);
   archMesh.rotation.y = Math.PI / 2;
@@ -309,7 +370,7 @@ export function createArchBridgeGroup({ name = '听雪桥' } = {}) {
   const lanternGeo = new THREE.SphereGeometry(0.22, 14, 12);
   lanternGeo.scale(1, 1.25, 1);
   const lanternMat = new THREE.MeshBasicMaterial({ color: 0xef4444 });
-  const goldMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, metalness: 0.6, roughness: 0.3 });
+  const goldMat = new THREE.MeshLambertMaterial({ color: 0xfacc15 });
 
   [-2.45, 2.45].forEach((sideX) => {
     const railPts = deckCurve.getPoints(20).map((p) => new THREE.Vector3(sideX, p.y + 0.86, p.z));
@@ -356,42 +417,42 @@ export function createArchBridgeGroup({ name = '听雪桥' } = {}) {
 /**
  * Swan-Neck Curved Campus Streetlamp (CatmullRomCurve3 Tube + Lathe Bell Lantern)
  */
+let _lampCache = null;
 export function createCampusStreetLamp() {
+  if (!_lampCache) {
+    const ironMat = new THREE.MeshLambertMaterial({ color: 0x1e293b });
+    const basePts = [
+      new THREE.Vector2(0, 0),
+      new THREE.Vector2(0.26, 0),
+      new THREE.Vector2(0.22, 0.25),
+      new THREE.Vector2(0.12, 0.65),
+      new THREE.Vector2(0.07, 0.9)
+    ];
+    const baseGeo = new THREE.LatheGeometry(basePts, 8);
+    const poleCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(0, 0.85, 0),
+      new THREE.Vector3(0, 3.2, 0),
+      new THREE.Vector3(0, 4.35, 0.18),
+      new THREE.Vector3(0, 4.75, 0.75),
+      new THREE.Vector3(0, 4.48, 1.15)
+    ]);
+    const poleGeo = new THREE.TubeGeometry(poleCurve, 10, 0.055, 6, false);
+    const shadeGeo = new THREE.ConeGeometry(0.24, 0.22, 10);
+    const bulbGeo = new THREE.SphereGeometry(0.14, 8, 8);
+    _lampCache = { ironMat, baseGeo, poleGeo, shadeGeo, bulbGeo };
+  }
+
   const group = new THREE.Group();
-  const ironMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.65, roughness: 0.35 });
   const glowMat = new THREE.MeshBasicMaterial({ color: 0xfef08a });
-
-  // Moulded base via LatheGeometry (no shadow casting needed on thin pole parts)
-  const basePts = [
-    new THREE.Vector2(0, 0),
-    new THREE.Vector2(0.26, 0),
-    new THREE.Vector2(0.22, 0.25),
-    new THREE.Vector2(0.12, 0.65),
-    new THREE.Vector2(0.07, 0.9)
-  ];
-  const base = new THREE.Mesh(new THREE.LatheGeometry(basePts, 10), ironMat);
-  group.add(base);
-
-  // Flowing curved swan-neck pole
-  const poleCurve = new THREE.CatmullRomCurve3([
-    new THREE.Vector3(0, 0.85, 0),
-    new THREE.Vector3(0, 3.2, 0),
-    new THREE.Vector3(0, 4.35, 0.18),
-    new THREE.Vector3(0, 4.75, 0.75),
-    new THREE.Vector3(0, 4.48, 1.15)
-  ]);
-  const pole = new THREE.Mesh(new THREE.TubeGeometry(poleCurve, 14, 0.055, 8, false), ironMat);
-  group.add(pole);
-
-  // Bell shade + glowing warm bulb (illumination is driven by the K-nearest active light pool so 0 extra PointLights!)
-  const shade = new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.22, 12), ironMat);
+  const base = new THREE.Mesh(_lampCache.baseGeo, _lampCache.ironMat);
+  const pole = new THREE.Mesh(_lampCache.poleGeo, _lampCache.ironMat);
+  const shade = new THREE.Mesh(_lampCache.shadeGeo, _lampCache.ironMat);
   shade.position.set(0, 4.46, 1.15);
-  const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.14, 10, 10), glowMat);
+  const bulb = new THREE.Mesh(_lampCache.bulbGeo, glowMat);
   bulb.position.set(0, 4.32, 1.15);
-  group.add(shade, bulb);
+  group.add(base, pole, shade, bulb);
   group.userData.bulbMat = glowMat;
   group.userData.lightLocalOffset = new THREE.Vector3(0, 4.15, 1.15);
-
   return group;
 }
 
@@ -448,10 +509,19 @@ export function createWindRibbonsSystem(scene) {
     });
   });
 
-  function update(dt, elapsed) {
-    ribbons.forEach((r) => {
+  function update(dt, elapsed, playerPos = null) {
+    for (let i = 0; i < ribbons.length; i++) {
+      const r = ribbons[i];
+      if (playerPos) {
+        const dx = r.origin.x - playerPos.x;
+        const dz = r.origin.z - playerPos.z;
+        if (dx * dx + dz * dz > 68 * 68) {
+          if (r.mesh.visible) r.mesh.visible = false;
+          continue;
+        }
+      }
+      if (!r.mesh.visible) r.mesh.visible = true;
       const cycle = ((elapsed * r.speed * 0.12 + r.phase) % 1);
-      // Drift forward along wind vector & softly fade in/out at both ends!
       const travel = (cycle - 0.5) * 18.0;
       r.mesh.position.set(
         r.origin.x + r.dir.x * travel,
@@ -459,8 +529,8 @@ export function createWindRibbonsSystem(scene) {
         r.origin.z + r.dir.z * travel
       );
       r.mesh.rotation.z = Math.sin(elapsed * 1.2 + r.phase) * 0.06;
-      r.mat.opacity = Math.sin(cycle * Math.PI) * 0.52;
-    });
+      r.mat.opacity = Math.sin(cycle * Math.PI) * 0.48;
+    }
   }
 
   return { update };
@@ -469,34 +539,38 @@ export function createWindRibbonsSystem(scene) {
 /**
  * Ergonomic Curved Desk Chair (Tubular curved frame + rounded cushion + curved backrest)
  */
+let _chairGeoCache = null;
+const _chairPadMatCache = new Map();
 export function createCurvedChairMesh(seatColor = 0x3b82f6) {
+  if (!_chairGeoCache) {
+    const frameMat = new THREE.MeshLambertMaterial({ color: 0x475569 });
+    const seatGeo = new RoundedBoxGeometry(0.48, 0.07, 0.46, 2, 0.025);
+    const backGeo = new RoundedBoxGeometry(0.46, 0.32, 0.06, 2, 0.02);
+    const legGeos = [-0.19, 0.19].map((lx) => {
+      const legCurve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(lx, 0.02, -0.18),
+        new THREE.Vector3(lx, 0.02, 0.2),
+        new THREE.Vector3(lx, 0.44, 0.2),
+        new THREE.Vector3(lx, 0.74, 0.22)
+      ]);
+      return new THREE.TubeGeometry(legCurve, 10, 0.022, 6, false);
+    });
+    _chairGeoCache = { frameMat, seatGeo, backGeo, legGeos };
+  }
+  if (!_chairPadMatCache.has(seatColor)) {
+    _chairPadMatCache.set(seatColor, new THREE.MeshLambertMaterial({ color: seatColor }));
+  }
+  const padMat = _chairPadMatCache.get(seatColor);
+
   const group = new THREE.Group();
-  const frameMat = new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.6, roughness: 0.35 });
-  const padMat = new THREE.MeshStandardMaterial({ color: seatColor, roughness: 0.65 });
-
-  // Rounded cushioned seat
-  const seat = new THREE.Mesh(new RoundedBoxGeometry(0.48, 0.07, 0.46, 3, 0.03), padMat);
+  const seat = new THREE.Mesh(_chairGeoCache.seatGeo, padMat);
   seat.position.y = 0.44;
-  group.add(seat);
-
-  // Curved ergonomic backrest using Cylinder segment / curved rounded box
-  const back = new THREE.Mesh(new RoundedBoxGeometry(0.46, 0.32, 0.06, 3, 0.025), padMat);
+  const back = new THREE.Mesh(_chairGeoCache.backGeo, padMat);
   back.position.set(0, 0.74, 0.21);
   back.rotation.x = 0.08;
-  group.add(back);
-
-  // Sleek tubular cantilever legs
-  [-0.19, 0.19].forEach((lx) => {
-    const legCurve = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(lx, 0.02, -0.18),
-      new THREE.Vector3(lx, 0.02, 0.2),
-      new THREE.Vector3(lx, 0.44, 0.2),
-      new THREE.Vector3(lx, 0.74, 0.22)
-    ]);
-    const tube = new THREE.Mesh(new THREE.TubeGeometry(legCurve, 16, 0.022, 8, false), frameMat);
-    group.add(tube);
-  });
-
+  const legL = new THREE.Mesh(_chairGeoCache.legGeos[0], _chairGeoCache.frameMat);
+  const legR = new THREE.Mesh(_chairGeoCache.legGeos[1], _chairGeoCache.frameMat);
+  group.add(seat, back, legL, legR);
   return group;
 }
 
@@ -525,7 +599,8 @@ export function buildInstancedSnowPines(scene, treeCoords) {
       meshParts.forEach((part) => {
         const inst = new THREE.InstancedMesh(part.geometry, part.material, treeCoords.length);
         inst.castShadow = true;
-        inst.receiveShadow = true;
+        inst.receiveShadow = false;
+        inst.matrixAutoUpdate = false;
 
         for (let i = 0; i < treeCoords.length; i++) {
           const [tx, tz] = treeCoords[i];
@@ -559,50 +634,90 @@ export const MALE_STUDENT_MODELS = [
   'athlete_male.glb',
   'hoodie_male.glb',
   'coat_male.glb',
+  'winter_parka_male.glb',
   'autumn_cardigan_male.glb',
   'autumn_jacket_male.glb',
+  'autumn_trench_male.glb',
   'summer_tee_male.glb',
-  'summer_polo_male.glb'
+  'summer_polo_male.glb',
+  'summer_shirt_male.glb'
 ];
 
 export const FEMALE_STUDENT_MODELS = [
   'female_student.glb',
   'puffer_female.glb',
+  'winter_duffle_female.glb',
   'sporty_female.glb',
-  'summer_female.glb'
+  'autumn_trench_female.glb',
+  'autumn_cardigan_female.glb',
+  'summer_female.glb',
+  'summer_dress_female.glb',
+  'summer_tee_female.glb'
 ];
 
 export const ALL_STUDENT_MODELS = [
   'cs_male.glb',
   'female_student.glb',
   'athlete_male.glb',
-  'puffer_female.glb',
+  'autumn_trench_female.glb',
   'hoodie_male.glb',
+  'summer_dress_female.glb',
   'autumn_cardigan_male.glb',
-  'sporty_female.glb',
+  'puffer_female.glb',
+  'autumn_trench_male.glb',
+  'autumn_cardigan_female.glb',
   'coat_male.glb',
+  'winter_duffle_female.glb',
   'autumn_jacket_male.glb',
+  'sporty_female.glb',
+  'winter_parka_male.glb',
+  'summer_tee_female.glb',
   'summer_tee_male.glb',
   'summer_female.glb',
+  'summer_shirt_male.glb',
   'summer_polo_male.glb'
 ];
 
-export const SEASONAL_WARDROBE_OUTFITS = [
-  // Summer Outfits (夏装)
-  { id: 'summer_tee', season: 'summer', seasonLabel: '☀️ 夏装', icon: '👕', name: '山大蓝白插肩短袖T恤 + 运动短裤', desc: '清爽透气短袖露臂与夏季短裤', model: 'summer_tee_male.glb' },
-  { id: 'summer_polo', season: 'summer', seasonLabel: '☀️ 夏装', icon: '🕶️', name: '薄荷绿翻领短袖Polo + 额头墨镜', desc: '夏日树荫漫步休闲卡其裤穿搭', model: 'summer_polo_male.glb' },
-  { id: 'summer_female', season: 'summer', seasonLabel: '☀️ 夏装', icon: '👗', name: '天蓝学院风短袖衬衫 + 百褶短裙', desc: '夏日清新女装短袖露臂百褶裙', model: 'summer_female.glb' },
-  // Autumn Outfits (秋装)
-  { id: 'autumn_cardigan', season: 'autumn', seasonLabel: '🍂 秋装', icon: '🧶', name: '焦糖色针织开衫 + 白衬衫牛仔裤', desc: '金秋图书馆温润学院风金丝眼镜穿搭', model: 'autumn_cardigan_male.glb' },
-  { id: 'autumn_jacket', season: 'autumn', seasonLabel: '🍂 秋装', icon: '🧥', name: '森系橄榄绿秋日夹克 + 灰西裤', desc: '轻便防风哈灵顿秋季夹克外套', model: 'autumn_jacket_male.glb' },
-  { id: 'autumn_hoodie', season: 'autumn', seasonLabel: '🍂 秋装', icon: '💻', name: '极客浅灰连帽卫衣 + 工装裤双肩包', desc: 'CS人经典春秋单穿卫衣配黑框眼镜', model: 'hoodie_male.glb' },
-  { id: 'autumn_sporty', season: 'autumn', seasonLabel: '🍂 秋装', icon: '🏃‍♀️', name: '青紫撞色秋季运动套装', desc: '轻盈干练高马尾运动风外套', model: 'sporty_female.glb' },
-  // Winter Outfits (冬装)
-  { id: 'winter_puffer', season: 'winter', seasonLabel: '❄️ 冬装', icon: '🧣', name: '深蓝防寒厚羽绒服 + 红围巾', desc: '冬日雪天保暖标配羽绒穿搭', model: 'cs_male.glb' },
-  { id: 'winter_overcoat', season: 'winter', seasonLabel: '❄️ 冬装', icon: '🧥', name: '驼色羊毛长款大衣 + 格纹围巾', desc: '质感修身冬日呢子长风衣配切尔西靴', model: 'coat_male.glb' },
-  { id: 'winter_varsity', season: 'winter', seasonLabel: '❄️ 冬装', icon: '🏀', name: '绯红加厚棒球棉服 + 高帮球鞋', desc: '热血校队冬日运动加厚夹克', model: 'athlete_male.glb' },
-  { id: 'winter_white_puffer', season: 'winter', seasonLabel: '❄️ 冬装', icon: '❄️', name: '珍珠白蓬松羽绒服 + 绒球毛线帽', desc: '软糯冬日白色羽绒配粉色围巾雪地靴', model: 'puffer_female.glb' }
+// 男大学生专属衣橱 (11套：夏 / 秋 / 冬)
+export const MALE_WARDROBE_OUTFITS = [
+  // Summer (夏装)
+  { id: 'm_summer_tee', gender: 'male', season: 'summer', seasonLabel: '☀️ 男生夏装', icon: '👕', name: '山大蓝白插肩短袖T恤 + 运动短裤', desc: '清爽透气短袖露臂与藏青运动短裤', model: 'summer_tee_male.glb' },
+  { id: 'm_summer_shirt', gender: 'male', season: 'summer', seasonLabel: '☀️ 男生夏装', icon: '🌊', name: '海盐雾霾蓝日系叠穿短袖衬衫', desc: '内搭白T配炭灰休闲五分裤与帆布鞋', model: 'summer_shirt_male.glb' },
+  { id: 'm_summer_polo', gender: 'male', season: 'summer', seasonLabel: '☀️ 男生夏装', icon: '🕶️', name: '薄荷绿翻领短袖Polo + 额头墨镜', desc: '夏日树荫漫步休闲卡其长裤穿搭', model: 'summer_polo_male.glb' },
+  // Autumn (秋装)
+  { id: 'm_autumn_cardigan', gender: 'male', season: 'autumn', seasonLabel: '🍂 男生秋装', icon: '🧶', name: '焦糖色针织开衫 + 金丝眼镜白衬衫', desc: '温润学院风V领开衫配原色丹宁牛仔裤', model: 'autumn_cardigan_male.glb' },
+  { id: 'm_autumn_trench', gender: 'male', season: 'autumn', seasonLabel: '🍂 男生秋装', icon: '🎩', name: '欧式深炭灰修身长款风衣 + 高领衫', desc: '质感挺括西装领风衣配切尔西皮靴', model: 'autumn_trench_male.glb' },
+  { id: 'm_autumn_jacket', gender: 'male', season: 'autumn', seasonLabel: '🍂 男生秋装', icon: '🧥', name: '森系橄榄绿哈灵顿夹克 + 灰西裤', desc: '轻便防风秋季通勤翻领夹克外套', model: 'autumn_jacket_male.glb' },
+  { id: 'm_autumn_hoodie', gender: 'male', season: 'autumn', seasonLabel: '🍂 男生秋装', icon: '💻', name: '极客浅灰连帽卫衣 + 工装裤双肩包', desc: 'CS人经典春秋单穿卫衣配黑框眼镜', model: 'hoodie_male.glb' },
+  // Winter (冬装)
+  { id: 'winter_puffer', gender: 'male', season: 'winter', seasonLabel: '❄️ 男生冬装', icon: '🧣', name: '深蓝防寒厚羽绒服 + 中国红围巾', desc: '山大冬日雪天保暖标配羽绒穿搭', model: 'cs_male.glb' },
+  { id: 'm_winter_parka', gender: 'male', season: 'winter', seasonLabel: '❄️ 男生冬装', icon: '🏔️', name: '冰川白拼深灰极地派克羽绒服', desc: '高领撞色暖橙护颈与户外登山雪地靴', model: 'winter_parka_male.glb' },
+  { id: 'm_winter_overcoat', gender: 'male', season: 'winter', seasonLabel: '❄️ 男生冬装', icon: '🧥', name: '驼色羊毛双排扣长呢大衣 + 格纹围巾', desc: '英伦绅士冬日修身长款羊毛大衣', model: 'coat_male.glb' },
+  { id: 'm_winter_varsity', gender: 'male', season: 'winter', seasonLabel: '❄️ 男生冬装', icon: '🏀', name: '绯红校队加厚棒球棉服 + 高帮球鞋', desc: '热血校队冬日撞色加厚棒球夹克', model: 'athlete_male.glb' }
 ];
+
+// 女大学生专属衣橱 (9套：夏 / 秋 / 冬)
+export const FEMALE_WARDROBE_OUTFITS = [
+  // Summer (夏装)
+  { id: 'f_summer_dress', gender: 'female', season: 'summer', seasonLabel: '☀️ 女生夏装', icon: '👗', name: '法式奶油杏方领收腰连衣裙', desc: '温柔焦糖腰带配玛丽珍小白鞋清凉穿搭', model: 'summer_dress_female.glb' },
+  { id: 'f_summer_tee', gender: 'female', season: 'summer', seasonLabel: '☀️ 女生夏装', icon: '🌿', name: '薄荷冰蓝短袖针织衫 + 高腰牛仔短裤', desc: '元气清爽夏日露臂针织配浅蓝牛仔短裤', model: 'summer_tee_female.glb' },
+  { id: 'f_summer_sailor', gender: 'female', season: 'summer', seasonLabel: '☀️ 女生夏装', icon: '🎀', name: '天蓝学院水手领短袖衬衫 + 百褶裙', desc: '清新校园风短袖白衬衫与藏青百褶裙', model: 'summer_female.glb' },
+  // Autumn (秋装)
+  { id: 'f_autumn_trench', gender: 'female', season: 'autumn', seasonLabel: '🍂 女生秋装', icon: '🧥', name: '英伦蜜糖卡其长款风衣 + 乐福皮鞋', desc: '经典气质风衣内搭奶白高领衫与半裙', model: 'autumn_trench_female.glb' },
+  { id: 'f_autumn_cardigan', gender: 'female', season: 'autumn', seasonLabel: '🍂 女生秋装', icon: '🌸', name: '樱花粉软糯针织开衫 + 垂感阔腿裤', desc: '秋日图书馆温柔风粉白叠穿针织开衫', model: 'autumn_cardigan_female.glb' },
+  { id: 'f_autumn_sporty', gender: 'female', season: 'autumn', seasonLabel: '🍂 女生秋装', icon: '🏃‍♀️', name: '青紫撞色轻盈运动套装 + 高马尾', desc: '干练利落秋季球场晨跑运动风穿搭', model: 'sporty_female.glb' },
+  // Winter (冬装)
+  { id: 'f_winter_berry', gender: 'female', season: 'winter', seasonLabel: '❄️ 女生冬装', icon: '🧣', name: '莓果红学院毛呢大衣 + 暖白围巾', desc: '冬日初雪氛围感红色呢大衣保暖穿搭', model: 'female_student.glb' },
+  { id: 'f_winter_duffle', gender: 'female', season: 'winter', seasonLabel: '❄️ 女生冬装', icon: '🧸', name: '复古焦糖棕牛角扣呢大衣 + 长筒靴', desc: '英伦学院牛角扣大衣配红贝雷与奶油围巾', model: 'winter_duffle_female.glb' },
+  { id: 'f_winter_puffer', gender: 'female', season: 'winter', seasonLabel: '❄️ 女生冬装', icon: '❄️', name: '珍珠白蓬松羽绒服 + 绒球毛线帽', desc: '软糯冬日白色面包羽绒服配雪地靴', model: 'puffer_female.glb' }
+];
+
+export const WARDROBE_BY_GENDER = {
+  male: MALE_WARDROBE_OUTFITS,
+  female: FEMALE_WARDROBE_OUTFITS
+};
+
+export const SEASONAL_WARDROBE_OUTFITS = [...MALE_WARDROBE_OUTFITS, ...FEMALE_WARDROBE_OUTFITS];
 
 export const PET_SPECIES_MODELS = {
   orange_cat: 'sdu_cat.glb',
@@ -862,9 +977,9 @@ export function createDetailedBookMesh({
   const coverTex = new THREE.CanvasTexture(canvas);
   coverTex.colorSpace = THREE.SRGBColorSpace;
 
-  const coverMat = new THREE.MeshStandardMaterial({ color: coverColor, roughness: 0.5 });
+  const coverMat = new THREE.MeshLambertMaterial({ color: coverColor });
   const topCoverMat = new THREE.MeshBasicMaterial({ map: coverTex });
-  const pageMat = new THREE.MeshStandardMaterial({ color: 0xfefce8, roughness: 0.85 });
+  const pageMat = new THREE.MeshLambertMaterial({ color: 0xfefce8 });
 
   const bottomBoard = new THREE.Mesh(new THREE.BoxGeometry(width, 0.008, depth), coverMat);
   bottomBoard.position.y = 0.004;
@@ -900,12 +1015,10 @@ export function createDetailedBookMesh({
 export function createLaptopMesh({ screenTitle = 'SDU-CS IDE · main.c / app.py' } = {}) {
   const group = new THREE.Group();
 
-  const silverMat = new THREE.MeshStandardMaterial({
-    color: 0xd1d9e6,
-    metalness: 0.65,
-    roughness: 0.28
+  const silverMat = new THREE.MeshLambertMaterial({
+    color: 0xd1d9e6
   });
-  const darkMetalMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.4 });
+  const darkMetalMat = new THREE.MeshLambertMaterial({ color: 0x0f172a });
 
   const base = new THREE.Mesh(new RoundedBoxGeometry(0.52, 0.02, 0.36, 3, 0.01), silverMat);
   base.position.y = 0.01;
