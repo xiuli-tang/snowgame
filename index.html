@@ -4,8 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>山大冬日一日 · Become CS人</title>
-  <script type="module" crossorigin src="./assets/index-za7_gClg.js"></script>
-  <link rel="stylesheet" crossorigin href="./assets/index-Cw-6XeRy.css">
+  <script type="module" crossorigin src="./assets/index-D2nxrC4u.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-DF6SN0vr.css">
 </head>
 <body>
   <!-- 3D WebGL Canvas -->
@@ -139,6 +139,11 @@
             喵~ 选择你想体验的<strong>山大人的一天</strong>吧！目前开放了超充实的 <strong>CS专业</strong> 哦~
           </div>
 
+          <div class="gender-pill-row" id="landing-gender-row">
+            <button type="button" class="gender-pill selected" data-gender="male">👦 男大学生</button>
+            <button type="button" class="gender-pill" data-gender="female">👧 女大学生</button>
+          </div>
+
           <div class="major-pill-row">
             <button type="button" class="major-pill selected" data-major="cs">💻 CS专业</button>
             <button type="button" class="major-pill locked-pill" data-major="lit">📖 文学院</button>
@@ -179,6 +184,7 @@
 
       <!-- Top-Right Quiet Minimalist Action Capsule (Low-profile until hovered) -->
       <div class="fluid-capsule-dock quiet-dock">
+        <button id="btn-thermal-mode" class="dock-item cool-mode-pill" title="点击切换降温省电 / 均衡 / 高帧模式">🧊 冰感省电</button>
         <button id="btn-wash-quick" class="dock-item hidden">🪥 洗漱</button>
         <button id="btn-view-schedule" class="dock-item" title="时间自由跳转 / 课表参考">📅 时光</button>
         <button id="btn-open-wardrobe-hud" class="dock-item" title="随时切换夏/秋/冬穿搭">👕 换装</button>
@@ -201,12 +207,14 @@
       <div id="sports-dock-buttons" class="sports-dock-buttons"></div>
     </div>
 
-    <!-- Classroom Time Speed Stream (Only shown when voluntarily seated in classroom) -->
+    <!-- Classroom Time Speed & High-Freedom Interaction Stream -->
     <div id="class-time-controls" class="class-controls hidden">
-      <span class="ctrl-label">⏱️ 流速</span>
+      <span class="ctrl-label">⏱️ 课堂</span>
       <button data-speed="1" class="speed-btn active">1x</button>
       <button data-speed="2.5" class="speed-btn">2.5x</button>
       <button id="btn-skip-node" class="speed-btn skip-btn">⏭ 快进</button>
+      <button id="btn-class-question" class="speed-btn interact-class-btn" title="快捷键 H：举手向老师提问或互动">🙋 举手提问(H)</button>
+      <button id="btn-class-whisper" class="speed-btn interact-class-btn" title="与周围同学悄悄传纸条互动">🤫 传纸条</button>
     </div>
 
     <!-- Roll Call Interactive Wave Pill (Only shown if player actually walked into that classroom!) -->
@@ -236,16 +244,20 @@
     <div id="toast-container" class="toast-container quiet-toasts"></div>
 
     <div class="bottom-tip quiet-bottom-tip" id="bottom-key-hint">
-      <kbd>WASD</kbd> 漫步 · <kbd>E</kbd>/点击 互动 · <kbd>V</kbd> 动手切磋/打架 · <kbd>G</kbd> 掷雪球 · <kbd>F</kbd> 骑小电驴
+      <kbd>WASD</kbd> 漫步 · <kbd>E</kbd>/点击 互动 · <kbd>F</kbd> 骑单车/滑板/雪橇/电驴 · <kbd>H</kbd> 课堂举手 · <kbd>V</kbd> 切磋 · <kbd>G</kbd> 掷雪球
     </div>
   </div>
 
-  <!-- 101 Dorm Four-Season Wardrobe Modal (夏装 / 秋装 / 冬装 自由换穿!) -->
+  <!-- 101 Dorm Gender-Specific Four-Season Wardrobe Modal (男女大学生独立精美四季衣橱!) -->
   <div id="wardrobe-modal" class="modal-overlay hidden">
     <div class="modal-box vending-modal-box wardrobe-modal-box">
       <div class="modal-header">
-        <h2>👕 101寝室 · 四季衣柜换装间（夏装 / 秋装 / 冬装）</h2>
+        <h2 id="wardrobe-modal-title">👕 101寝室 · 男大学生专属四季衣橱（11套夏/秋/冬装）</h2>
         <button id="btn-close-wardrobe" class="close-btn">✕</button>
+      </div>
+      <div class="wardrobe-gender-tabs" id="wardrobe-gender-tabs">
+        <button type="button" class="gender-wardrobe-btn active" data-wgender="male">👦 男大学生专属衣橱 (11套)</button>
+        <button type="button" class="gender-wardrobe-btn" data-wgender="female">👧 女大学生专属衣橱 (9套)</button>
       </div>
       <div class="wardrobe-season-tabs" id="wardrobe-season-tabs">
         <button type="button" class="season-tab active" data-season="all">✨ 全部穿搭</button>
@@ -254,9 +266,26 @@
         <button type="button" class="season-tab" data-season="winter">❄️ 冬日保暖</button>
       </div>
       <div class="timetable-note" id="wardrobe-status">
-        点击任意服装即可立即换穿（自动切换第三人称展示你的全新 3D 造型，随时可切回第一人称）！
+        点击任意服装即可立即换穿（男女主角拥有完全独立的专属衣橱，自动切换第三人称展示全新 3D 造型）！
       </div>
       <div class="vending-items-grid wardrobe-grid" id="wardrobe-items-grid"></div>
+    </div>
+  </div>
+
+  <!-- SDU Library 1F-4F · Interactive Neoclassical Bookshelf Book-Picking Modal -->
+  <div id="bookshelf-modal" class="modal-overlay hidden">
+    <div class="modal-box vending-modal-box bookshelf-modal-box">
+      <div class="modal-header">
+        <h2 id="bookshelf-modal-title">📚 山东大学图书馆 · 欧式胡桃木典藏书架</h2>
+        <button id="btn-close-bookshelf" class="close-btn">✕</button>
+      </div>
+      <div class="timetable-note" id="bookshelf-status">
+        📖 挑选任意典藏图书即可<strong>取下拿在手中阅读</strong>（获得专业/人文素养提升），也可随时放回书架！
+      </div>
+      <div class="vending-items-grid wardrobe-grid" id="bookshelf-items-grid"></div>
+      <div class="modal-footer bookshelf-footer">
+        <button id="btn-putback-book" class="secondary-modal-btn hidden">📥 将手中书籍归还上架</button>
+      </div>
     </div>
   </div>
 
