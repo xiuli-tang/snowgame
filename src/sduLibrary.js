@@ -11,7 +11,7 @@ import { attachGlbToGroup } from './modelLoader.js';
 export const LIB_FLOOR_H = 4.2;
 
 /**
- * Builds the photo-accurate 4-Story Shandong University Main Library (山东大学图书馆)
+ * Builds the photo-accurate 4-Story Shanxi University Main Library (山西大学图书馆)
  * with upgraded European Art-Museum & Collegiate Salon Interior + Exact User-Specified Spatial Flow:
  *   - Exterior: Preserved photo-matched red-brown brick + light-gray stone arched portal ("圖 書 館") + 4-turret Clock Tower.
  *   - 1F Smart Gate (x = 147.2, z = -126.0, entering facing +X East): Twin smart_turnstile_gate.glb.
@@ -64,8 +64,8 @@ export function buildSDUMainLibrary(
   [-132.5, -119.5].forEach((bz, idx) => {
     addBox(0.10, 4.2, 0.10, mats.serverBlack, 138.2, 2.1, bz, scene, true);
     const banner = createSignMesh({
-      text: idx === 0 ? '学无止境 · 气有浩然' : '知新致远 · 书香山大',
-      subtext: 'SDU LIBRARY',
+      text: idx === 0 ? '中西会通 · 求真至善' : '知新致远 · 书香山大',
+      subtext: 'SXU LIBRARY',
       width: 0.78,
       height: 2.35,
       bgColor: '#f5d0fe',
@@ -116,7 +116,7 @@ export function buildSDUMainLibrary(
 
   const libCalligraphySign = createSignMesh({
     text: '圖  書  館',
-    subtext: 'SHANDONG UNIVERSITY LIBRARY · 山东大学',
+    subtext: 'SHANXI UNIVERSITY LIBRARY · 山西大学',
     width: 4.8,
     height: 1.35,
     bgColor: '#2c2523',
@@ -219,7 +219,7 @@ export function buildSDUMainLibrary(
     interactables.push({
       id: 'libraryFaceGate',
       mesh: m,
-      label: '😊 智能门禁刷脸进入【山东大学图书馆】',
+      label: '😊 智能门禁刷脸进入【山西大学图书馆】',
       maxDist: 4.5
     });
   });

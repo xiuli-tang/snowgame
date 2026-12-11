@@ -165,8 +165,8 @@ export function buildCampusWorld(scene) {
   const snowHillSpecs = [
     [-118, 45, 52, 16, 85], // West ridge (well outside enlarged Dorm 1 at -39.0)
     [-108, -65, 48, 17, 75], // North-West ridge
-    [75, -235, 135, 22, 42], // Far North ridge (max z = -193, well north of 4-story SDU Library at -152!)
-    [244, -75, 44, 19, 128], // East ridge (min x = 200, well east of SDU Library at 178!)
+    [75, -235, 135, 22, 42], // Far North ridge (max z = -193, well north of 4-story SXU Library at -152!)
+    [244, -75, 44, 19, 128], // East ridge (min x = 200, well east of SXU Library at 178!)
     [65, 178, 95, 16, 40], // South ridge (min z = 138, well south of Dorm 7 at 119)
     [23, -31.5, 7.2, 0.85, 3.8],
     [98, -31.5, 7.2, 0.85, 3.8]
@@ -193,7 +193,7 @@ export function buildCampusWorld(scene) {
     if (x >= -34.6 && x <= -9.4 && z >= -14.6 && z <= 8.6) return 9.6;
     // 理科楼 (1F - 5F)
     if (x >= 141.6 && x <= 170.4 && z >= -83.2 && z <= -38.3) return 20.8;
-    // 4-Story 山东大学图书馆 (1F - 4F + Clock Tower)
+    // 4-Story 山西大学图书馆 (1F - 4F + Clock Tower)
     if (x >= 143.5 && x <= 178.5 && z >= -152.5 && z <= -99.5) return 17.8;
     // Parking Canopy
     if (x >= 5.8 && x <= 13.2 && z >= 97.4 && z <= 106.6) return 3.2;
@@ -251,7 +251,7 @@ export function buildCampusWorld(scene) {
   // Walkway into 至单餐厅 at corner (x: -10..-5, z = -2)
   addBox(5.5, 0.04, 5.2, mats.road, -7.5, 0.004, -2.0);
 
-  // Science & Library Avenue extended North past 理科楼 all the way to the 4-Story 山东大学图书馆 (x = 130, z: 5 .. -165)!
+  // Science & Library Avenue extended North past 理科楼 all the way to the 4-Story 山西大学图书馆 (x = 130, z: 5 .. -165)!
   addBox(10, 0.036, 170, mats.road, 130, 0.0, -80);
   addBox(0.62, 0.10, 164, mats.curb, 124.75, 0.05, -82);
   addBox(0.44, 0.05, 164, mats.snowPure, 124.72, 0.11, -82);
@@ -267,7 +267,7 @@ export function buildCampusWorld(scene) {
     [0, 7.5, 9.2, 3.0],     // Canteen / Convenience Store crossing
     [62, 0.0, 3.2, 9.2],    // Playground Main Gate crossing
     [130, -44.0, 9.2, 3.6], // Science Building Portico crossing
-    [130, -126.0, 9.2, 4.4] // SDU Main Library Archway crossing
+    [130, -126.0, 9.2, 4.4] // SXU Main Library Archway crossing
   ].forEach(([cx, cz, cw, cd]) => {
     addBox(cw, 0.024, cd, mats.crosswalkBrick, cx, 0.011, cz);
     const horizontal = cw > cd;
@@ -425,7 +425,7 @@ export function buildCampusWorld(scene) {
     maxDist: 3.8
   });
 
-  const dormLaptop = createLaptopMesh({ screenTitle: 'SDU-CS · pointer.c / app.py' });
+  const dormLaptop = createLaptopMesh({ screenTitle: 'SXU-CS · pointer.c / app.py' });
   dormLaptop.position.set(-33.80, 0.775, 94.25);
   scene.add(dormLaptop);
   interactables.push({
@@ -611,7 +611,7 @@ export function buildCampusWorld(scene) {
     { num: '105', x: -19.0, side: 'N', tag: '显卡炼丹房', msg: '105寝室门缝透出暖风：“昨晚跑了一宿 PyTorch 模型，热得我都换上夏装短袖了！”' },
     { num: '108', x: -19.0, side: 'S', tag: '电竞开黑组', msg: '108寝室正在欢呼：“这波团战无敌！走走走去操场打球！”' },
     { num: '107', x: -14.5, side: 'N', tag: '网络安全寝', msg: '107寝室温馨提示：“理科楼和图书馆都装了新电梯，终于不用爬五楼啦！”' },
-    { num: '110', x: -14.5, side: 'S', tag: '考研自习寝', msg: '110寝室学长们去山东大学四层图书馆 2楼/4楼打印历年真题啦！' }
+    { num: '110', x: -14.5, side: 'S', tag: '考研自习寝', msg: '110寝室学长们去山西大学四层图书馆 2楼/4楼打印历年真题啦！' }
   ];
 
   neighborDorms.forEach((nd, idx) => {
@@ -1002,7 +1002,7 @@ export function buildCampusWorld(scene) {
     { type: 'bicycle', x: 7.2, z: 8.6, rotY: -Math.PI / 2 },
     { type: 'kick_scooter', x: 7.2, z: 10.4, rotY: -Math.PI / 2 },
     { type: 'sled', x: -6.8, z: 9.8, rotY: 0 },
-    // Science Building & 4-Story SDU Library Forecourt Hubs
+    // Science Building & 4-Story SXU Library Forecourt Hubs
     { type: 'bicycle', x: 123.6, z: -49.5, rotY: Math.PI / 2 },
     { type: 'sled', x: 123.6, z: -51.6, rotY: Math.PI / 2 },
     { type: 'scooter', x: 123.6, z: -118.5, rotY: Math.PI / 2 },
@@ -2418,7 +2418,7 @@ export function buildCampusWorld(scene) {
     backDoorZ: -80.1
   });
 
-  // ==================== 11B. 4-STORY SHANDONG UNIVERSITY MAIN LIBRARY (沿着理科楼往前走 · 山东大学四层图书馆!) ====================
+  // ==================== 11B. 4-STORY SHANXI UNIVERSITY MAIN LIBRARY (沿着理科楼往前走 · 山西大学四层图书馆!) ====================
   const sduLibrary = buildSDUMainLibrary(scene, {
     addBox,
     addCollider,
@@ -2430,10 +2430,10 @@ export function buildCampusWorld(scene) {
     outdoorEmissiveMats
   });
 
-  // Directional Campus Road Sign outside 理科楼 pointing ahead (-Z) to 山东大学图书馆!
+  // Directional Campus Road Sign outside 理科楼 pointing ahead (-Z) to 山西大学图书馆!
   addBox(0.16, 2.8, 0.16, mats.metal, 136.5, 1.4, -52.0);
   const toLibSign = createSignMesh({
-    text: '⬆️ 直行前往【山东大学图书馆 (1F-4F)】',
+    text: '⬆️ 直行前往【山西大学图书馆 (1F-4F)】',
     subtext: '刷脸入馆 · 1F瑞幸咖啡 · 中央电梯/大楼梯 · 2F/4F自助打印',
     width: 4.4,
     height: 0.92,
@@ -2497,7 +2497,7 @@ export function buildCampusWorld(scene) {
     [51.5, -33.2, 0],
     [68.5, -33.2, 0],
     [86.0, -33.2, 0],
-    // 4) Science Building & 4-Story SDU Library Grand Avenue — Both West (x = 124.5) & East (x = 135.5) Sidewalks!
+    // 4) Science Building & 4-Story SXU Library Grand Avenue — Both West (x = 124.5) & East (x = 135.5) Sidewalks!
     [124.5, -15.0, Math.PI / 2],
     [124.5, -35.0, Math.PI / 2],
     [124.5, -61.0, Math.PI / 2],
@@ -2592,7 +2592,7 @@ export function buildCampusWorld(scene) {
 
   // ==================== 13. FLOOR ELEVATION & LOCATION RESOLVER ====================
   function resolveFloorY(x, z, currentY) {
-    // 4-Story 山东大学图书馆 (1F - 4F + Grand Atrium Staircase)
+    // 4-Story 山西大学图书馆 (1F - 4F + Grand Atrium Staircase)
     const libY = sduLibrary.resolveLibraryFloorY(x, z, currentY);
     if (libY !== null) return libY;
 
@@ -2653,7 +2653,7 @@ export function buildCampusWorld(scene) {
 
   // Portable Laptop + Named Textbook Kit placed on Player's Classroom Desk when seated!
   const classroomDeskKit = new THREE.Group();
-  const deskLaptop = createLaptopMesh({ screenTitle: 'SDU-CS Live Coding' });
+  const deskLaptop = createLaptopMesh({ screenTitle: 'SXU-CS Live Coding' });
   deskLaptop.rotation.y = -Math.PI / 2;
   deskLaptop.position.set(0, 0, -0.22);
   const deskBook = createDetailedBookMesh({
@@ -2681,8 +2681,8 @@ export function buildCampusWorld(scene) {
     if (x >= 46.5 && x <= 73.5 && z >= -52.5 && z <= -32.0) return '知新学术厅';
     if (x >= 143.8 && x <= 178.2 && z >= -152.2 && z <= -99.8) {
       const lf = Math.min(4, Math.max(1, Math.round(y / LIB_FLOOR_H) + 1));
-      if (lf === 1 && z < -139.5 && x < 160) return '山东大学图书馆 1F · 瑞幸咖啡';
-      return `山东大学图书馆 · ${lf}F`;
+      if (lf === 1 && z < -139.5 && x < 160) return '山西大学图书馆 1F · 瑞幸咖啡';
+      return `山西大学图书馆 · ${lf}F`;
     }
     if (x >= 94.0 && x <= 123.5 && z >= 9.5 && z <= 52) return '操场球类区';
     if (x >= 21.5 && x < 94.0 && z >= 9.5 && z <= 52) return '田径与足球场';

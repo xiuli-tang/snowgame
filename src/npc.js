@@ -26,7 +26,7 @@ export function buildNPCManager(scene, classrooms, interactables) {
     '👋 晚上 19:00 501 还有两节 Linux 与 Git 实践课别忘啦！'
   ];
 
-  // ==================== 1. CLOSED-LOOP SEPARATED SIDEWALK CIRCUITS (EXTENDED TO 4-STORY SDU LIBRARY!) ====================
+  // ==================== 1. CLOSED-LOOP SEPARATED SIDEWALK CIRCUITS (EXTENDED TO 4-STORY SXU LIBRARY!) ====================
   const campusMainLoop = [
     new THREE.Vector3(3.1, 0, 102),
     new THREE.Vector3(3.1, 0, 48),
@@ -266,7 +266,7 @@ export function buildNPCManager(scene, classrooms, interactables) {
   // Stationary social & spontaneous street-brawl NPCs!
   const plazaHangouts = [
     { name: '蓝鹿咖啡常客 · 苏学姐', model: 'puffer_female.glb', x: 12.2, z: 7.3, rotY: 0.4, prop: 'coffee', bubble: '☕ 热生椰拿铁太暖手啦~', tip: '新图书馆一楼最左边新开了【瑞幸咖啡】，买小蓝杯可以边走边喝哦！' },
-    { name: '图书馆打卡 · 顾学长', model: 'autumn_cardigan_male.glb', x: 138.8, z: -122.0, rotY: -1.3, prop: 'coffee', bubble: '🦌 刚在1F瑞幸买了生椰拿铁！', tip: '进山东大学图书馆先刷脸过闸机，一楼最左是瑞幸，中左大楼梯，中间通道进去直接坐电梯上1-4楼！' },
+    { name: '图书馆打卡 · 顾学长', model: 'autumn_cardigan_male.glb', x: 138.8, z: -122.0, rotY: -1.3, prop: 'coffee', bubble: '🦌 刚在1F瑞幸买了生椰拿铁！', tip: '进山西大学图书馆先刷脸过闸机，一楼最左是瑞幸，中左大楼梯，中间通道进去直接坐电梯上1-4楼！' },
     { name: '刷手机摸鱼 · 小凯', model: 'summer_tee_male.glb', x: 138.6, z: -130.5, rotY: -1.1, prop: 'phone', bubble: '📱 哈哈表白墙吃瓜太精彩了', tip: '我刚在寝室衣柜换了夏装短袖出来浪！你要是手痒想切磋，按 [V] 就能跟路上同学比划两招！' }
   ];
   const staticOutdoors = plazaHangouts.map((h) => {

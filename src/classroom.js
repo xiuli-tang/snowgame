@@ -401,7 +401,7 @@ export const SCHEDULE_SLOTS = [
     codeLines: [
       '# 一切皆文件；管道 | 把前一个命令的输出变成后一个命令的输入',
       '$ ls -l main.c',
-      '-rw-r--r-- 1 sdu cs 312 Dec 8 main.c        # rw-=6 r--=4 r--=4 -> 644',
+      '-rw-r--r-- 1 sxu cs 312 Dec 8 main.c        # rw-=6 r--=4 r--=4 -> 644',
       '$ chmod 755 run.sh            # rwx r-x r-x：所有者可读写执行，其他人可读可执行',
       '$ gcc -Wall -O2 main.c -o main && ./main      # && ：编译成功才运行',
       '$ cat access.log | grep "404" | wc -l          # 统计 404 出现的次数',
@@ -1034,9 +1034,9 @@ export function buildClassroomSystem(scene, classrooms, callbacks) {
         ['$ cat access.log | grep "404" | wc -l', '#fde68a'],
         ['17', '#ffffff'],
         ['$ chmod 755 run.sh && ls -l run.sh', '#fde68a'],
-        ['-rwxr-xr-x 1 sdu cs 88 Dec 8 run.sh', '#86efac'],
+        ['-rwxr-xr-x 1 sxu cs 88 Dec 8 run.sh', '#86efac'],
         ['$ gcc -Wall main.c -o main && ./main', '#fde68a'],
-        ['Hello SDU CS! x=20, y=10', '#ffffff'],
+        ['Hello SXU CS! x=20, y=10', '#ffffff'],
         ['$ du -sh * | sort -h | tail -n 2', '#fde68a'],
         ['1.2G  datasets      3.4G  models', '#ffffff']
       ];

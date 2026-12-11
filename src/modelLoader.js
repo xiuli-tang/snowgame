@@ -275,7 +275,7 @@ function isZoneOccluded(gx, gy, gz, px, py, pz) {
     if (d2 > 28 * 28) return true;
   }
 
-  // 4. 4-Story SDU Main Library interior (x in [144.3, 178.0], z in [-152.0, -100.0])
+  // 4. 4-Story SXU Main Library interior (x in [144.3, 178.0], z in [-152.0, -100.0])
   const objInSduLib = gx >= 144.3 && gx <= 178.0 && gz >= -152.0 && gz <= -100.0;
   const playerInSduLib = px >= 138.0 && px <= 179.0 && pz >= -153.5 && pz <= -98.5;
   if (objInSduLib) {

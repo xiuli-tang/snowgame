@@ -516,7 +516,7 @@ document.getElementById('btn-open-wardrobe-hud')?.addEventListener('click', () =
   openWardrobeModal();
 });
 
-// Building Elevator System (理科楼 1F-5F & 山东大学图书馆 1F-4F)
+// Building Elevator System (理科楼 1F-5F & 山西大学图书馆 1F-4F)
 const ELEVATOR_SPECS = {
   science: {
     title: '🛗 理科楼电梯控制面板 (1F - 5F)',
@@ -534,7 +534,7 @@ const ELEVATOR_SPECS = {
     }
   },
   library: {
-    title: '🛗 山东大学图书馆 · 艺廊中央电梯 (1F - 4F)',
+    title: '🛗 山西大学图书馆 · 艺廊中央电梯 (1F - 4F)',
     floors: [
       { f: 1, desc: '艺术特展大厅 · 屏风瑞幸沙龙 · 人文馆', y: 0.0 },
       { f: 2, desc: '自然科学阅览馆 · 自助打印机', y: LIB_FLOOR_H * 1 },
@@ -679,7 +679,7 @@ initPrinterUI();
 function openPrinterModal(floorNum = 2) {
   state.pausedModal = true;
   if (document.pointerLockElement) document.exitPointerLock();
-  if (elPrinterTitle) elPrinterTitle.textContent = `🖨️ 山东大学图书馆 ${floorNum}F · 自助刷卡文印一体机`;
+  if (elPrinterTitle) elPrinterTitle.textContent = `🖨️ 山西大学图书馆 ${floorNum}F · 自助刷卡文印一体机`;
   elPrinterModal?.classList.remove('hidden');
   sound.playClick();
 }
@@ -689,7 +689,7 @@ function closePrinterModal() {
 }
 document.getElementById('btn-close-printer')?.addEventListener('click', closePrinterModal);
 
-// SDU Library 1F-4F Interactive Neoclassical Bookshelf Book Picker (靠近书架可选书拿在手中!)
+// SXU Library 1F-4F Interactive Neoclassical Bookshelf Book Picker (靠近书架可选书拿在手中!)
 const LIBRARY_SHELF_BOOKS = [
   {
     id: 'clrs',
@@ -815,7 +815,7 @@ function renderBookshelfItems() {
 function openBookshelfModal(shelfTitle = '欧式胡桃木典藏书架') {
   state.pausedModal = true;
   if (document.pointerLockElement) document.exitPointerLock();
-  if (elBookshelfTitle) elBookshelfTitle.textContent = `📚 山东大学图书馆 · ${shelfTitle}`;
+  if (elBookshelfTitle) elBookshelfTitle.textContent = `📚 山西大学图书馆 · ${shelfTitle}`;
   renderBookshelfItems();
   elBookshelfModal?.classList.remove('hidden');
   sound.playClick();
@@ -1358,7 +1358,7 @@ function updateCosmicIntro(dt) {
     camera.position.set(camX, camY, camZ);
     camera.lookAt(5.5, 1408, 16);
 
-    elCosmicSub.textContent = '🪐 正在从外太空锁定地球 · 东经 117° 北纬 36° 山东大学';
+    elCosmicSub.textContent = '🪐 正在从外太空锁定地球 · 东经 112° 北纬 38° 山西大学';
   } else if (t < 3.55) {
     const p = (t - 1.85) / 1.7;
     const ease = 1 - Math.pow(1 - p, 3);
@@ -1589,7 +1589,7 @@ function openDaySummaryModal() {
   updateQuestUI();
   const spStats = playgroundSports.getStats();
   elVictoryStats.innerHTML = `
-    <div>🪪 学子身份：<strong>山东大学 CS专业 · 1号</strong></div>
+    <div>🪪 学子身份：<strong>山西大学 CS专业 · 1号</strong></div>
     <div>⏰ 当前时刻：<strong>${classroomSystem.formatClock(state.gameMinutes)}</strong></div>
     <div>🧠 专业学力：<strong>${state.knowledgePoints} 点（图书馆 ${state.libraryVisits} 次）</strong></div>
     <div>🙋 课堂点名：<strong>答到 ${state.rollCallsAnswered} 次</strong></div>
@@ -1744,7 +1744,7 @@ function triggerInteraction(target) {
       player.pitch = -0.08;
       elBtnStandUp.classList.remove('hidden');
       sound.playClick();
-      showToast(`📖 已在山东大学图书馆 ${lSeat.floorNum}F（${lSeat.seatNo}号座）静心自习（按空格或右上角【站起】离开）`, 'success');
+      showToast(`📖 已在山西大学图书馆 ${lSeat.floorNum}F（${lSeat.seatNo}号座）静心自习（按空格或右上角【站起】离开）`, 'success');
       break;
     }
 
@@ -2537,7 +2537,7 @@ function updatePlayerMovement(dt) {
     updateQuestUI();
   }
 
-  // Gate sensor pad auto-induction (Dorm 1 + SDU Library AI Face-Scan Turnstile!)
+  // Gate sensor pad auto-induction (Dorm 1 + SXU Library AI Face-Scan Turnstile!)
   if (!state.swipedGate && player.pos.x > -12 && player.pos.x < -5.2) {
     const distPad = Math.hypot(
       player.pos.x - world.refs.sensorPos.x,
@@ -2695,7 +2695,7 @@ function updateWorldAnimations(dt) {
     Math.min(1, dt * 7)
   );
 
-  // Animate SDU Library AI Face-Recognition Turnstile Flaps
+  // Animate SXU Library AI Face-Recognition Turnstile Flaps
   const sduLib = world.refs.sduLibrary;
   if (sduLib) {
     sduLib.libGateFlapL.rotation.y = THREE.MathUtils.lerp(
