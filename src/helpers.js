@@ -904,7 +904,7 @@ export function createPersonMesh({
 }
 
 /**
- * High-detail Rigged Quadruped SDU Campus Pet (.glb) — Cats & Dogs!
+ * High-detail Rigged Quadruped SXU Campus Pet (.glb) — Cats & Dogs!
  * Species: 'orange_cat' | 'tuxedo_cat' | 'calico_cat' | 'shiba_dog' | 'corgi_dog'
  * Clips: Idle, Cute, Walk (+ Run for dogs)
  */
@@ -1044,7 +1044,7 @@ export function createDetailedBookMesh({
 
   ctx.fillStyle = 'rgba(255,255,255,0.75)';
   ctx.font = '19px "PingFang SC", sans-serif';
-  ctx.fillText('山东大学 · 计算机科学教材', 202, 468);
+  ctx.fillText('山西大学 · 计算机科学教材', 202, 468);
 
   const coverTex = new THREE.CanvasTexture(canvas);
   coverTex.colorSpace = THREE.SRGBColorSpace;
@@ -1084,7 +1084,7 @@ export function createDetailedBookMesh({
 /**
  * Sleek Rounded Aluminum 3D Laptop
  */
-export function createLaptopMesh({ screenTitle = 'SDU-CS IDE · main.c / app.py' } = {}) {
+export function createLaptopMesh({ screenTitle = 'SXU-CS IDE · main.c / app.py' } = {}) {
   const group = new THREE.Group();
 
   const silverMat = new THREE.MeshLambertMaterial({
@@ -1151,7 +1151,7 @@ export function createLaptopMesh({ screenTitle = 'SDU-CS IDE · main.c / app.py'
   const lines = [
     { col: '#93c5fd', txt: '#include <stdio.h>' },
     { col: '#fde047', txt: 'int main(void) {' },
-    { col: '#86efac', txt: '    // SDU CS Morning Coding' },
+    { col: '#86efac', txt: '    // SXU CS Morning Coding' },
     { col: '#f8fafc', txt: '    int x = 10, *p = &x;' },
     { col: '#f9a8d4', txt: '    printf("Hello CS! %d\\n", *p);' },
     { col: '#fde047', txt: '    return 0;' },
