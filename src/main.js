@@ -217,6 +217,8 @@ function updateCardHUD() {
   }
 }
 
+let resetAllInputState = () => {};
+
 const campusActivities = createCampusActivities({
   world,
   player,
@@ -225,7 +227,23 @@ const campusActivities = createCampusActivities({
   camera,
   sound,
   showToast,
+  onRewardCardBalance: (bonus) => {
+    state.cardBalance += bonus;
+    updateCardHUD();
+  },
+  onQuickTeleport: (sp) => {
+    resetAllInputState();
+    if (state.isSeated) standUpFromSeat();
+    if (state.ridingScooter) dismountScooter(true);
+    ensureDormExitUnlocked();
+    player.pos.set(sp.x, sp.y, sp.z);
+    player.velY = 0;
+    if (typeof sp.yaw === 'number') player.yaw = sp.yaw;
+    world.updateZoneVisibility(player.pos);
+    if (renderer.shadowMap.enabled) renderer.shadowMap.needsUpdate = true;
+  },
   onModalStateChange: (open) => {
+    resetAllInputState();
     state.pausedModal = open;
     if (open && document.pointerLockElement) document.exitPointerLock();
   }
@@ -235,13 +253,10 @@ const mobileInput = createMobileInput({
   scene,
   player,
   hooks: {
+    isIndoors: () => world.getIndoorRoofY(player.pos.x, player.pos.z) > 0,
     onPrimaryDown: () => {
       if (campusActivities.fishing.active) {
         campusActivities.setFishingHold(true);
-        return;
-      }
-      if (activeHoverTarget) {
-        triggerInteraction(activeHoverTarget);
         return;
       }
       if (player.velY === 0 && !state.isSeated && !state.ridingScooter) {
@@ -252,6 +267,9 @@ const mobileInput = createMobileInput({
       if (campusActivities.fishing.active) {
         campusActivities.setFishingHold(false);
       }
+    },
+    onContextInteract: (target) => {
+      if (target) triggerInteraction(target);
     },
     isSportsActive: () => Boolean(playgroundSports.getActiveMode()),
     onSportsAction: () => {
@@ -267,17 +285,13 @@ const mobileInput = createMobileInput({
       } else if (item === 'coffee') {
         state.speedBuffTimer = 60;
         showToast('轻啜热咖啡，步履轻快', 'success');
-      } else if (item === 'treats') {
-        if (activeHoverTarget && activeHoverTarget.id === 'campusCat') {
-          triggerInteraction(activeHoverTarget);
-        } else {
-          showToast(`随身宠粮 ×${state.petTreats}，靠近校园猫狗即可投喂`, 'info');
-        }
+      } else if (item === 'rover') {
+        campusActivities.toggleCompanionRover();
       }
     },
     onSelectHeldItem: (item) => {
-      const names = { coffee: '热咖啡', treats: '宠粮', camera: '冬日相机', snowball: '雪球' };
-      showToast(`已切换手持：${names[item] || item}`, 'info');
+      const names = { coffee: '热咖啡', rover: '301跟宠小车', camera: '冬日相机', snowball: '雪球' };
+      showToast(`已切换随身物品：${names[item] || item}`, 'info');
     }
   }
 });
@@ -1878,6 +1892,7 @@ function syncSettingsUI() {
 
 function openSettingsModal() {
   if (!state.started || !elSettingsModal) return;
+  resetAllInputState();
   state.pausedModal = true;
   if (document.pointerLockElement) document.exitPointerLock();
   syncSettingsUI();
@@ -2529,23 +2544,11 @@ function triggerInteraction(target) {
       break;
 
     case 'iceFishing':
-      campusActivities.enterFishing();
-      break;
-
-    case 'woodshop':
-      campusActivities.openWoodshopModal();
-      break;
-
-    case 'pruneTree':
-      campusActivities.pruneTree(target.pruneIdx);
-      break;
-
-    case 'hangBirdhouse':
-      campusActivities.hangBirdhouse(target.houseIdx);
+      campusActivities.enterFishing(state.gameMinutes);
       break;
 
     case 'aquarium':
-      campusActivities.openPracticeDrawer('atlas');
+      campusActivities.feedAquarium();
       break;
 
     case 'dormCorkboard':
@@ -2554,10 +2557,6 @@ function triggerInteraction(target) {
 
     case 'snowmanSpot':
       campusActivities.advanceSnowman();
-      break;
-
-    case 'lostItem':
-      campusActivities.collectLostItem(target);
       break;
 
     case 'labAI':
@@ -2795,6 +2794,19 @@ let isDragging = false;
 let dragMoved = false;
 let lastMouseX = 0;
 let lastMouseY = 0;
+
+resetAllInputState = () => {
+  Object.keys(keys).forEach((k) => {
+    keys[k] = false;
+  });
+  isDragging = false;
+  dragMoved = false;
+  mobileInput.resetAllInputs();
+};
+window.addEventListener('blur', resetAllInputState);
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) resetAllInputState();
+});
 
 renderer.domElement.addEventListener('mousedown', (e) => {
   if (!state.started || state.pausedModal) return;
@@ -3202,6 +3214,7 @@ function updatePlayerMovement(dt) {
       if (enteredBuilding) {
         const vName = state.ridingScooter.name || '载具';
         dismountScooter(true);
+        resetAllInputState();
         sound.playCardBeep(false);
         showToast(`${vName}已自动停靠在门外`, 'warn');
       }
@@ -3914,6 +3927,7 @@ function applyThermalProfile(idx, silent = false) {
   if (prof.shadows) {
     renderer.shadowMap.needsUpdate = true;
   }
+  world.setHaloQuality?.(prof.id === 'smooth');
 
   markUserActive();
   if (!silent) {
@@ -3935,6 +3949,10 @@ function isPlayerActivelyMoving() {
       keys['ArrowDown'] ||
       keys['ArrowLeft'] ||
       keys['ArrowRight'] ||
+      mobileInput.state.moveX !== 0 ||
+      mobileInput.state.moveY !== 0 ||
+      mobileInput.state.chargingSnowball ||
+      campusActivities.fishing.active ||
       state.introPlaying ||
       state.punchTimer > 0 ||
       activeSnowballs.length > 0 ||
@@ -4000,6 +4018,9 @@ function animate(nowMs = performance.now()) {
     updateCosmicIntro(dt);
   } else if (state.started) {
     updatePlayerMovement(dt);
+
+    // Staggered 1-floor-per-frame prewarm for upper building zones (zero turnstile hitch)
+    world.stepPrewarmQueue?.();
 
     // Update indoor/multi-floor static zone visibility at ~10Hz
     zoneCullAccum -= dt;

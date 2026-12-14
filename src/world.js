@@ -2583,7 +2583,17 @@ export function buildCampusWorld(scene) {
     haloSprites.push(sp);
   });
 
-  // Update the K=4 nearest PointLight pool with smooth distance-based LOD fade + warm halo sprites!
+  // Update the K=4 nearest PointLight pool with smooth distance-based LOD fade + culled warm halo sprites!
+  let halosEnabled = false; // Enabled only in Smooth tier to avoid additive overdraw on mobile low-power tiers
+  function setHaloQuality(enabled) {
+    halosEnabled = Boolean(enabled);
+    if (!halosEnabled) {
+      for (let h = 0; h < haloSprites.length; h++) {
+        haloSprites[h].visible = false;
+      }
+    }
+  }
+
   const topCandidates = new Array(LIGHT_POOL_SIZE).fill(null);
   const topScores = new Array(LIGHT_POOL_SIZE).fill(Infinity);
   function updateActiveLights(playerPos, lampPower) {
@@ -2591,19 +2601,31 @@ export function buildCampusWorld(scene) {
     for (let m = 0; m < outdoorEmissiveMats.length; m++) {
       outdoorEmissiveMats[m].emissiveIntensity = targetOutdoorGlow;
     }
-    const haloOp = THREE.MathUtils.clamp(0.10 + lampPower * 0.62, 0, 0.78);
-    for (let h = 0; h < haloSprites.length; h++) {
-      haloSprites[h].material.opacity = haloOp;
+
+    const px = playerPos.x;
+    const py = playerPos.y + 1.5;
+    const pz = playerPos.z;
+
+    if (halosEnabled) {
+      const haloOp = THREE.MathUtils.clamp(0.10 + lampPower * 0.62, 0, 0.76);
+      for (let h = 0; h < haloSprites.length; h++) {
+        const sp = haloSprites[h];
+        const dx = sp.position.x - px;
+        const dz = sp.position.z - pz;
+        const d2 = dx * dx + dz * dz;
+        if (d2 <= 45 * 45 && haloOp > 0.12) {
+          sp.visible = true;
+          sp.material.opacity = haloOp * (1 - THREE.MathUtils.smoothstep(Math.sqrt(d2), 26, 45));
+        } else {
+          sp.visible = false;
+        }
+      }
     }
 
     for (let k = 0; k < LIGHT_POOL_SIZE; k++) {
       topCandidates[k] = null;
       topScores[k] = Infinity;
     }
-
-    const px = playerPos.x;
-    const py = playerPos.y + 1.5;
-    const pz = playerPos.z;
 
     for (let i = 0; i < virtualLights.length; i++) {
       const vl = virtualLights[i];
@@ -2967,8 +2989,8 @@ export function buildCampusWorld(scene) {
     }
   }
 
-  // ==================== NEW CAMPUS ACTIVITIES 3D LANDMARKS & INTERACTABLES ====================
-  // 1) Lakeside Ice Fishing Wooden Pier (x = 60, z = -13.2)
+  // ==================== FOCUSED FIRST-BATCH 3 CORE ACTIVITIES (3D LANDMARKS) ====================
+  // 1) Lakeside Ice Fishing Wooden Pier (x = 60, z = -13.2) + Splash Ring
   const pierGroup = new THREE.Group();
   pierGroup.position.set(60, 0.18, -13.2);
   addBox(3.4, 0.16, 4.2, mats.woodWarm, 0, 0, 0, pierGroup, false);
@@ -2983,6 +3005,13 @@ export function buildCampusWorld(scene) {
   );
   iceHole.position.set(0, -0.06, -2.55);
   pierGroup.add(iceHole);
+  const fishingRipple = new THREE.Mesh(
+    new THREE.RingGeometry(0.14, 0.22, 20),
+    new THREE.MeshBasicMaterial({ color: 0xe5a95c, side: THREE.DoubleSide, transparent: true, opacity: 0 })
+  );
+  fishingRipple.rotation.x = -Math.PI / 2;
+  fishingRipple.position.set(0, -0.01, -2.55);
+  pierGroup.add(fishingRipple);
   const fishingBobber = new THREE.Mesh(
     new THREE.SphereGeometry(0.08, 12, 12),
     new THREE.MeshLambertMaterial({ color: 0xe5a95c, emissive: 0xe5a95c, emissiveIntensity: 0.35 })
@@ -3000,70 +3029,7 @@ export function buildCampusWorld(scene) {
   addVirtualLight(0xe5a95c, 1.2, 14, 58.6, 2.4, -11.6, 'always');
   interactables.push({ id: 'iceFishing', mesh: pierPost, label: '湖畔冰钓', maxDist: 4.5 });
 
-  // 2) Campus Maker Woodshop (x = 24, z = -29)
-  const woodshopGroup = new THREE.Group();
-  woodshopGroup.position.set(24, 0, -29);
-  addBox(4.8, 0.16, 3.6, mats.woodWarm, 0, 0.08, 0, woodshopGroup, true);
-  [[-2.1, -1.5], [2.1, -1.5], [-2.1, 1.5], [2.1, 1.5]].forEach(([pxOff, pzOff]) => {
-    addBox(0.18, 2.6, 0.18, mats.woodDark, pxOff, 1.38, pzOff, woodshopGroup, false);
-  });
-  addBox(5.2, 0.18, 4.0, mats.dormTrim, 0, 2.72, 0, woodshopGroup, false);
-  const woodBench = addBox(2.4, 0.85, 0.9, mats.woodWarm, 0, 0.58, -0.4, woodshopGroup, true);
-  scene.add(woodshopGroup);
-  interactables.push({ id: 'woodshop', mesh: woodBench, label: '创客木工坊', maxDist: 4.2 });
-
-  // 3) Winter Tree Pruning Spots & Hangable Birdhouses along Avenue
-  const pruneSpots = [
-    { x: 6, z: 58, idx: 0 },
-    { x: 18, z: 72, idx: 1 },
-    { x: 32, z: 62, idx: 2 }
-  ];
-  const birdhouseNodes = [];
-  pruneSpots.forEach((sp) => {
-    const trunk = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.26, 0.34, 3.4, 10),
-      mats.woodDark
-    );
-    trunk.position.set(sp.x, 1.7, sp.z);
-    scene.add(trunk);
-    const canopy = new THREE.Mesh(
-      new THREE.ConeGeometry(1.55, 2.8, 8),
-      new THREE.MeshLambertMaterial({ color: 0x3a5a54 })
-    );
-    canopy.position.set(sp.x, 3.9, sp.z);
-    scene.add(canopy);
-    const deadBranch = addBox(0.9, 0.1, 0.1, mats.woodWarm, sp.x + 0.55, 1.6, sp.z, scene, false);
-    interactables.push({
-      id: 'pruneTree',
-      mesh: deadBranch,
-      label: '修剪枯枝',
-      maxDist: 3.6,
-      pruneIdx: sp.idx
-    });
-
-    const bhGroup = new THREE.Group();
-    bhGroup.position.set(sp.x - 0.36, 2.1, sp.z);
-    addBox(0.32, 0.38, 0.32, mats.woodWarm, 0, 0, 0, bhGroup, false);
-    addBox(0.42, 0.12, 0.42, mats.woodDark, 0, 0.22, 0, bhGroup, false);
-    const bird = new THREE.Mesh(
-      new THREE.SphereGeometry(0.09, 8, 8),
-      new THREE.MeshLambertMaterial({ color: 0xe5a95c })
-    );
-    bird.position.set(0.18, 0.28, 0);
-    bhGroup.add(bird);
-    bhGroup.visible = false;
-    scene.add(bhGroup);
-    birdhouseNodes.push({ group: bhGroup, bird, trunk });
-    interactables.push({
-      id: 'hangBirdhouse',
-      mesh: trunk,
-      label: '悬挂越冬木屋',
-      maxDist: 3.6,
-      houseIdx: sp.idx
-    });
-  });
-
-  // 4) Science 1F Glass Ecological Aquarium (x = 152, y = 0, z = -47)
+  // 2) Science 1F Glass Ecological Aquarium (x = 152, y = 0, z = -47) with Live Swimming Fish
   const aqGroup = new THREE.Group();
   aqGroup.position.set(152, 0, -47);
   addBox(2.4, 0.85, 0.9, mats.woodDark, 0, 0.425, 0, aqGroup, true);
@@ -3077,30 +3043,88 @@ export function buildCampusWorld(scene) {
   aquariumFishGroup.position.set(0, 1.38, 0);
   aqGroup.add(aquariumFishGroup);
   zoneGroups.science_1F.add(aqGroup);
-  interactables.push({ id: 'aquarium', mesh: aqGlass, label: '生态鱼缸', maxDist: 3.8 });
+  interactables.push({ id: 'aquarium', mesh: aqGlass, label: '生态鱼缸 · 投喂', maxDist: 3.8 });
 
   function addAquariumFish(colorHex = 0xe5a95c) {
     const fMesh = new THREE.Mesh(
       new THREE.SphereGeometry(0.08, 10, 8),
       new THREE.MeshLambertMaterial({ color: colorHex })
     );
-    fMesh.scale.set(1.8, 0.9, 0.7);
+    fMesh.scale.set(1.85, 0.88, 0.68);
     const idx = aquariumFishGroup.children.length;
-    fMesh.position.set(((idx % 5) - 2) * 0.36, ((idx % 3) - 1) * 0.2, 0);
+    fMesh.userData.phase = idx * 1.37;
+    fMesh.userData.baseY = ((idx % 3) - 1) * 0.22;
+    fMesh.position.set(((idx % 5) - 2) * 0.36, fMesh.userData.baseY, 0);
     aquariumFishGroup.add(fMesh);
   }
 
-  // 5) 101 Dorm Corkboard (x = -24.0, y = 1.65, z = 96.2)
+  function animateAquariumFish(elapsed, feedPulse = 0) {
+    if (!zoneGroups.science_1F.visible) return;
+    const children = aquariumFishGroup.children;
+    for (let i = 0; i < children.length; i++) {
+      const fm = children[i];
+      const ph = fm.userData.phase || 0;
+      const spd = feedPulse > 0 ? 2.6 : 0.95;
+      const ampX = feedPulse > 0 ? 0.32 : 0.82;
+      const x = Math.sin(elapsed * spd + ph) * ampX;
+      const dir = Math.cos(elapsed * spd + ph) >= 0 ? 0 : Math.PI;
+      fm.position.x = x;
+      fm.position.y = THREE.MathUtils.lerp(fm.userData.baseY || 0, 0.28, feedPulse) + Math.sin(elapsed * 2.1 + ph) * 0.04;
+      fm.position.z = Math.cos(elapsed * 0.7 + ph) * 0.18;
+      fm.rotation.y = dir;
+    }
+  }
+
+  // 3) 301 Lab Reward: Mini Companion Line-Follower Rover (Summonable Outdoors)
+  const companionRover = new THREE.Group();
+  const roverChassis = addBox(0.46, 0.14, 0.34, mats.dormTrim, 0, 0.12, 0, companionRover, false);
+  roverChassis.castShadow = false;
+  const roverTurret = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.08, 0.09, 0.10, 12),
+    new THREE.MeshLambertMaterial({ color: 0xe5a95c, emissive: 0xe5a95c, emissiveIntensity: 0.75 })
+  );
+  roverTurret.position.set(0, 0.23, -0.04);
+  companionRover.add(roverTurret);
+  [[-0.18, -0.18], [0.18, -0.18], [-0.18, 0.18], [0.18, 0.18]].forEach(([wx, wz]) => {
+    const wh = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.05, 10), mats.serverBlack);
+    wh.rotation.z = Math.PI / 2;
+    wh.position.set(wx, 0.07, wz);
+    companionRover.add(wh);
+  });
+  companionRover.visible = false;
+  scene.add(companionRover);
+
+  function updateCompanionRover(dt, playerPos, playerYaw, active) {
+    const canShow = active && getIndoorRoofY(playerPos.x, playerPos.z) <= 0 && playerPos.y < 1.2;
+    if (!canShow) {
+      companionRover.visible = false;
+      return;
+    }
+    if (!companionRover.visible) {
+      companionRover.position.set(playerPos.x + 1.1, playerPos.y, playerPos.z + 1.1);
+      companionRover.visible = true;
+    }
+    const targetX = playerPos.x + Math.sin(playerYaw + 0.55) * 1.28;
+    const targetZ = playerPos.z + Math.cos(playerYaw + 0.55) * 1.28;
+    const dx = targetX - companionRover.position.x;
+    const dz = targetZ - companionRover.position.z;
+    const step = Math.min(1, dt * 4.8);
+    companionRover.position.x += dx * step;
+    companionRover.position.z += dz * step;
+    companionRover.position.y = playerPos.y;
+    if (dx * dx + dz * dz > 0.004) {
+      companionRover.rotation.y = Math.atan2(dx, dz);
+    }
+  }
+
+  // 4) 101 Dorm Corkboard (x = -24.0, y = 1.65, z = 96.2)
   const corkBoard = addBox(1.4, 0.85, 0.06, mats.woodWarm, -24.0, 1.65, 96.2, zoneGroups.dorm1_interior, false);
   interactables.push({ id: 'dormCorkboard', mesh: corkBoard, label: '光影软木板', maxDist: 3.2 });
 
-  // 6) Campus Square Snowman Co-Creation Spot (x = 22, z = 14)
+  // 5) Campus Square DIY Snowman Spot (x = 22, z = 14) with 3 Switchable Winter Styles
   const snowmanGroup = new THREE.Group();
   snowmanGroup.position.set(22, 0, 14);
-  const smPad = new THREE.Mesh(
-    new THREE.CylinderGeometry(1.1, 1.25, 0.14, 16),
-    mats.snowPure
-  );
+  const smPad = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.25, 0.14, 16), mats.snowPure);
   smPad.position.y = 0.07;
   const smBase = new THREE.Mesh(new THREE.SphereGeometry(0.62, 14, 12), mats.snowPure);
   smBase.position.y = 0.62;
@@ -3113,65 +3137,63 @@ export function buildCampusWorld(scene) {
     new THREE.MeshLambertMaterial({ color: 0xb93838, emissive: 0x3a1010, emissiveIntensity: 0.25 })
   );
   smScarf.position.y = 1.82;
+  const smMortarCap = addBox(0.56, 0.05, 0.56, mats.serverBlack, 0, 2.38, 0, snowmanGroup, false);
   const smGlow = new THREE.Mesh(
-    new THREE.SphereGeometry(0.08, 8, 8),
-    new THREE.MeshLambertMaterial({ color: 0xe5a95c, emissive: 0xe5a95c, emissiveIntensity: 0.9 })
+    new THREE.SphereGeometry(0.10, 10, 10),
+    new THREE.MeshLambertMaterial({ color: 0xe5a95c, emissive: 0xe5a95c, emissiveIntensity: 0.95 })
   );
-  smGlow.position.set(0, 2.42, 0);
+  smGlow.position.set(0.46, 1.54, 0.24);
   snowmanGroup.add(smPad, smBase, smMid, smHead, smScarf, smGlow);
   scene.add(snowmanGroup);
-  function setSnowmanStage(stage = 0) {
+
+  function setSnowmanStage(stage = 0, styleIdx = 0) {
     smBase.visible = stage >= 1;
     smMid.visible = stage >= 2;
     smHead.visible = stage >= 2;
-    smScarf.visible = stage >= 3;
+    smScarf.visible = stage >= 3 && (styleIdx === 0 || styleIdx === 2);
+    smMortarCap.visible = stage >= 3 && styleIdx === 1;
     smGlow.visible = stage >= 3;
   }
-  setSnowmanStage(0);
+  setSnowmanStage(0, 0);
   interactables.push({ id: 'snowmanSpot', mesh: smPad, label: '堆雪人', maxDist: 3.8 });
 
-  // 7) 3 Warm Lost & Found Items
-  const lostSpecs = [
-    { key: 'notes', title: '《数据结构》手写笔记', owner: '图书馆同学', x: 150, y: LIB_FLOOR_H + 0.85, z: -115, zone: zoneGroups.library_2F },
-    { key: 'card', title: '校园卡', owner: '理科楼同学', x: 150, y: 0.4, z: -50, zone: zoneGroups.science_1F },
-    { key: 'scarf', title: '羊绒围巾', owner: '广场同学', x: 14, y: 0.45, z: 18, zone: scene }
-  ];
+  // Extension Hooks Reserved for Phase 2 (Woodshop / Tree Pruning / Lost & Found omitted from active world to keep Phase 1 zero-clutter)
+  const birdhouseNodes = [];
   const lostItemMeshes = {};
-  lostSpecs.forEach((ls) => {
-    const lm = new THREE.Mesh(
-      new THREE.BoxGeometry(0.34, 0.12, 0.24),
-      new THREE.MeshLambertMaterial({ color: 0xe5a95c, emissive: 0xe5a95c, emissiveIntensity: 0.45 })
-    );
-    lm.position.set(ls.x, ls.y, ls.z);
-    ls.zone.add(lm);
-    lostItemMeshes[ls.key] = lm;
-    interactables.push({
-      id: 'lostItem',
-      mesh: lm,
-      label: `拾取遗失物 · ${ls.title}`,
-      maxDist: 3.4,
-      lostKey: ls.key,
-      lostTitle: ls.title,
-      lostOwner: ls.owner
-    });
-  });
 
-  // Core Task 3: Lazy Indoor Streaming for High Floors
+  // ==================== CORE TASK 3: STAGGERED 1-FLOOR-PER-FRAME PREWARM STREAMING ====================
+  // Pre-warms upper-floor matrices 1 floor per frame when player enters the 35m approach perimeter (`nearLib` / `nearSci`),
+  // eliminating single-frame hitching when stepping across the building turnstile!
   const streamedZones = { library: false, science: false };
+  const prewarmQueued = { library: false, science: false };
+  const prewarmQueue = [];
+
+  function enqueueZonePrewarm(zoneKey) {
+    if (prewarmQueued[zoneKey] || streamedZones[zoneKey]) return;
+    prewarmQueued[zoneKey] = true;
+    const floors = zoneKey === 'library' ? [2, 3, 4] : [2, 3, 4, 5];
+    floors.forEach((f, idx) => {
+      prewarmQueue.push({
+        grp: zoneGroups[`${zoneKey}_${f}F`],
+        zoneKey,
+        isLast: idx === floors.length - 1
+      });
+    });
+  }
+
+  function stepPrewarmQueue() {
+    if (prewarmQueue.length === 0) return;
+    const job = prewarmQueue.shift();
+    if (job.grp) job.grp.updateMatrixWorld(true);
+    if (job.isLast) streamedZones[job.zoneKey] = true;
+  }
+
   function streamZoneAssets(zoneKey) {
     if (streamedZones[zoneKey]) return;
+    const floors = zoneKey === 'library' ? [2, 3, 4] : [2, 3, 4, 5];
+    floors.forEach((f) => zoneGroups[`${zoneKey}_${f}F`]?.updateMatrixWorld(true));
     streamedZones[zoneKey] = true;
-    if (zoneKey === 'library') {
-      [2, 3, 4].forEach((f) => {
-        const grp = zoneGroups[`library_${f}F`];
-        if (grp) grp.updateMatrixWorld(true);
-      });
-    } else if (zoneKey === 'science') {
-      [2, 3, 4, 5].forEach((f) => {
-        const grp = zoneGroups[`science_${f}F`];
-        if (grp) grp.updateMatrixWorld(true);
-      });
-    }
+    prewarmQueued[zoneKey] = true;
   }
 
   function setZoneVisible(zg, vis) {
@@ -3191,18 +3213,20 @@ export function buildCampusWorld(scene) {
     setZoneVisible(zoneGroups.dorm1_interior, px >= -41.0 && px <= -2.0 && pz >= 91.0 && pz <= 113.5);
     setZoneVisible(zoneGroups.canteen_interior, px <= 4.0 && pz >= -19.0 && pz <= 15.0);
 
-    const nearSci = px >= 122.0 && px <= 173.0 && pz >= -86.0 && pz <= -32.0;
+    const nearSci = px >= 112.0 && px <= 178.0 && pz >= -94.0 && pz <= -26.0;
     const insideSci = px >= 137.5 && px <= 172.0 && pz >= -84.0 && pz <= -36.5;
-    if (insideSci) streamZoneAssets('science');
+    if (nearSci) enqueueZonePrewarm('science');
+    if (insideSci && !streamedZones.science) streamZoneAssets('science');
     for (let f = 1; f <= 5; f++) {
       const fy = (f - 1) * FLOOR_H;
       const showFloor = (f === 1 && nearSci) || (insideSci && streamedZones.science && Math.abs(fy - py) <= 5.2);
       setZoneVisible(zoneGroups[`science_${f}F`], showFloor);
     }
 
-    const nearLib = px >= 118.0 && px <= 181.0 && pz >= -156.0 && pz <= -94.0;
+    const nearLib = px >= 108.0 && px <= 186.0 && pz >= -162.0 && pz <= -88.0;
     const insideLib = px >= 138.5 && px <= 180.0 && pz >= -153.5 && pz <= -98.5;
-    if (insideLib) streamZoneAssets('library');
+    if (nearLib) enqueueZonePrewarm('library');
+    if (insideLib && !streamedZones.library) streamZoneAssets('library');
     for (let f = 1; f <= 4; f++) {
       const fy = (f - 1) * LIB_FLOOR_H;
       const showFloor = (f === 1 && nearLib) || (insideLib && streamedZones.library && Math.abs(fy - py) <= 5.5);
@@ -3222,12 +3246,17 @@ export function buildCampusWorld(scene) {
     resolveFloorY,
     getLocationLabel,
     updateActiveLights,
+    setHaloQuality,
     updateZoneVisibility,
+    stepPrewarmQueue,
     streamZoneAssets,
     addAquariumFish,
+    animateAquariumFish,
+    updateCompanionRover,
     setSnowmanStage,
     refs: {
       fishingBobber,
+      fishingRipple,
       birdhouseNodes,
       lostItemMeshes,
       spaceStage,
