@@ -1479,12 +1479,10 @@ export function buildCampusWorld(scene) {
   addBox(0.55, 4.0, 0.55, mats.sciencePillar, 58, 2.0, 9.5, scene, true);
   addBox(0.55, 4.0, 0.55, mats.sciencePillar, 66, 2.0, 9.5, scene, true);
   const pgSign = createSignMesh({
-    text: '🏟️ 综合田径与球类运动场（全面开放）',
-    subtext: '400m跑道 · 足球 · 篮球抛物线投篮 · 乒乓球对打 · 羽毛球高远扣杀',
-    width: 6.4,
-    height: 1.2,
-    bgColor: '#15803d',
-    borderColor: '#bbf7d0',
+    text: '综合运动场',
+    subtext: '田径跑道 · 足球 · 篮球 · 乒乓 · 羽球',
+    width: 5.6,
+    height: 1.05,
     fontSize: 40
   });
   pgSign.position.set(62, 4.1, 9.5);
@@ -1575,13 +1573,11 @@ export function buildCampusWorld(scene) {
   addCollider(100.9, 102.1, 12.3, 13.3, 0, 3.8);
 
   const bballCourtSign = createSignMesh({
-    text: '🏀 篮球场 · 抛物线投篮控制',
-    subtext: '点击进入可控角度/力度抛物线投篮模式',
-    width: 2.9,
-    height: 0.72,
-    bgColor: '#c2410c',
-    borderColor: '#fed7aa',
-    fontSize: 38
+    text: '篮球场',
+    subtext: '东区室外标准半场',
+    width: 2.2,
+    height: 0.62,
+    fontSize: 36
   });
   bballCourtSign.position.set(96.3, 1.55, 13.5);
   scene.add(bballCourtSign);
@@ -1622,13 +1618,11 @@ export function buildCampusWorld(scene) {
   addCollider(97.4, 99.0, 39.8, 42.6, 0, 0.9);
 
   const ppSign = createSignMesh({
-    text: '🏓 乒乓球台 · 旋球对打',
-    subtext: '发球 / 正手上旋抽球 / 削球高吊 / 扣杀',
-    width: 2.8,
-    height: 0.72,
-    bgColor: '#1d4ed8',
-    borderColor: '#93c5fd',
-    fontSize: 38
+    text: '乒乓球区',
+    subtext: '东区双球台对打区',
+    width: 2.2,
+    height: 0.62,
+    fontSize: 36
   });
   ppSign.position.set(100.4, 1.45, 35.2);
   scene.add(ppSign);
@@ -1688,13 +1682,11 @@ export function buildCampusWorld(scene) {
   addCollider(118.7, 119.1, 30.3, 30.7, 0, 1.6);
 
   const bmSign = createSignMesh({
-    text: '🏸 羽毛球场 · 气动阻尼抛物线',
-    subtext: '高远球 / 网前吊球 / 跳起扣杀 · 自由跑位对拉',
-    width: 3.1,
-    height: 0.72,
-    bgColor: '#047857',
-    borderColor: '#6ee7b7',
-    fontSize: 38
+    text: '羽毛球场',
+    subtext: '东区标准单打场地',
+    width: 2.2,
+    height: 0.62,
+    fontSize: 36
   });
   bmSign.position.set(115.8, 1.48, 22.0);
   scene.add(bmSign);

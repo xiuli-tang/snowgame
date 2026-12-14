@@ -151,72 +151,76 @@ export function createProceduralTextures() {
   return { woodTex, stoneFacadeTex, riverFlowTex, avenuePaverTex, euroParquetTex };
 }
 
+function stripSignEmojis(str) {
+  return String(str || '')
+    .replace(/[\p{Extended_Pictographic}\uFE0F]/gu, '')
+    .replace(/\s{2,}/g, ' ')
+    .trim();
+}
+
 /**
- * Sleek Pill / Capsule Curved Architectural Plaque Sign (No sharp rectangle box!)
+ * Architectural Nordic-Shanxi Matte Slate & Warm-Amber Pinstripe Plaque
+ * (Replaces loud cartoon pill stickers with museum-grade campus signage)
  */
 export function createSignMesh({
   text,
   subtext = '',
   width = 3.2,
   height = 1.0,
-  bgColor = '#1e3a8a',
-  textColor = '#ffffff',
-  borderColor = '#93c5fd',
-  fontSize = 52
+  textColor = '#F4F7FA',
+  fontSize = 48
 }) {
+  const isCalligraphy = /圖\s*書\s*館/.test(text);
+  const cleanTitle = isCalligraphy ? text : stripSignEmojis(text);
+  const cleanSub = stripSignEmojis(subtext);
+
   const canvas = document.createElement('canvas');
   canvas.width = 640;
-  canvas.height = Math.max(160, Math.round(640 * (height / width)));
+  canvas.height = Math.max(156, Math.round(640 * (height / width)));
   const ctx = canvas.getContext('2d');
   ctx.clearRect(0, 0, canvas.width, canvas.height);
 
   const pad = 10;
   const w = canvas.width - pad * 2;
   const h = canvas.height - pad * 2;
-  const rad = Math.min(h * 0.46, 72);
+  const rad = Math.min(20, h * 0.22);
 
-  // Soft capsule background with subtle gradient
-  const grad = ctx.createLinearGradient(0, 0, canvas.width, canvas.height);
-  grad.addColorStop(0, bgColor);
-  grad.addColorStop(1, '#0f172a');
+  // Matte Nordic-Shanxi brick-slate architectural plaque surface
+  const grad = ctx.createLinearGradient(0, 0, 0, canvas.height);
+  grad.addColorStop(0, isCalligraphy ? '#2a2422' : '#262d36');
+  grad.addColorStop(1, isCalligraphy ? '#1e1918' : '#1b2128');
   ctx.fillStyle = grad;
   ctx.beginPath();
   ctx.roundRect(pad, pad, w, h, rad);
   ctx.fill();
 
-  // Flowing double curved accent border
-  ctx.strokeStyle = borderColor;
-  ctx.lineWidth = 7;
+  // Outer crisp frost-slate hairline
+  ctx.strokeStyle = isCalligraphy ? 'rgba(229, 169, 92, 0.62)' : 'rgba(244, 247, 250, 0.28)';
+  ctx.lineWidth = 2.5;
   ctx.stroke();
 
-  // Decorative flowing wave curve inside bottom of plaque
-  ctx.strokeStyle = 'rgba(255, 255, 255, 0.18)';
-  ctx.lineWidth = 3;
+  // Subtle inner warm-amber architectural pinstripe
+  const inPad = pad + 8;
+  ctx.strokeStyle = 'rgba(229, 169, 92, 0.32)';
+  ctx.lineWidth = 1.2;
   ctx.beginPath();
-  ctx.moveTo(pad + rad * 0.6, canvas.height - 24);
-  ctx.bezierCurveTo(
-    canvas.width * 0.35,
-    canvas.height - 38,
-    canvas.width * 0.65,
-    canvas.height - 10,
-    canvas.width - pad - rad * 0.6,
-    canvas.height - 24
-  );
+  ctx.roundRect(inPad, inPad, canvas.width - inPad * 2, canvas.height - inPad * 2, Math.max(8, rad - 5));
   ctx.stroke();
 
-  // Typography
-  ctx.fillStyle = textColor;
+  // Clean restrained typography
+  ctx.fillStyle = isCalligraphy ? '#E5A95C' : textColor === '#4a044e' ? '#F4F7FA' : '#F4F7FA';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.font = `bold ${fontSize}px "PingFang SC", "Microsoft YaHei", sans-serif`;
+  const effSize = Math.min(fontSize, 46);
+  ctx.font = `600 ${effSize}px "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif`;
 
-  if (subtext) {
-    ctx.fillText(text, canvas.width / 2, canvas.height * 0.4);
-    ctx.font = `600 ${Math.round(fontSize * 0.48)}px "PingFang SC", "Microsoft YaHei", sans-serif`;
-    ctx.fillStyle = '#bae6fd';
-    ctx.fillText(subtext, canvas.width / 2, canvas.height * 0.73);
+  if (cleanSub) {
+    ctx.fillText(cleanTitle, canvas.width / 2, canvas.height * 0.41, w - 36);
+    ctx.font = `400 ${Math.max(18, Math.round(effSize * 0.46))}px "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif`;
+    ctx.fillStyle = 'rgba(229, 169, 92, 0.86)';
+    ctx.fillText(cleanSub, canvas.width / 2, canvas.height * 0.72, w - 44);
   } else {
-    ctx.fillText(text, canvas.width / 2, canvas.height / 2);
+    ctx.fillText(cleanTitle, canvas.width / 2, canvas.height / 2, w - 36);
   }
 
   const tex = new THREE.CanvasTexture(canvas);
@@ -960,31 +964,33 @@ export function createSpeechBubbleSprite(message, accentColor = '#7dd3fc') {
   return sprite;
 }
 
-export function updateSpeechBubbleSprite(sprite, message, accentColor = '#7dd3fc') {
+export function updateSpeechBubbleSprite(sprite, message) {
   const canvas = sprite.userData.canvas;
   if (!canvas) return;
+  const cleanMsg = stripSignEmojis(message);
   const ctx = canvas.getContext('2d');
   ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-  ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
+  ctx.fillStyle = 'rgba(24, 30, 38, 0.88)';
   ctx.beginPath();
-  ctx.roundRect(14, 12, 432, 68, 34); // Full pill curve!
+  ctx.roundRect(22, 16, 416, 62, 14);
   ctx.fill();
-  ctx.strokeStyle = accentColor;
-  ctx.lineWidth = 3;
+  ctx.strokeStyle = 'rgba(244, 247, 250, 0.26)';
+  ctx.lineWidth = 1.6;
   ctx.stroke();
 
   ctx.beginPath();
-  ctx.moveTo(218, 80);
-  ctx.quadraticCurveTo(230, 98, 242, 80);
+  ctx.moveTo(222, 78);
+  ctx.lineTo(230, 91);
+  ctx.lineTo(238, 78);
   ctx.closePath();
   ctx.fill();
 
-  ctx.fillStyle = '#ffffff';
-  ctx.font = 'bold 22px "PingFang SC", "Microsoft YaHei", sans-serif';
+  ctx.fillStyle = '#F4F7FA';
+  ctx.font = '500 20px "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText(message, 230, 46);
+  ctx.fillText(cleanMsg, 230, 47, 388);
 
   sprite.material.map.needsUpdate = true;
 }

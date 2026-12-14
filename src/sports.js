@@ -20,9 +20,9 @@ export function buildPlaygroundSports(scene, world, { player, showToast, onRewar
   const bballMesh = world.refs.basketball;
 
   // ==================== 1. 3D GLOWING TRAJECTORY BEADS (1-DRAW-CALL INSTANCED SPHERES!) ====================
-  const NUM_BEADS = 26;
-  const beadGeo = new THREE.SphereGeometry(0.052, 8, 8);
-  const beadMat = new THREE.MeshBasicMaterial({ color: 0xfde047, transparent: true, opacity: 0.88 });
+  const NUM_BEADS = 24;
+  const beadGeo = new THREE.SphereGeometry(0.032, 8, 8);
+  const beadMat = new THREE.MeshBasicMaterial({ color: 0xe5a95c, transparent: true, opacity: 0.76 });
   const arcBeads = new THREE.InstancedMesh(beadGeo, beadMat, NUM_BEADS);
   arcBeads.visible = false;
   arcBeads.frustumCulled = false;
@@ -58,19 +58,21 @@ export function buildPlaygroundSports(scene, world, { player, showToast, onRewar
     targetRing.visible = false;
   }
 
-  function updateParabolicBeads(points, ringPos = null, colorHex = 0xfde047, beadScale = 1.0) {
-    if (!points || points.length < 2) {
+  function updateParabolicBeads(points, ringPos = null, colorHex = 0xe5a95c, beadScale = 1.0) {
+    if (!points || points.length < 4) {
       hidePreviewBeads();
       return;
     }
     beadMat.color.setHex(colorHex);
     const total = points.length;
     for (let i = 0; i < NUM_BEADS; i++) {
-      const idx = Math.min(total - 1, Math.floor((i / (NUM_BEADS - 1)) * (total - 1)));
+      // Skip the first 14% near the player's eye so bead #0 never clips into the 1st-person camera lens
+      const frac = 0.14 + (i / (NUM_BEADS - 1)) * 0.86;
+      const idx = Math.min(total - 1, Math.floor(frac * (total - 1)));
       const p = points[idx];
-      const taper = (1.05 - (i / NUM_BEADS) * 0.45) * beadScale;
+      const taper = (0.95 - (i / NUM_BEADS) * 0.42) * beadScale;
       _beadDummy.position.copy(p);
-      _beadDummy.scale.setScalar(Math.max(0.25, taper));
+      _beadDummy.scale.setScalar(Math.max(0.24, taper));
       _beadDummy.updateMatrix();
       arcBeads.setMatrixAt(i, _beadDummy.matrix);
     }
@@ -387,12 +389,22 @@ export function buildPlaygroundSports(scene, world, { player, showToast, onRewar
     return { pts, willScore, ringPos };
   }
 
-  // ==================== 5. COMPACT SIDE HUD (ZERO VIEW OBSTRUCTION!) ====================
+  // ==================== 5. MINIMALIST NORDIC-SHANXI BALL-SPORTS CONSOLE ====================
   const elDock = document.getElementById('sports-control-dock');
-  const elTitle = document.getElementById('sports-dock-title');
+  const elModeTabs = document.getElementById('sports-mode-tabs');
   const elScore = document.getElementById('sports-dock-score');
   const elTelemetry = document.getElementById('sports-dock-telemetry');
+  const elPowerWrap = document.getElementById('sports-power-wrap');
+  const elPowerLabel = document.getElementById('sports-power-label');
+  const elPowerFill = document.getElementById('sports-power-fill');
   const elButtons = document.getElementById('sports-dock-buttons');
+  const elExitBtn = document.getElementById('btn-sports-exit');
+
+  elExitBtn?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    sound.ensure();
+    exitSport();
+  });
 
   function cycleAiDifficulty() {
     sportState.aiLevelIdx = (sportState.aiLevelIdx + 1) % AI_LEVELS.length;
@@ -417,6 +429,37 @@ export function buildPlaygroundSports(scene, world, { player, showToast, onRewar
     elDock.classList.remove('hidden');
     elButtons.innerHTML = '';
 
+    if (elModeTabs) {
+      elModeTabs.innerHTML = '';
+      const modes = [
+        { id: 'basketball', label: '篮球', action: () => enterSport('basketball') },
+        { id: 'pingpong', label: '乒乓', action: () => enterSport('pingpong') },
+        { id: 'badminton', label: '羽球', action: () => enterSport('badminton') }
+      ];
+      if (typeof onPlaySoccer === 'function') {
+        modes.push({
+          id: 'soccer',
+          label: '足球',
+          action: () => {
+            exitSport(true);
+            onPlaySoccer();
+          }
+        });
+      }
+      modes.forEach((m) => {
+        const tb = document.createElement('button');
+        tb.type = 'button';
+        tb.className = `sport-tab-btn ${sportState.mode === m.id ? 'active' : ''}`.trim();
+        tb.textContent = m.label;
+        tb.addEventListener('click', (e) => {
+          e.stopPropagation();
+          sound.ensure();
+          m.action();
+        });
+        elModeTabs.appendChild(tb);
+      });
+    }
+
     const addBtn = (label, cls, onClick) => {
       const b = document.createElement('button');
       b.type = 'button';
@@ -431,43 +474,32 @@ export function buildPlaygroundSports(scene, world, { player, showToast, onRewar
       return b;
     };
 
-    addBtn('🏀', sportState.mode === 'basketball' ? 'active-mode' : 'switch-pill', () => enterSport('basketball'));
-    addBtn('🏓', sportState.mode === 'pingpong' ? 'active-mode' : 'switch-pill', () => enterSport('pingpong'));
-    addBtn('🏸', sportState.mode === 'badminton' ? 'active-mode' : 'switch-pill', () => enterSport('badminton'));
-    if (typeof onPlaySoccer === 'function') {
-      addBtn('⚽', 'switch-pill', () => {
-        exitSport(true);
-        onPlaySoccer();
-      });
-    }
-    addBtn('✕ 退出(Q)', 'exit-sport', () => exitSport());
-
     if (sportState.mode === 'basketball') {
-      addBtn('🎯 投篮(Space/左键)', 'primary-shot', () => shootBasketball());
-      addBtn('🏃 上篮(E)', 'accent-shot', () => performDrivingLayup());
-      addBtn('力度-', '', () => adjustBasketballPower(-3));
-      addBtn('力度+', '', () => adjustBasketballPower(+3));
-      addBtn(sportState.bball.vsDefender ? '🤝 1v1对抗中' : '👤 单人练投', '', () => {
+      addBtn('投篮', 'primary-shot', () => shootBasketball());
+      addBtn('上篮', 'accent-shot', () => performDrivingLayup());
+      addBtn('力度 −', '', () => adjustBasketballPower(-3));
+      addBtn('力度 +', '', () => adjustBasketballPower(+3));
+      addBtn('三分位', '', () => movePlayerToThreePointSpot());
+      addBtn(sportState.bball.vsDefender ? '对抗 · 开' : '单人练投', sportState.bball.vsDefender ? 'aim-selected' : '', () => {
         sportState.bball.vsDefender = !sportState.bball.vsDefender;
         bbDefender.visible = sportState.bball.vsDefender;
         bbDefBubble.visible = sportState.bball.vsDefender;
         renderDockButtons();
       });
-      addBtn('🎲 三分点', '', () => movePlayerToThreePointSpot());
     } else if (sportState.mode === 'pingpong') {
       const aiLv = AI_LEVELS[sportState.aiLevelIdx];
-      addBtn(`对手:${aiLv.label}`, '', cycleAiDifficulty);
-      addBtn('🏓 发球(Space)', 'primary-shot', () => playerHitPingPong('serve'));
-      addBtn('⚡ 快抽(J/左键)', 'accent-shot', () => playerHitPingPong('topspin'));
-      addBtn('🌀 削短(K)', '', () => playerHitPingPong('chop'));
-      addBtn('💥 扣杀(L)', 'smash-shot', () => playerHitPingPong('smash'));
+      addBtn('发球', 'primary-shot', () => playerHitPingPong('serve'));
+      addBtn('快抽', 'accent-shot', () => playerHitPingPong('topspin'));
+      addBtn('削短', '', () => playerHitPingPong('chop'));
+      addBtn('扣杀', 'smash-shot', () => playerHitPingPong('smash'));
+      addBtn(`对手 · ${aiLv.label}`, '', cycleAiDifficulty);
     } else if (sportState.mode === 'badminton') {
       const aiLv = AI_LEVELS[sportState.aiLevelIdx];
-      addBtn(`对手:${aiLv.label}`, '', cycleAiDifficulty);
-      addBtn('🏸 发球(Space)', 'primary-shot', () => playerHitBadminton('serve'));
-      addBtn('🌈 高远(J/左键)', 'accent-shot', () => playerHitBadminton('clear'));
-      addBtn('🪶 吊网前(K)', '', () => playerHitBadminton('drop'));
-      addBtn('💥 跳杀(L)', 'smash-shot', () => playerHitBadminton('smash'));
+      addBtn('发球', 'primary-shot', () => playerHitBadminton('serve'));
+      addBtn('高远', 'accent-shot', () => playerHitBadminton('clear'));
+      addBtn('吊球', '', () => playerHitBadminton('drop'));
+      addBtn('跳杀', 'smash-shot', () => playerHitBadminton('smash'));
+      addBtn(`对手 · ${aiLv.label}`, '', cycleAiDifficulty);
     }
   }
 
@@ -475,20 +507,29 @@ export function buildPlaygroundSports(scene, world, { player, showToast, onRewar
     if (!elDock || !sportState.mode) return;
     if (sportState.mode === 'basketball') {
       const b = sportState.bball;
-      elTitle.textContent = '🏀 篮球自由投篮';
-      elScore.textContent = `${b.score}分 · ${b.streak}连中`;
-      const lockHint = b.willSwishPreview ? '🟢 绿线锁定入筐！' : '🟡 移鼠对准篮筐/篮板';
-      elTelemetry.textContent = `${lockHint} · 力度 ${Math.round(b.powerPct)}%（按住Space蓄力 / WASD运球）`;
+      const pct = Math.round(b.powerPct);
+      elScore.textContent = b.streak >= 2 ? `${b.score} 分 · ${b.streak} 连中` : `${b.score} 分`;
+      if (elPowerWrap) elPowerWrap.classList.remove('hidden');
+      if (elPowerLabel) elPowerLabel.textContent = `力度 ${pct}%`;
+      if (elPowerFill) elPowerFill.style.width = `${Math.max(10, Math.min(100, ((pct - 70) / 55) * 100))}%`;
+      const locked = Boolean(b.willSwishPreview);
+      elTelemetry.innerHTML = `<span class="aim-dot ${locked ? 'locked' : ''}"></span><span>${
+        locked ? '弧线已对准篮筐' : '移动准星瞄准 · 空格或左键蓄力'
+      }</span>`;
     } else if (sportState.mode === 'pingpong') {
       const pp = sportState.pp;
-      elTitle.textContent = `🏓 乒乓球 (${AI_LEVELS[sportState.aiLevelIdx].label})`;
+      if (elPowerWrap) elPowerWrap.classList.add('hidden');
       elScore.textContent = `${pp.playerScore} : ${pp.aiScore}`;
-      elTelemetry.textContent = pp.waitingServe ? 'Space发球 · 鼠标左右看控变线' : `${pp.lastShotDesc} · ${pp.rally}拍`;
+      elTelemetry.innerHTML = `<span class="aim-dot ${!pp.waitingServe ? 'locked' : ''}"></span><span>${
+        pp.waitingServe ? '空格发球 · 左右视角控落点' : `${pp.lastShotDesc || '对拉中'} · ${pp.rally} 拍`
+      }</span>`;
     } else if (sportState.mode === 'badminton') {
       const bm = sportState.bm;
-      elTitle.textContent = `🏸 羽毛球 (${AI_LEVELS[sportState.aiLevelIdx].label})`;
+      if (elPowerWrap) elPowerWrap.classList.add('hidden');
       elScore.textContent = `${bm.playerScore} : ${bm.aiScore}`;
-      elTelemetry.textContent = bm.waitingServe ? 'Space发球 · WASD跑位+鼠标控落点' : `${bm.lastShotDesc} · ${bm.rally}拍`;
+      elTelemetry.innerHTML = `<span class="aim-dot ${!bm.waitingServe ? 'locked' : ''}"></span><span>${
+        bm.waitingServe ? '空格发球 · WASD 跑位接球' : `${bm.lastShotDesc || '对拉中'} · ${bm.rally} 拍`
+      }</span>`;
     }
   }
 
@@ -581,7 +622,7 @@ export function buildPlaygroundSports(scene, world, { player, showToast, onRewar
     bballMesh.position.set(101.5, 0.16, 19.6);
     renderDockButtons();
     if (!silent) {
-      showToast('🏃 已退出球场模式', 'info');
+      showToast('已离开球场模式', 'info');
     }
   }
 
@@ -659,7 +700,7 @@ export function buildPlaygroundSports(scene, world, { player, showToast, onRewar
         const dDef = Math.hypot(bbDefender.position.x - release.x, bbDefender.position.z - release.z);
         if (dDef < 1.12) {
           launchVel.x += (Math.random() - 0.5) * 0.65;
-          updateSpeechBubbleSprite(bbDefBubble, '🖐️ 干扰投篮！', '#fca5a5');
+          updateSpeechBubbleSprite(bbDefBubble, '看防到位', '#e5a95c');
         }
       }
     }
@@ -1000,7 +1041,7 @@ export function buildPlaygroundSports(scene, world, { player, showToast, onRewar
       const { vel } = getBasketballAimAndVelocity(rel);
       const sim = simulateBasketballPreview(rel, vel);
       b.willSwishPreview = sim.willScore;
-      updateParabolicBeads(sim.pts, sim.ringPos, sim.willScore ? 0x4ade80 : 0xfde047, 1.05);
+      updateParabolicBeads(sim.pts, sim.ringPos, sim.willScore ? 0xe5a95c : 0xdbe4ee, 0.92);
       updateDockHeader();
       return;
     }
@@ -1036,9 +1077,9 @@ export function buildPlaygroundSports(scene, world, { player, showToast, onRewar
           b.vel.x *= 0.25;
           b.vel.z *= 0.25;
           sound.playCardBeep(true);
-          if (b.vsDefender) updateSpeechBubbleSprite(bbDefBubble, '👏 好球！这弧线太准了！', '#4ade80');
+          if (b.vsDefender) updateSpeechBubbleSprite(bbDefBubble, '好球，弧线漂亮', '#e5a95c');
           if (b.streak % 3 === 0 && onRewardCard) {
-            onRewardCard(2.0, `🏀 连进 ${b.streak} 球！球场喝彩奖励 +¥2.0`);
+            onRewardCard(2.0, `篮球连进 ${b.streak} 球 · +¥2.0`);
           }
           updateDockHeader();
         } else if (radialErr <= 0.36) {
@@ -1190,8 +1231,8 @@ export function buildPlaygroundSports(scene, world, { player, showToast, onRewar
           ppOpponent.userData.playAnim?.('Wave', 0.1, 1.8);
           updateSpeechBubbleSprite(
             ppOppBubble,
-            makeError ? '😣 哎呀被你调开打飞了！' : defensivePop ? '💦 勉强救高球！别扣我！' : '🏓 好球，继续拉！',
-            defensivePop ? '#fde047' : '#93c5fd'
+            makeError ? '角度太刁了' : defensivePop ? '勉强救起高球' : '好球，继续',
+            '#e5a95c'
           );
           targetRing.material.color.setHex(defensivePop ? 0xfde047 : 0x4ade80);
           targetRing.position.set(pTargetX, tc.y + 0.02, pTargetZ);
@@ -1239,7 +1280,7 @@ export function buildPlaygroundSports(scene, world, { player, showToast, onRewar
       pp.playerScore++;
       sound.playCardBeep(true);
       if (pp.playerScore % 3 === 0 && onRewardCard) {
-        onRewardCard(1.5, `🏓 乒乓球赢下 ${pp.playerScore} 分！奖励 +¥1.5`);
+        onRewardCard(1.5, `乒乓球拿下 ${pp.playerScore} 分 · +¥1.5`);
       }
     } else {
       pp.aiScore++;
@@ -1324,8 +1365,8 @@ export function buildPlaygroundSports(scene, world, { player, showToast, onRewar
           bmOpponent.userData.playAnim?.('Wave', 0.12, 1.7);
           updateSpeechBubbleSprite(
             bmOppBubble,
-            forcedErr ? '😣 跑到位晚了回出界！' : popUpLift ? '💦 被动挑高球！别扣我！' : isDrop ? '🪶 网前轻吊！' : '🌈 后场高远！',
-            popUpLift ? '#fde047' : '#6ee7b7'
+            forcedErr ? '这球没救回来' : popUpLift ? '被动挑高球' : isDrop ? '网前轻吊' : '后场高远',
+            '#e5a95c'
           );
           sound.playBookPack();
           updateDockHeader();
@@ -1389,7 +1430,7 @@ export function buildPlaygroundSports(scene, world, { player, showToast, onRewar
       bm.playerScore++;
       sound.playCardBeep(true);
       if (bm.playerScore % 3 === 0 && onRewardCard) {
-        onRewardCard(2.0, `🏸 羽毛球拿下 ${bm.playerScore} 分！奖励 +¥2.0`);
+        onRewardCard(2.0, `羽毛球拿下 ${bm.playerScore} 分 · +¥2.0`);
       }
     } else {
       bm.aiScore++;

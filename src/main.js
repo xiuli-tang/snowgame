@@ -190,22 +190,60 @@ const minimapCtx = minimapCanvas.getContext('2d');
 let lastToastText = '';
 let lastToastTime = 0;
 
+function trimToastStack() {
+  while (elToastContainer && elToastContainer.children.length >= 2) {
+    elToastContainer.firstElementChild?.remove();
+  }
+}
+
+function stripNoisyToastDecor(str) {
+  return String(str || '')
+    .replace(/^[✨💡🚨💥❄️🥤💧😊🏛️💳📖🍲⚠️⚽🖥️🚧🏃🙋‍♂️🙋🤫👀👋🐱🐶📚☕🛗🦌🖨️📥👕👗]+\s*/u, '')
+    .trim();
+}
+
 function showToast(message, type = 'info') {
+  const cleanMsg = stripNoisyToastDecor(message);
+  if (!cleanMsg) return;
   const now = performance.now();
-  if (message === lastToastText && now - lastToastTime < 1500) return;
-  lastToastText = message;
+  if (cleanMsg === lastToastText && now - lastToastTime < 1500) return;
+  lastToastText = cleanMsg;
   lastToastTime = now;
 
+  trimToastStack();
   const div = document.createElement('div');
   div.className = `toast ${type}`;
-  div.textContent = message;
+  div.textContent = cleanMsg;
   elToastContainer.appendChild(div);
 
   setTimeout(() => {
     div.style.opacity = '0';
-    div.style.transition = 'opacity 0.28s ease';
+    div.style.transform = 'translateX(-8px)';
+    div.style.transition = 'opacity 0.28s ease, transform 0.28s ease';
     setTimeout(() => div.remove(), 300);
-  }, 3500);
+  }, 3200);
+}
+
+function showEncounter(title, desc, badge = '') {
+  trimToastStack();
+  const div = document.createElement('div');
+  div.className = 'toast encounter';
+  div.innerHTML = `
+    <div class="enc-head">
+      <span class="enc-tag">偶遇</span>
+      <span class="enc-title">${title}</span>
+      ${badge ? `<span class="enc-badge">${badge}</span>` : ''}
+    </div>
+    <div class="enc-desc">${desc}</div>
+  `;
+  elToastContainer.appendChild(div);
+
+  setTimeout(() => {
+    div.style.opacity = '0';
+    div.style.transform = 'translateX(-8px)';
+    div.style.transition = 'opacity 0.34s ease, transform 0.34s ease';
+    setTimeout(() => div.remove(), 360);
+  }, 4400);
 }
 
 function updateCardHUD() {
@@ -305,7 +343,7 @@ const classroomSystem = buildClassroomSystem(scene, world.classrooms, {
       (state.isSeated && state.activeSeat && state.activeSeat.roomId === slot.roomId);
     if (!inTargetRoom) return;
     state.rollCallActive = true;
-    elRollCallTitle.textContent = `📋 ${slot.roomId}点名：「1号同学到了吗？」`;
+    elRollCallTitle.textContent = `${slot.roomId} 点名 · 1号同学`;
     elRollCallBanner.classList.remove('hidden');
     sound.playClick();
   },
@@ -932,15 +970,15 @@ function triggerClassroomQuestion() {
   const curRoom = (state.isSeated && state.activeSeat?.roomId) || getPlayerRoomId();
   const slot = classroomSystem.getSlotForTime(state.gameMinutes);
   if (!curRoom) {
-    showToast('🙋 请先进入理科楼 5F 的 501 或 502 教室再举手互动哦！', 'info');
+    showToast('进入理科楼 5 楼教室后可举手提问', 'info');
     return;
   }
   if (!slot.isClass || slot.roomId !== curRoom) {
-    showToast(`💡 当前 ${curRoom} 教室处于课间自由自习时段，可与同学交流或去隔壁看看~`, 'info');
+    showToast(`当前 ${curRoom} 为课间自习时段`, 'info');
     return;
   }
   if (state.questionCooldown > 0) {
-    showToast('🙋 老师正在解答上一个问题，稍等片刻再继续追问~', 'info');
+    showToast('老师正在解答上一个问题', 'info');
     return;
   }
   state.questionCooldown = 10;
@@ -953,20 +991,20 @@ function triggerClassroomQuestion() {
   updateCardHUD();
   npcManager.triggerClassroomReaction(curRoom, 'question');
   const teacherReplies = [
-    `👏 “1号同学这个问题问到点子上了！在《${slot.course}》里，底层内存与复杂度边界正是核心考点，平时分加分！”`,
-    `🌟 “非常好！1号同学举一反三的思路很清晰，大家可以把刚才这个边界条件记进课堂笔记！”`,
-    `💡 “问得漂亮！能当堂发现这个细节说明真正听进去了，给1号同学点赞！”`
+    `“1号同学这个问题问到点子上了，底层内存与复杂度边界正是核心考点。”`,
+    `“思路很清晰，大家可以把刚才这个边界条件记进课堂笔记。”`,
+    `“问得好，能当堂发现这个细节说明听进去了。”`
   ];
   const line = teacherReplies[Math.floor(Math.random() * teacherReplies.length)];
-  showLectureSubtitle(slot.teacher || '👨‍🏫 授课教师', line, true);
-  showToast(`🙋 你在《${slot.course}》课堂踊跃举手提问，老师当堂表扬（学力 +8）！`, 'success');
+  showLectureSubtitle(slot.teacher || '授课教师', line, true);
+  showToast(`课堂提问获赞 · 学力 +8`, 'success');
 }
 
 function triggerClassroomWhisper() {
   if (!state.started || state.pausedModal) return;
   const curRoom = (state.isSeated && state.activeSeat?.roomId) || getPlayerRoomId();
   if (!curRoom) {
-    showToast('🤫 走进教室入座或靠近同学才能传小纸条哦！', 'info');
+    showToast('走进教室后才能与同学传纸条', 'info');
     return;
   }
   const slot = classroomSystem.getSlotForTime(state.gameMinutes);
@@ -975,19 +1013,19 @@ function triggerClassroomWhisper() {
   if (slot.isClass && slot.roomId === curRoom && Math.random() < 0.28) {
     npcManager.triggerClassroomReaction(curRoom, 'podium');
     showLectureSubtitle(
-      slot.teacher || '👨‍🏫 授课教师',
-      '👀 “底下哪两位同学在传小纸条呢？抬头看中间投影仪和两边黑板的推导！”',
+      slot.teacher || '授课教师',
+      '“底下哪两位同学在传纸条？抬头看黑板推导。”',
       false
     );
-    showToast('👀 传纸条动作太大被讲台上的老师一眼捕捉到了哈哈！', 'warn');
+    showToast('传纸条被老师注意到了', 'warn');
     return;
   }
   state.knowledgePoints += 3;
   updateCardHUD();
   const notes = [
-    '🤫 同桌纸条回复：「嘘！下课一起冲图书馆一楼穿过屏风那家欧式瑞幸沙龙喝生椰拿铁！」',
-    '🤫 前排学霸纸条：「左边黑板第三行指针解引用是重点，随堂自测必考，快记下来！（学力 +3）」',
-    '🤫 后排舍友纸条：「待会午休去操场单挑新升级的立体抛物线篮球和乒乓球！」'
+    '同桌纸条：「下课一起去图书馆一楼瑞幸喝生椰拿铁。」',
+    '前排纸条：「黑板第三行是重点，随堂自测会考。」',
+    '后排纸条：「午休去操场投两轮三分球？」'
   ];
   showToast(notes[Math.floor(Math.random() * notes.length)], 'success');
 }
@@ -1009,16 +1047,15 @@ function triggerPlayerPunch() {
   if (curRoom && curSlot.isClass && curSlot.roomId === curRoom) {
     npcManager.triggerClassroomReaction(curRoom, 'chaos');
     showLectureSubtitle(
-      curSlot.teacher || '👨‍🏫 授课教师',
-      '😡 “干什么呢1号同学？！正在上专业课你在教室里挥拳动手？全班都看着你呢，再闹平时分清零警告！”',
+      curSlot.teacher || '授课教师',
+      '“1号同学，上课期间请保持课堂安静。”',
       true
     );
-    showToast('🚨【课堂反常行为反馈】你在上课期间挥拳闹事，引发全班震惊侧目与老师严厉点名警告！', 'warn');
+    showToast('上课期间请勿在教室内打闹', 'warn');
     return;
   }
 
   const res = npcManager.throwPunchAtNearest(player.pos, player.yaw, (attackerName, pushX, pushZ) => {
-    // Counter-punch knockback from feisty NPC!
     const nx = player.pos.x + pushX * 0.45;
     const nz = player.pos.z + pushZ * 0.45;
     if (!collidesAt(nx, player.pos.y, nz)) {
@@ -1026,7 +1063,7 @@ function triggerPlayerPunch() {
       player.pos.z = nz;
     }
     sound.playLock();
-    showToast(`💥 哎哟！【${attackerName}】反手回敬了你一拳！（按 V 继续反击或跑开）`, 'warn');
+    showToast(`${attackerName}回敬了一招`, 'warn');
   });
   showToast(res.msg, res.hit ? 'success' : 'info');
 }
@@ -1153,7 +1190,7 @@ function renderNotesModalContent() {
       <h3>${card.title}</h3>
       <div class="note-summary">${card.summary}</div>
       <div class="quiz-box">
-        <div class="quiz-q">💡 随堂自测：${card.quiz.q}</div>
+        <div class="quiz-q">随堂自测：${card.quiz.q}</div>
         <div class="quiz-opts"></div>
         <div class="quiz-explain hidden"></div>
       </div>
@@ -1171,8 +1208,8 @@ function renderNotesModalContent() {
         });
         if (idx === card.quiz.answer) {
           btn.classList.add('correct');
-          explainEl.textContent = `✅ ${card.quiz.explain}`;
-          explainEl.style.color = '#15803d';
+          explainEl.textContent = card.quiz.explain;
+          explainEl.style.color = '#86efac';
           if (!completedQuizSet.has(cIdx)) {
             completedQuizSet.add(cIdx);
             state.knowledgePoints += 10;
@@ -1181,8 +1218,8 @@ function renderNotesModalContent() {
           sound.playCardBeep(true);
         } else {
           btn.classList.add('wrong');
-          explainEl.textContent = `❌ 再想想看！提示：${card.quiz.explain}`;
-          explainEl.style.color = '#b91c1c';
+          explainEl.textContent = `提示：${card.quiz.explain}`;
+          explainEl.style.color = '#fca5a5';
           sound.playCardBeep(false);
         }
         explainEl.classList.remove('hidden');
@@ -1225,15 +1262,7 @@ function mountScooter(scooterRec) {
 
   playerAvatar.userData.playAnim?.(scooterRec.rideClip || 'RideScooter', 0.16, 0.85);
   sound.playCardBeep(true);
-
-  const poseHints = {
-    bicycle: '俯身双手握把 · 双腿真实交替踩踏（Shift 站立冲刺加速）',
-    kick_scooter: '单脚稳踩铝踏板 · 右腿灵巧蹬雪滑行',
-    sled: '低姿屈膝坐上实木弯橇 · 双手扶木柄雪地畅滑',
-    scooter: '端坐宽鞍扶把 · 电动极速省力巡航'
-  };
-  const hint = poseHints[scooterRec.vehicleType] || 'WASD 畅行校园，Shift 加速';
-  showToast(`${vIcon} 已骑上【${vName}】！${hint}，按 [F] 随时停车~`, 'success');
+  showToast(`已骑上 ${vName}（按 F 下车）`, 'success');
 }
 
 function isVehicleParkingFree(px, pz, py, sc) {
@@ -1327,7 +1356,7 @@ function dismountScooter(silent = false) {
   elBtnDismountScooter?.classList.add('hidden');
   if (!silent) {
     sound.playLock();
-    showToast(`${sc.icon || '🛵'} 【${sc.name || '载具'}】已稳稳停靠好！随时可再次骑乘~`, 'info');
+    showToast(`${sc.name || '载具'}已停好`, 'info');
   }
 }
 elBtnDismountScooter?.addEventListener('click', () => dismountScooter(false));
@@ -1402,7 +1431,7 @@ function updateSnowballs(dt) {
       spawnSnowBurst(hitPos);
       const hitNpc = npcManager.notifySnowballHitNear(hitPos);
       if (hitNpc) {
-        showToast(`❄️ 噗！雪球落在【${hitNpc}】脚边，引发欢乐冬日互动！`, 'info');
+        showToast(`雪球落在${hitNpc}脚边`, 'info');
       }
       scene.remove(sb.mesh);
       activeSnowballs.splice(i, 1);
@@ -1422,36 +1451,36 @@ function updateSnowballs(dt) {
   }
 }
 
-// ==================== DYNAMIC RANDOM CAMPUS EVENTS ENGINE ====================
+// ==================== POETIC AMBIENT CAMPUS ENCOUNTERS ====================
 function triggerRandomCampusEvent() {
   state.eventsTriggered++;
   const events = [
     () => {
       state.snowFlurryTimer = 28;
-      showToast('🌨️【随机校园奇遇 · 瑞雪纷飞】冬日暖阳映照鹅毛瑞雪，漫步校园格外浪漫！', 'info');
+      showEncounter('初雪微扬', '风雪渐密，林荫道落满新雪');
     },
     () => {
       state.canteenDiscountTimer = 95;
-      showToast('🍲【随机校园奇遇 · 至单餐厅限时特惠】广播通知：餐厅全场菜品限时 7 折优惠！', 'success');
+      showEncounter('至单暖冬', '餐厅各窗口开启限时七折', '7 折');
     },
     () => {
       state.cardBalance += 4.5;
       updateCardHUD();
-      showToast('🐶【随机校园奇遇 · 萌犬送福】路过的校园小柴犬在雪地里刨出一枚幸运纪念章，兑换奖励 +¥4.5！', 'success');
+      showEncounter('雪地柴犬', '路过的小柴在雪地刨出一枚纪念章', '+¥4.5');
     },
     () => {
       state.knowledgePoints += 12;
       updateCardHUD();
-      showToast('📚【随机校园奇遇 · 学霸笔记】偶遇知新图书馆 ACM 学长分享《指针与红黑树速记卡》，学力 +12！', 'success');
+      showEncounter('馆内偶遇', '学长留下一张红黑树与指针速记卡', '学力 +12');
     },
     () => {
       state.petTreats += 1;
       updateCardHUD();
-      showToast('🐱【随机校园奇遇 · 爱猫社团派发】校园动保社学姐送了你 1 份【萌宠冻干零食】，快去投喂猫狗吧！', 'success');
+      showEncounter('冬日猫社', '动保社同学递来一小包冻干零食', '宠粮 +1');
     },
     () => {
       state.speedBuffTimer = 60;
-      showToast('☕【随机校园奇遇 · 舍友顺路投喂】103 舍友阿泽塞给你一杯热美式，步履生风活力满满！', 'success');
+      showEncounter('舍友顺路', '103 舍友递来一杯热美式，步履轻快');
     }
   ];
   const fn = events[Math.floor(Math.random() * events.length)];
@@ -2153,7 +2182,7 @@ document.getElementById('btn-skip-node').addEventListener('click', () => {
     if (state.gameMinutes < midPoint - 2) {
       state.gameMinutes = midPoint;
       sound.playClick();
-      showToast('⏩ 已快进至本节课【黑板代码 & 动态投影详解】阶段', 'info');
+      showToast('已快进至黑板推导阶段', 'info');
       return;
     }
   }
@@ -2168,14 +2197,14 @@ function openDaySummaryModal() {
   updateQuestUI();
   const spStats = playgroundSports.getStats();
   elVictoryStats.innerHTML = `
-    <div>🪪 学子身份：<strong>山西大学 CS专业 · 1号</strong></div>
-    <div>⏰ 当前时刻：<strong>${classroomSystem.formatClock(state.gameMinutes)}</strong></div>
-    <div>🧠 专业学力：<strong>${state.knowledgePoints} 点（图书馆 ${state.libraryVisits} 次）</strong></div>
-    <div>🙋 课堂点名：<strong>答到 ${state.rollCallsAnswered} 次</strong></div>
-    <div>🏀 球场战绩：<strong>篮球 ${spStats.bballScore}分 · 乒乓 ${spStats.ppWins}分 · 羽球 ${spStats.bmWins}分</strong></div>
-    <div>🐾 校园奇遇：<strong>互动 ${state.greetedCount} 次 · 投喂萌宠 ${state.petsFed} 次</strong></div>
-    <div>❄️ 冬日玩雪：<strong>掷雪球 ${state.snowballsThrown} 次 · 随机事件 ${state.eventsTriggered} 次</strong></div>
-    <div>💳 校园卡余额：<strong>¥${state.cardBalance.toFixed(2)}（美食消费 ${state.mealsPaid} 次）</strong></div>
+    <div>身份：<strong>山西大学 CS · 1号</strong></div>
+    <div>时刻：<strong>${classroomSystem.formatClock(state.gameMinutes)}</strong></div>
+    <div>学力：<strong>${state.knowledgePoints}（入馆 ${state.libraryVisits} 次）</strong></div>
+    <div>出勤：<strong>答到 ${state.rollCallsAnswered} 次</strong></div>
+    <div>运动：<strong>篮球 ${spStats.bballScore} · 乒乓 ${spStats.ppWins} · 羽球 ${spStats.bmWins}</strong></div>
+    <div>交流：<strong>互动 ${state.greetedCount} 次 · 投喂 ${state.petsFed} 次</strong></div>
+    <div>踏雪：<strong>雪球 ${state.snowballsThrown} 次 · 偶遇 ${state.eventsTriggered} 次</strong></div>
+    <div>校园卡：<strong>¥${state.cardBalance.toFixed(2)}（餐饮 ${state.mealsPaid} 次）</strong></div>
   `;
   elDismissalModal.classList.remove('hidden');
 }
@@ -2205,7 +2234,7 @@ function triggerInteraction(target) {
       world.refs.dormLaptop.visible = false;
       sound.playBookPack();
       updateQuestUI();
-      showToast('💻 已将笔记本电脑装入书包！到教室入座后会自动摆在课桌上！', 'success');
+      showToast('已收好笔记本电脑', 'success');
       break;
 
     case 'books':
@@ -2214,7 +2243,7 @@ function triggerInteraction(target) {
       world.refs.booksGroup.visible = false;
       sound.playBookPack();
       updateQuestUI();
-      showToast('📚 已将《C程序设计语言》与《Python核心编程》等教材装进书包！', 'success');
+      showToast('已带上专业课教材', 'success');
       break;
 
     case 'thermosCup':
@@ -2222,13 +2251,13 @@ function triggerInteraction(target) {
       state.packedThermos = true;
       if (world.refs.dormThermos) world.refs.dormThermos.visible = false;
       sound.playBookPack();
-      showToast('🥤 已带上宿舍【保温随行水杯】！可在公寓走廊、理科楼或图书馆各层智能饮水机随时接温水/热茶~', 'success');
+      showToast('已带上随行保温杯', 'success');
       break;
 
     case 'waterDispenser': {
-      const loc = target.locationName || '校园智能直饮水站';
+      const loc = target.locationName || '直饮水站';
       if (state.packedThermos) {
-        const teaChoices = ['45°C 甘甜温开水', '98°C 枸杞红枣暖胃茶', '85°C 茉莉清香热茶'];
+        const teaChoices = ['温开水', '红枣热茶', '茉莉热茶'];
         const chosenDrink = teaChoices[(state.mealsPaid + state.knowledgePoints) % teaChoices.length];
         state.thermosWaterType = chosenDrink;
         state.hasLuckinCup = false;
@@ -2238,11 +2267,11 @@ function triggerInteraction(target) {
         state.knowledgePoints += 3;
         sound.playWash();
         updateCardHUD();
-        showToast(`💧 用宿舍保温杯在【${loc}】接满了【${chosenDrink}】！暖心润嗓，精神百倍（学力 +3）~`, 'success');
+        showToast(`已在${loc}接满${chosenDrink}`, 'success');
       } else {
         state.speedBuffTimer = 35;
         sound.playWash();
-        showToast(`💧 在【${loc}】用纸杯喝了口温水！（提示：101寝室书桌上有你的专属保温水杯，带上可随身蓄水哦~）`, 'info');
+        showToast(`已在${loc}饮水`, 'info');
       }
       break;
     }
@@ -2264,12 +2293,9 @@ function triggerInteraction(target) {
         state.swipedLibraryFace = true;
         world.refs.sduLibrary.libFaceGateCollider.enabled = false;
         sound.playFaceScan();
-        showToast(
-          '😊 滴！智能门禁刷脸通过：正前方为【善本艺术特展】，左侧为【从右向左拾级大楼梯】，从右向左穿过【艺廊屏风】即达【瑞幸沙龙】，直走左转再直走即达【中央电梯】！',
-          'success'
-        );
+        showToast('门禁已通过，欢迎进入图书馆', 'success');
       } else {
-        showToast('✅ 智能门禁闸机已开启，请直接入馆！', 'info');
+        showToast('门禁已开启', 'info');
       }
       break;
 
@@ -2278,11 +2304,11 @@ function triggerInteraction(target) {
       state.libraryVisits++;
       sound.playBell();
       updateCardHUD();
-      showToast('🏛️ 驻足赏析【馆藏西方古典建筑与文艺复兴天球浑仪善本特展】，美学素养提升（学力 +8）！', 'success');
+      showToast('驻足参观馆藏善本特展 · 学力 +8', 'success');
       break;
 
     case 'libraryBookshelf':
-      openBookshelfModal(target.shelfTitle || '欧式胡桃木典藏书架');
+      openBookshelfModal(target.shelfTitle || '书架');
       break;
 
     case 'luckinCoffee':
@@ -2297,9 +2323,9 @@ function triggerInteraction(target) {
       if (chosen) {
         state.reservedLibSeatNo = chosen.seatNo;
         world.refs.sduLibrary.libraryStudySeats.forEach((s) => {
-          s.mesh.material.color.setHex(s.seatNo === chosen.seatNo ? 0x4ade80 : 0x38bdf8);
+          s.mesh.material.color.setHex(s.seatNo === chosen.seatNo ? 0xe5a95c : 0x3a5a54);
         });
-        showToast(`💳 刷卡选座成功！已为你分配【${fNum}F · ${chosen.seatNo}号绿色亮灯座位】，走过去点击即可入座自习！`, 'success');
+        showToast(`已预约 ${fNum}F · ${chosen.seatNo} 号阅览座`, 'success');
       }
       break;
     }
@@ -2323,7 +2349,7 @@ function triggerInteraction(target) {
       player.pitch = -0.08;
       elBtnStandUp.classList.remove('hidden');
       sound.playClick();
-      showToast(`📖 已在山西大学图书馆 ${lSeat.floorNum}F（${lSeat.seatNo}号座）静心自习（按空格或右上角【站起】离开）`, 'success');
+      showToast(`已在图书馆 ${lSeat.floorNum}F · ${lSeat.seatNo} 号座入座`, 'success');
       break;
     }
 
@@ -2455,25 +2481,22 @@ function triggerInteraction(target) {
       setTimeout(() => win.chefMesh?.userData?.playAnim?.('Idle', 0.3, 1.0), 2600);
       sound.playClick();
       updateCardHUD();
-      const discTxt = discount < 1 ? '（特惠7折！）' : '';
-      showToast(
-        `🍲 已在【${win.title}】选好：${win.dish} ¥${effPrice.toFixed(1)}${discTxt}，请点柜台【黄色POS机】刷卡！`,
-        'info'
-      );
+      const discTxt = discount < 1 ? '（七折）' : '';
+      showToast(`已选餐：${win.dish} ¥${effPrice.toFixed(1)}${discTxt}，请前往刷卡机结算`, 'info');
       break;
     }
 
     case 'canteenPOS': {
       if (!state.pendingMeal) {
         sound.playCardBeep(false);
-        showToast('⚠️ 请先点击档口招牌或餐盘【选餐】，再来刷校园卡支付哦！', 'warn');
+        showToast('请先在窗口选餐再刷卡结算', 'warn');
         return;
       }
       const meal = state.pendingMeal;
       const cost = meal.effectivePrice ?? meal.price;
       if (state.cardBalance < cost) {
         sound.playCardBeep(false);
-        showToast('⚠️ 校园账户余额不足！', 'warn');
+        showToast('校园卡余额不足', 'warn');
         return;
       }
       state.cardBalance -= cost;
@@ -2482,7 +2505,7 @@ function triggerInteraction(target) {
       sound.playCardBeep(true);
       updateCardHUD();
       updateQuestUI();
-      showToast(`💳 滴！刷卡 ¥${cost.toFixed(1)} 成功！热腾腾的【${meal.dish}】超暖胃！`, 'success');
+      showToast(`已支付 ¥${cost.toFixed(1)} · ${meal.dish}`, 'success');
       break;
     }
 
@@ -2490,7 +2513,7 @@ function triggerInteraction(target) {
       state.cardBalance += 1.0;
       sound.playCardBeep(true);
       updateCardHUD();
-      showToast('🏃 滴！田径操场冬日运动打卡成功！阳光体育奖励 +¥1.0！', 'success');
+      showToast('田径场打卡完成 · +¥1.0', 'success');
       break;
 
     case 'soccerBall': {
@@ -2503,7 +2526,7 @@ function triggerInteraction(target) {
       ).normalize();
       soccer.vel.set(dir.x * 16.5, 5.2, dir.z * 16.5);
       sound.playBookPack();
-      showToast('⚽ 砰！高吊抛物线抽射直奔球门！（也可直接走近带球突破）', 'info');
+      showToast('抽射攻门', 'info');
       break;
     }
 
@@ -2563,12 +2586,12 @@ function triggerInteraction(target) {
       state.knowledgePoints += 4;
       updateCardHUD();
       sound.playClick();
-      showToast('🖥️【4F AI算力机房】GPU Tensor Core 将矩阵乘加 C = A×B 并行吞吐提升百倍（学力 +4）！', 'info');
+      showToast('401 算力集群巡检 · 学力 +4', 'info');
       break;
 
     case 'construction':
       sound.playCardBeep(false);
-      showToast('🚧 前方冬日管网维护，请左转前往【理科楼 1F-5F】', 'warn');
+      showToast('前方管网维护，请左转前往理科楼', 'warn');
       break;
 
     case 'npcGreet': {
@@ -3651,7 +3674,7 @@ function updateWorldAnimations(dt) {
         state.cardBalance += 1.5;
         updateCardHUD();
         sound.playBell();
-        showToast('⚽ GOAL！！精彩抛物线抽射破门得分！奖励阳光运动金 +¥1.5', 'success');
+        showToast('足球破门得分 · +¥1.5', 'success');
         ball.position.set(58, 0.28, 30);
       } else {
         ball.position.x = THREE.MathUtils.clamp(ball.position.x, 26, 86);
@@ -3670,10 +3693,10 @@ function updateTimeSystem(dt) {
 
   if (state.canteenDiscountTimer > 0) state.canteenDiscountTimer -= dt;
 
-  // Periodic organic random campus events!
+  // Periodic poetic ambient campus encounters
   state.nextRandomEventIn -= dt;
   if (state.nextRandomEventIn <= 0) {
-    state.nextRandomEventIn = 38 + Math.random() * 22;
+    state.nextRandomEventIn = 55 + Math.random() * 30;
     if (!state.isSeated) {
       triggerRandomCampusEvent();
     }

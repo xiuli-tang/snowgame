@@ -205,13 +205,26 @@
       </div>
     </div>
 
-    <!-- Interactive Playground Ball Sports Control Dock -->
+    <!-- Minimalist Architectural Ball-Sports Console -->
     <div id="sports-control-dock" class="sports-control-dock hidden">
       <div class="sports-dock-head">
-        <span id="sports-dock-title" class="sports-dock-title">篮球</span>
-        <span id="sports-dock-score" class="sports-dock-score">得分 0</span>
+        <div id="sports-mode-tabs" class="sports-mode-tabs">
+          <span id="sports-dock-title" class="sports-dock-title">篮球</span>
+        </div>
+        <div class="sports-dock-meta">
+          <span id="sports-dock-score" class="sports-dock-score">0 分</span>
+          <button type="button" id="btn-sports-exit" class="sports-exit-btn" title="退出球场 (Q)">✕</button>
+        </div>
       </div>
-      <div id="sports-dock-telemetry" class="sports-dock-telemetry">仰角 52° · 力度 100%</div>
+      <div class="sports-dock-meter-row">
+        <div id="sports-dock-telemetry" class="sports-dock-telemetry">
+          <span class="aim-dot"></span><span>移动准星瞄准</span>
+        </div>
+        <div id="sports-power-wrap" class="sports-power-wrap">
+          <span id="sports-power-label" class="sports-power-label">力度 100%</span>
+          <div class="sports-power-track"><div id="sports-power-fill" class="sports-power-fill"></div></div>
+        </div>
+      </div>
       <div id="sports-dock-buttons" class="sports-dock-buttons"></div>
     </div>
 
