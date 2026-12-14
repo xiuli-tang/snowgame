@@ -4,8 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>山大 · 冬日的一天</title>
-  <script type="module" crossorigin src="./assets/index-B3q6oYps.js"></script>
-  <link rel="stylesheet" crossorigin href="./assets/index-DJPfDwr_.css">
+  <script type="module" crossorigin src="./assets/index-BghU16BE.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-BHo1inMQ.css">
 </head>
 <body>
   <!-- 3D WebGL Canvas -->
@@ -191,15 +191,11 @@
         <span class="ambient-clock" id="hud-clock">07:00</span>
         <span class="ambient-dot">·</span>
         <span class="ambient-loc" id="hud-location">101寝室</span>
-        <span class="ambient-dot">·</span>
-        <span class="ambient-bal" id="hud-card-balance">¥100.00</span>
         <span id="hud-phase" class="hidden"></span>
       </div>
 
       <!-- Top-Right Quiet Minimalist Action Capsule -->
       <div class="fluid-capsule-dock quiet-dock">
-        <button id="btn-view-schedule" class="dock-item">课表</button>
-        <button id="btn-open-wardrobe-hud" class="dock-item">衣橱</button>
         <button id="btn-open-settings" class="dock-item">设置</button>
         <button id="btn-dismount-scooter" class="dock-item highlight-item hidden">下车 (F)</button>
         <button id="btn-stand-up" class="dock-item highlight-item hidden">站起</button>
@@ -280,6 +276,10 @@
       <div class="settings-body">
         <div class="settings-group">
           <div class="settings-row">
+            <span class="settings-label">校园卡</span>
+            <span class="settings-value" id="hud-card-balance">¥100.0</span>
+          </div>
+          <div class="settings-row">
             <span class="settings-label">画面表现</span>
             <div class="seg-control" id="settings-thermal-group">
               <button type="button" class="seg-btn active" data-thermal="0">省电</button>
@@ -306,8 +306,10 @@
           </div>
         </div>
         <div class="settings-actions">
-          <button type="button" id="btn-settings-sports" class="settings-action-btn">前往运动场</button>
+          <button type="button" id="btn-settings-schedule" class="settings-action-btn">课表</button>
+          <button type="button" id="btn-settings-wardrobe" class="settings-action-btn">衣橱</button>
           <button type="button" id="btn-settings-notes" class="settings-action-btn">课堂笔记</button>
+          <button type="button" id="btn-settings-sports" class="settings-action-btn">前往运动场</button>
           <button type="button" id="btn-settings-replay-guide" class="settings-action-btn">重看指引</button>
         </div>
       </div>
