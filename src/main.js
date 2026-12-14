@@ -3051,15 +3051,42 @@ const workSun = new THREE.Color();
 let lightPoolTimer = 0;
 
 function updateDayNightLighting(mins, dt = 0.016) {
-  // mins: 420 (07:00) -> 780 (13:00) -> 1050 (17:30 sunset) -> 1140 (19:00 night) -> 1380 (23:00)
+  // m: 0..1439 (handles real-time 00:00..06:59 night/dawn as well as 07:00..23:59)
+  const m = ((mins % 1440) + 1440) % 1440;
   let lampPower = 0;
   let sunOffX = 45;
   let sunOffY = 95;
   let sunOffZ = 50;
 
-  if (mins < 660) {
-    // 07:00 - 11:00 Crisp Winter Morning
-    const t = THREE.MathUtils.clamp((mins - 420) / 240, 0, 1);
+  if (m < 350) {
+    // 00:00 - 05:50 Quiet Starlit Winter Night
+    workSky.copy(skyNight);
+    workSun.copy(sunMoonCol);
+    world.refs.dirLight.intensity = 0.48;
+    world.refs.hemiLight.intensity = 0.44;
+    sunOffX = -45;
+    sunOffY = 75;
+    sunOffZ = 42;
+    lampPower = 1.0;
+  } else if (m < 430) {
+    // 05:50 - 07:10 Winter Dawn
+    const t = (m - 350) / 80;
+    if (t < 0.45) {
+      workSky.copy(skyNight).lerp(skySunset, t / 0.45);
+      workSun.copy(sunMoonCol).lerp(sunSunsetCol, t / 0.45);
+    } else {
+      workSky.copy(skySunset).lerp(skyMorning, (t - 0.45) / 0.55);
+      workSun.copy(sunSunsetCol).lerp(sunDayCol, (t - 0.45) / 0.55);
+    }
+    world.refs.dirLight.intensity = THREE.MathUtils.lerp(0.48, 1.18, t);
+    world.refs.hemiLight.intensity = THREE.MathUtils.lerp(0.44, 0.95, t);
+    sunOffX = THREE.MathUtils.lerp(-30, 65, t);
+    sunOffY = THREE.MathUtils.lerp(42, 75, t);
+    sunOffZ = 52;
+    lampPower = THREE.MathUtils.clamp(1 - t / 0.7, 0, 1);
+  } else if (m < 660) {
+    // 07:10 - 11:00 Crisp Winter Morning
+    const t = THREE.MathUtils.clamp((m - 420) / 240, 0, 1);
     workSky.copy(skyMorning).lerp(skyNoon, t);
     workSun.copy(sunDayCol);
     world.refs.dirLight.intensity = THREE.MathUtils.lerp(1.18, 1.42, t);
@@ -3067,7 +3094,7 @@ function updateDayNightLighting(mins, dt = 0.016) {
     sunOffX = 65 - t * 20;
     sunOffY = 75 + t * 30;
     sunOffZ = 52;
-  } else if (mins < 975) {
+  } else if (m < 975) {
     // 11:00 - 16:15 Bright Snowy Afternoon
     workSky.copy(skyNoon);
     workSun.copy(sunDayCol);
@@ -3076,9 +3103,9 @@ function updateDayNightLighting(mins, dt = 0.016) {
     sunOffX = 35;
     sunOffY = 105;
     sunOffZ = 48;
-  } else if (mins < 1105) {
+  } else if (m < 1105) {
     // 16:15 - 18:25 Golden Winter Sunset Glow!
-    const t = (mins - 975) / 130;
+    const t = (m - 975) / 130;
     if (t < 0.55) {
       workSky.copy(skyNoon).lerp(skySunset, t / 0.55);
       workSun.copy(sunDayCol).lerp(sunSunsetCol, t / 0.55);
