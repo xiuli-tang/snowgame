@@ -180,8 +180,8 @@ export function buildCampusWorld(scene) {
     scene.add(hill);
   });
 
-  // 3D Flowing Wind-Snow Ribbons gliding gracefully across the winter campus!
-  const windRibbons = createWindRibbonsSystem(scene);
+  // Floating wind-ribbon tubes removed: they looked like stray lines hanging in mid-air.
+  const windRibbons = null;
 
   /**
    * Returns roof height if (x, z) is inside any covered indoor building so snow NEVER enters indoors!
