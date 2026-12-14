@@ -13,6 +13,8 @@ import {
 import { LIB_FLOOR_H } from './sduLibrary.js';
 import { updateAllGlbMixers } from './modelLoader.js';
 import { sound } from './audio.js';
+import { createMobileInput } from './mobileInput.js';
+import { createCampusActivities } from './campusActivities.js';
 
 function lerpAngle(a, b, t) {
   let d = ((b - a + Math.PI) % (Math.PI * 2)) - Math.PI;
@@ -133,6 +135,7 @@ const player = {
   avatarYaw: 0.05,
   radius: 0.34,
   eyeHeight: 1.65,
+  velY: 0,
   stepAccum: 0
 };
 
@@ -213,6 +216,71 @@ function updateCardHUD() {
     elCardBalance.textContent = `¥${state.cardBalance.toFixed(1)}`;
   }
 }
+
+const campusActivities = createCampusActivities({
+  world,
+  player,
+  renderer,
+  scene,
+  camera,
+  sound,
+  showToast,
+  onModalStateChange: (open) => {
+    state.pausedModal = open;
+    if (open && document.pointerLockElement) document.exitPointerLock();
+  }
+});
+
+const mobileInput = createMobileInput({
+  scene,
+  player,
+  hooks: {
+    onPrimaryDown: () => {
+      if (campusActivities.fishing.active) {
+        campusActivities.setFishingHold(true);
+        return;
+      }
+      if (activeHoverTarget) {
+        triggerInteraction(activeHoverTarget);
+        return;
+      }
+      if (player.velY === 0 && !state.isSeated && !state.ridingScooter) {
+        player.velY = 4.6;
+      }
+    },
+    onPrimaryUp: () => {
+      if (campusActivities.fishing.active) {
+        campusActivities.setFishingHold(false);
+      }
+    },
+    isSportsActive: () => Boolean(playgroundSports.getActiveMode()),
+    onSportsAction: () => {
+      playgroundSports.handleKeyDown('Space');
+    },
+    onToggleView: () => toggleCameraMode(),
+    onThrowSnowball: (mul) => throwParabolicSnowball(mul),
+    onUseHeldItem: (item) => {
+      if (item === 'camera') {
+        campusActivities.openCameraViewfinder(state.gameMinutes);
+      } else if (item === 'snowball') {
+        throwParabolicSnowball(1.0);
+      } else if (item === 'coffee') {
+        state.speedBuffTimer = 60;
+        showToast('轻啜热咖啡，步履轻快', 'success');
+      } else if (item === 'treats') {
+        if (activeHoverTarget && activeHoverTarget.id === 'campusCat') {
+          triggerInteraction(activeHoverTarget);
+        } else {
+          showToast(`随身宠粮 ×${state.petTreats}，靠近校园猫狗即可投喂`, 'info');
+        }
+      }
+    },
+    onSelectHeldItem: (item) => {
+      const names = { coffee: '热咖啡', treats: '宠粮', camera: '冬日相机', snowball: '雪球' };
+      showToast(`已切换手持：${names[item] || item}`, 'info');
+    }
+  }
+});
 
 const classroomSystem = buildClassroomSystem(scene, world.classrooms, {
   onAnnouncement: showLectureSubtitle,
@@ -1256,28 +1324,28 @@ const snowPuffs = [];
 const snowballGeo = new THREE.SphereGeometry(0.085, 10, 10);
 const snowballMat = new THREE.MeshLambertMaterial({ color: 0xf8fbff });
 
-function throwParabolicSnowball() {
+function throwParabolicSnowball(powerMul = 1.0) {
   if (!state.started || state.pausedModal || state.isSeated) return;
   const curRoom = getPlayerRoomId();
   const curSlot = classroomSystem.getSlotForTime(state.gameMinutes);
   if (curRoom && curSlot.isClass && curSlot.roomId === curRoom) {
     npcManager.triggerClassroomReaction(curRoom, 'chaos');
     showLectureSubtitle(
-      curSlot.teacher || '👨‍🏫 授课教师',
-      '🥶 “谁在教室里扔雪球？！把外面雪团带进五楼往讲台扔是吧？1号同学下课留一下！”',
+      curSlot.teacher || '授课教师',
+      '“谁在教室里扔雪球？！请保持课堂秩序！”',
       true
     );
-    showToast('❄️【课堂反常行为反馈】你在正在上课的教室里扔出雪球，全班惊呼，老师当场点名批评！', 'warn');
+    showToast('上课期间请勿在教室内扔雪球', 'warn');
   }
   const isIndoors = world.getIndoorRoofY(player.pos.x, player.pos.z) > 0 && player.pos.y < 1;
   if (isIndoors && player.pos.z > 95) {
-    showToast('❄️ 寝室里别打雪仗哈哈，出门到雪地里尽情扔雪球吧！', 'info');
+    showToast('请到室外雪地再扔雪球吧', 'info');
     return;
   }
 
   const dir = new THREE.Vector3(0, 0, -1).applyEuler(new THREE.Euler(player.pitch, player.yaw, 0, 'YXZ')).normalize();
   const start = new THREE.Vector3(player.pos.x, player.pos.y + 1.48, player.pos.z).addScaledVector(dir, 0.55);
-  const vel = dir.multiplyScalar(15.5);
+  const vel = dir.multiplyScalar(15.5 * powerMul);
   vel.y += 3.1; // Crisp upward parabolic arc!
 
   const mesh = new THREE.Mesh(snowballGeo, snowballMat);
@@ -1799,6 +1867,9 @@ function syncSettingsUI() {
     const isReal = btn.dataset.timesync === 'real';
     btn.classList.toggle('active', isReal === state.syncRealTime);
   });
+  document.querySelectorAll('#settings-touch-group .seg-btn').forEach((btn) => {
+    btn.classList.toggle('active', btn.dataset.touch === mobileInput.state.mode);
+  });
   if (elSettingsTimeStatus) {
     elSettingsTimeStatus.textContent = `${state.syncRealTime ? '现实同步' : '自由时段'} · ${formatClockHM(state.gameMinutes)}`;
   }
@@ -1842,6 +1913,15 @@ document.querySelectorAll('#settings-view-group .seg-btn').forEach((btn) => {
   });
 });
 
+document.querySelectorAll('#settings-touch-group .seg-btn').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    const nextMode = btn.dataset.touch || 'auto';
+    mobileInput.setMode(nextMode);
+    syncSettingsUI();
+    showToast(`触屏操控：${btn.textContent}`, 'info');
+  });
+});
+
 document.querySelectorAll('#settings-timesync-group .seg-btn').forEach((btn) => {
   btn.addEventListener('click', () => {
     const wantReal = btn.dataset.timesync === 'real';
@@ -1855,6 +1935,15 @@ document.querySelectorAll('#settings-timesync-group .seg-btn').forEach((btn) => 
       showToast('已切换为自由时段模式', 'info');
     }
     syncSettingsUI();
+  });
+});
+
+document.querySelectorAll('#settings-touch-group .seg-btn').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    const nextMode = btn.dataset.touch || 'auto';
+    mobileInput.setMode(nextMode);
+    syncSettingsUI();
+    showToast(`触屏操控：${btn.textContent}`, 'info');
   });
 });
 
@@ -2432,17 +2521,43 @@ function triggerInteraction(target) {
       break;
 
     case 'labPhysics':
-      state.knowledgePoints += 4;
-      updateCardHUD();
-      sound.playClick();
-      showToast('🔬【2F 物理光学实验】白光经三棱镜因折射率 n(λ) 不同色散成光谱（学力 +4）！', 'info');
+      campusActivities.openOpticsLab();
       break;
 
     case 'labRobot':
-      state.knowledgePoints += 4;
-      updateCardHUD();
-      sound.playClick();
-      showToast('🤖【3F 嵌入式实验室】STM32 通过红外偏差 e(t) 用 PID 实时调节 PWM（学力 +4）！', 'info');
+      campusActivities.openPidLab();
+      break;
+
+    case 'iceFishing':
+      campusActivities.enterFishing();
+      break;
+
+    case 'woodshop':
+      campusActivities.openWoodshopModal();
+      break;
+
+    case 'pruneTree':
+      campusActivities.pruneTree(target.pruneIdx);
+      break;
+
+    case 'hangBirdhouse':
+      campusActivities.hangBirdhouse(target.houseIdx);
+      break;
+
+    case 'aquarium':
+      campusActivities.openPracticeDrawer('atlas');
+      break;
+
+    case 'dormCorkboard':
+      campusActivities.openCorkboardModal();
+      break;
+
+    case 'snowmanSpot':
+      campusActivities.advanceSnowman();
+      break;
+
+    case 'lostItem':
+      campusActivities.collectLostItem(target);
       break;
 
     case 'labAI':
@@ -2611,6 +2726,7 @@ window.addEventListener('keydown', (e) => {
       closeElevatorModal();
       closeLuckinModal();
       closePrinterModal();
+      campusActivities.closeAll();
       return;
     }
     if (elOnboardingCard && !elOnboardingCard.classList.contains('hidden')) {
@@ -3009,7 +3125,18 @@ function updatePlayerMovement(dt) {
   if (keys['KeyD'] || keys['ArrowRight']) moveRight += 1;
   if (keys['KeyA'] || keys['ArrowLeft']) moveRight -= 1;
 
-  const isRunning = keys['ShiftLeft'] || keys['ShiftRight'];
+  if (mobileInput.state.moveX !== 0 || mobileInput.state.moveY !== 0) {
+    moveForward += mobileInput.state.moveY;
+    moveRight += mobileInput.state.moveX;
+  }
+
+  const lookDelta = mobileInput.consumeLookDelta();
+  if (lookDelta.dx !== 0 || lookDelta.dy !== 0) {
+    player.yaw -= lookDelta.dx;
+    player.pitch = THREE.MathUtils.clamp(player.pitch - lookDelta.dy, -1.35, 1.35);
+  }
+
+  const isRunning = keys['ShiftLeft'] || keys['ShiftRight'] || mobileInput.state.sprint;
   const buffMul = state.speedBuffTimer > 0 ? 1.16 : 1.0;
 
   // Calibrated natural human speeds (3.25 m/s brisk walk, 5.45 m/s run) + vehicle-specific riding speeds!
@@ -3053,8 +3180,17 @@ function updatePlayerMovement(dt) {
       }
     }
 
-    const targetY = world.resolveFloorY(player.pos.x, player.pos.z, player.pos.y);
+  const targetY = world.resolveFloorY(player.pos.x, player.pos.z, player.pos.y);
+  if (player.velY !== 0 || player.pos.y > targetY + 0.03) {
+    player.velY -= 12.5 * dt;
+    player.pos.y += player.velY * dt;
+    if (player.pos.y <= targetY) {
+      player.pos.y = targetY;
+      player.velY = 0;
+    }
+  } else {
     player.pos.y = THREE.MathUtils.lerp(player.pos.y, targetY, Math.min(1, dt * 22));
+  }
 
     // Environmental feedback & auto-dismount if riding any vehicle inside an indoor hall!
     if (state.ridingScooter) {
@@ -3880,6 +4016,10 @@ function animate(nowMs = performance.now()) {
     }
 
     updateTimeSystem(dt);
+    mobileInput.refreshVisibility(state.started, state.pausedModal);
+    mobileInput.updateContext(activeHoverTarget, Boolean(playgroundSports.getActiveMode()), campusActivities.fishing.active);
+    mobileInput.update(dt);
+    campusActivities.update(dt, state.elapsed);
 
     // Throttle 2D canvas minimap redraw to ~12Hz (skip completely when standing still!)
     minimapThrottleTimer -= dt;
