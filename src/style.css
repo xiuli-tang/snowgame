@@ -25,16 +25,14 @@ body, html {
   display: none !important;
 }
 
-/* ==================== LANDING SCREEN WITH FLOWING AURORA WIND LINES ==================== */
+/* ==================== MINIMAL CINEMATIC LANDING SCREEN ==================== */
 .landing-screen {
   position: fixed;
   inset: 0;
   z-index: 55;
-  display: flex;
-  align-items: center;
-  justify-content: center;
   overflow: hidden;
-  transition: opacity 0.65s ease;
+  background: #07101f;
+  transition: opacity 0.7s ease;
 }
 
 .landing-screen.fade-out {
@@ -52,16 +50,16 @@ body, html {
 
 .wind-flow-path {
   stroke-dasharray: 420 260;
-  animation: auroraStream 9s linear infinite;
+  animation: auroraStream 14s linear infinite;
 }
 .wind-flow-path.path-2 {
   stroke-dasharray: 320 310;
-  animation-duration: 12s;
+  animation-duration: 19s;
   animation-direction: reverse;
 }
 .wind-flow-path.path-3 {
   stroke-dasharray: 240 280;
-  animation-duration: 7.5s;
+  animation-duration: 16s;
 }
 
 @keyframes auroraStream {
@@ -74,256 +72,250 @@ body, html {
   inset: 0;
   pointer-events: none;
   background-image:
-    radial-gradient(3px 3px at 120px 80px, rgba(255,255,255,0.9), transparent),
-    radial-gradient(4px 4px at 340px 210px, rgba(255,255,255,0.85), transparent),
-    radial-gradient(2.5px 2.5px at 560px 130px, rgba(255,255,255,0.85), transparent),
-    radial-gradient(3.5px 3.5px at 810px 260px, rgba(255,255,255,0.9), transparent);
+    radial-gradient(1.6px 1.6px at 120px 80px, rgba(255,255,255,0.6), transparent),
+    radial-gradient(2.2px 2.2px at 340px 210px, rgba(255,255,255,0.5), transparent),
+    radial-gradient(1.5px 1.5px at 560px 130px, rgba(255,255,255,0.55), transparent),
+    radial-gradient(2.4px 2.4px at 810px 260px, rgba(255,255,255,0.45), transparent),
+    radial-gradient(1.8px 1.8px at 450px 340px, rgba(255,255,255,0.4), transparent);
   background-size: 620px 420px;
+  animation: snowDrift 28s linear infinite;
 }
 
 @keyframes snowDrift {
   from { background-position: 0 0; }
-  to { background-position: 80px 420px; }
+  to { background-position: 60px 420px; }
 }
 
-.landing-center {
+.landing-crest-mark {
+  position: absolute;
+  top: 28px;
+  right: 32px;
+  z-index: 3;
+  opacity: 0.48;
+  pointer-events: none;
+}
+
+.landing-shell {
   position: relative;
   z-index: 2;
+  width: 100%;
+  height: 100%;
   display: flex;
   flex-direction: column;
   align-items: center;
+  justify-content: space-between;
+  padding: clamp(40px, 7vh, 72px) 24px clamp(36px, 6vh, 60px);
+  pointer-events: none;
+}
+
+.landing-header {
   text-align: center;
-  padding: 24px;
-  max-width: 740px;
-  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
 }
 
 .campus-crest {
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 3px;
-  color: #bae6fd;
-  margin-bottom: 10px;
-  text-shadow: 0 2px 10px rgba(15, 23, 42, 0.5);
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.34em;
+  color: rgba(214, 232, 248, 0.72);
 }
 
 .landing-title {
-  font-size: 50px;
-  font-weight: 800;
-  color: #ffffff;
-  letter-spacing: 4px;
-  text-shadow: 0 6px 30px rgba(15, 23, 42, 0.55);
-  margin-bottom: 10px;
+  font-family: "Songti SC", "Noto Serif SC", "STSong", "SimSun", Georgia, serif;
+  font-size: clamp(34px, 4.6vw, 54px);
+  font-weight: 400;
+  letter-spacing: 0.18em;
+  color: #f8fbff;
+  text-shadow: 0 6px 28px rgba(7, 16, 31, 0.45);
 }
 
 .landing-poetic {
-  font-size: 15.5px;
-  color: #e0f2fe;
-  text-shadow: 0 2px 12px rgba(15, 23, 42, 0.55);
-  margin-bottom: 34px;
+  font-size: 13.5px;
+  font-weight: 300;
+  letter-spacing: 0.14em;
+  color: rgba(226, 240, 252, 0.72);
 }
 
-.cat-dialog-stage {
+.landing-footer {
   display: flex;
+  flex-direction: column;
   align-items: center;
-  justify-content: center;
-  gap: 22px;
-  flex-wrap: wrap;
-}
-
-.campus-cat-wrap {
-  width: 178px;
-  height: 178px;
-  cursor: pointer;
-  filter: drop-shadow(0 14px 24px rgba(15, 23, 42, 0.3));
-  transition: transform 0.28s ease;
-}
-
-.campus-cat-wrap:hover {
-  transform: translateY(-6px) scale(1.04);
-}
-
-.campus-cat-svg {
-  width: 100%;
-  height: 100%;
-}
-
-.cat-tail {
-  transform-origin: 152px 168px;
-  animation: catTailWag 2.4s ease-in-out infinite alternate;
-}
-
-.cat-head-group {
-  transform-origin: 110px 115px;
-  animation: catHeadTilt 3.6s ease-in-out infinite alternate;
-}
-
-.cat-eyes {
-  transform-origin: 110px 89px;
-  animation: catBlink 4.5s infinite;
-}
-
-@keyframes catTailWag {
-  from { transform: rotate(-7deg); }
-  to { transform: rotate(10deg); }
-}
-
-@keyframes catHeadTilt {
-  from { transform: rotate(-2.5deg); }
-  to { transform: rotate(3deg); }
-}
-
-@keyframes catBlink {
-  0%, 92%, 100% { transform: scaleY(1); }
-  96% { transform: scaleY(0.1); }
-}
-
-/* Organic Asymmetric Cloud Bubble — No Sharp Box! */
-.cat-speech-cloud {
-  position: relative;
-  background: radial-gradient(120% 120% at 15% 15%, rgba(255, 255, 255, 0.96), rgba(235, 246, 255, 0.88));
-  backdrop-filter: blur(18px);
-  border-radius: 44px 56px 48px 36px / 42px 46px 54px 38px;
-  padding: 26px 32px;
-  max-width: 415px;
-  text-align: left;
-  box-shadow:
-    0 22px 50px rgba(15, 23, 42, 0.24),
-    inset 0 0 0 1.5px rgba(255, 255, 255, 0.9);
-  animation: cloudFloat 5s ease-in-out infinite alternate;
-}
-
-@keyframes cloudFloat {
-  from { transform: translateY(0px); }
-  to { transform: translateY(-5px); }
-}
-
-.cat-bubble-text {
-  font-size: 15px;
-  line-height: 1.65;
-  color: #1e293b;
-  margin-bottom: 16px;
-}
-
-.cat-bubble-text strong {
-  color: #991b1b;
-}
-
-.major-pill-row {
-  display: flex;
-  gap: 9px;
-  margin-bottom: 18px;
-}
-
-.major-pill {
-  padding: 6px 14px;
-  border-radius: 999px;
-  font-size: 12.5px;
-  font-weight: 700;
-  border: 1px solid rgba(148, 163, 184, 0.45);
-  background: rgba(255, 255, 255, 0.65);
-  color: #64748b;
-  cursor: pointer;
-  transition: all 0.2s ease;
-}
-
-.major-pill.selected {
-  background: linear-gradient(135deg, #dbeafe, #eff6ff);
-  border-color: #3b82f6;
-  color: #1d4ed8;
-  box-shadow: 0 4px 12px rgba(59, 130, 246, 0.18);
+  gap: 14px;
+  pointer-events: auto;
 }
 
 .become-cs-btn {
-  width: 100%;
-  padding: 14px 28px;
+  padding: 13px 46px;
   border-radius: 999px;
-  border: none;
-  background: linear-gradient(120deg, #991b1b 0%, #2563eb 55%, #0ea5e9 100%);
-  background-size: 200% 100%;
-  color: #ffffff;
-  font-size: 17px;
-  font-weight: 800;
-  letter-spacing: 1px;
+  background: rgba(255, 255, 255, 0.09);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  color: #f8fbff;
+  font-family: inherit;
+  font-size: 14.5px;
+  font-weight: 400;
+  letter-spacing: 0.26em;
+  text-indent: 0.26em;
   cursor: pointer;
-  box-shadow: 0 12px 28px rgba(37, 99, 235, 0.34);
-  transition: all 0.3s ease;
+  transition: background 0.28s ease, border-color 0.28s ease, transform 0.28s ease;
 }
 
 .become-cs-btn:hover {
-  background-position: 100% 0;
-  transform: translateY(-2px);
-  box-shadow: 0 16px 34px rgba(14, 165, 233, 0.46);
+  background: rgba(255, 255, 255, 0.17);
+  border-color: rgba(255, 255, 255, 0.55);
+  transform: translateY(-1px);
 }
 
-/* ==================== COSMIC DIVE OVERLAY ==================== */
+.landing-role-bar {
+  display: inline-flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 6px;
+  font-size: 11.5px;
+  letter-spacing: 0.12em;
+  color: rgba(214, 232, 248, 0.56);
+}
+
+.role-arrow-btn {
+  background: none;
+  border: none;
+  color: rgba(214, 232, 248, 0.42);
+  font-size: 15px;
+  line-height: 1;
+  padding: 2px 6px;
+  cursor: pointer;
+  transition: color 0.2s ease;
+}
+
+.role-arrow-btn:hover {
+  color: rgba(248, 251, 255, 0.9);
+}
+
+.role-sep {
+  opacity: 0.35;
+  margin: 0 2px;
+}
+
+.role-time-btn {
+  background: none;
+  border: none;
+  color: rgba(214, 232, 248, 0.56);
+  font-family: inherit;
+  font-size: 11.5px;
+  letter-spacing: 0.12em;
+  padding: 2px 6px;
+  cursor: pointer;
+  transition: color 0.2s ease;
+}
+
+.role-time-btn:hover {
+  color: #f8fbff;
+}
+
+/* ==================== CINEMATIC ORBITAL DROP OVERLAY ==================== */
 .cosmic-overlay {
   position: fixed;
   inset: 0;
   z-index: 52;
   pointer-events: none;
-  display: flex;
-  align-items: center;
-  justify-content: center;
   overflow: hidden;
 }
 
-.warp-streaks {
+.cosmic-vignette {
   position: absolute;
-  inset: -40%;
-  background: repeating-conic-gradient(
-    from 0deg,
-    rgba(56, 189, 248, 0.16) 0deg 2deg,
-    transparent 2deg 14deg,
-    rgba(253, 224, 71, 0.12) 14deg 15deg,
-    transparent 15deg 26deg
-  );
-  animation: warpSpin 4s linear infinite;
-  opacity: 0.75;
+  inset: 0;
+  opacity: 0.35;
+  background:
+    radial-gradient(ellipse at center, rgba(7, 16, 31, 0) 38%, rgba(7, 16, 31, 0.82) 100%),
+    radial-gradient(ellipse at center, rgba(125, 211, 252, 0) 55%, rgba(125, 211, 252, 0.22) 100%);
 }
 
-@keyframes warpSpin {
-  from { transform: rotate(0deg) scale(1); }
-  to { transform: rotate(180deg) scale(1.45); }
+.cosmic-reticle {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 220px;
+  height: 220px;
+  margin: -110px 0 0 -110px;
+  opacity: 0.85;
+}
+
+.cosmic-reticle .reticle-ring {
+  transform-origin: 110px 110px;
+  animation: reticleSpin 14s linear infinite;
+}
+
+@keyframes reticleSpin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
 }
 
 .cosmic-caption-box {
-  position: relative;
-  z-index: 2;
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: clamp(54px, 10vh, 96px);
   text-align: center;
-  color: #ffffff;
-  text-shadow: 0 4px 24px rgba(0, 0, 0, 0.8);
+  color: #f8fbff;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  text-shadow: 0 2px 18px rgba(0, 0, 0, 0.7);
 }
 
-.cosmic-sub {
-  font-size: 15px;
-  font-weight: 700;
-  color: #7dd3fc;
-  letter-spacing: 2px;
-  margin-bottom: 8px;
+.cosmic-telemetry {
+  font-family: "SF Mono", Menlo, Consolas, monospace;
+  font-size: 11px;
+  letter-spacing: 0.24em;
+  color: rgba(186, 230, 253, 0.8);
 }
 
 .cosmic-time {
-  font-size: 62px;
-  font-weight: 900;
-  letter-spacing: 3px;
-  color: #fef08a;
-  line-height: 1.1;
+  font-size: clamp(42px, 6vw, 64px);
+  font-weight: 200;
+  letter-spacing: 0.14em;
+  text-indent: 0.14em;
+  color: #f8fbff;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.05;
 }
 
-.cosmic-title {
-  font-size: 24px;
-  font-weight: 800;
-  letter-spacing: 4px;
+.cosmic-sub {
+  font-size: 13.5px;
+  font-weight: 300;
+  letter-spacing: 0.18em;
+  color: rgba(226, 240, 252, 0.85);
+}
+
+.cosmic-progress-track {
+  width: 180px;
+  height: 2px;
+  background: rgba(248, 251, 255, 0.16);
   margin-top: 6px;
+  overflow: hidden;
+}
+
+.cosmic-progress-bar {
+  width: 0%;
+  height: 100%;
+  background: #f8fbff;
 }
 
 .cosmic-flash {
   position: absolute;
   inset: 0;
-  background: radial-gradient(circle, #ffffff 0%, #bae6fd 50%, #ffffff 100%);
+  background: radial-gradient(circle, rgba(240, 249, 255, 0.95) 0%, rgba(125, 211, 252, 0.55) 55%, rgba(7, 16, 31, 0) 100%);
   opacity: 0;
-  transition: opacity 0.35s ease;
+  transition: opacity 0.25s ease;
 }
 
 /* ==================== FRAMELESS FLOWING-LINE IN-GAME HUD ==================== */
@@ -1564,37 +1556,6 @@ kbd {
 }
 
 /* Protagonist Gender Selector (Landing & Separate Male/Female Wardrobes) + Bookshelf Picker */
-.gender-pill-row {
-  display: flex;
-  justify-content: center;
-  gap: 10px;
-  margin-bottom: 10px;
-}
-
-.gender-pill {
-  padding: 7px 16px;
-  border-radius: 999px;
-  border: 1.5px solid rgba(56, 189, 248, 0.35);
-  background: rgba(241, 245, 249, 0.9);
-  color: #1e293b;
-  font-size: 13px;
-  font-weight: 800;
-  cursor: pointer;
-  transition: transform 0.16s ease, background 0.16s ease;
-}
-
-.gender-pill:hover {
-  transform: translateY(-1px);
-  border-color: #0284c7;
-}
-
-.gender-pill.selected {
-  background: linear-gradient(135deg, #1d4ed8, #0284c7);
-  color: #ffffff;
-  border-color: transparent;
-  box-shadow: 0 6px 14px rgba(2, 132, 199, 0.25);
-}
-
 .wardrobe-gender-tabs {
   display: flex;
   gap: 10px;

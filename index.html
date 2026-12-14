@@ -10,160 +10,174 @@
   <!-- 3D WebGL Canvas -->
   <div id="canvas-container"></div>
 
-  <!-- Minimalist Artistic SXU Winter Campus Landing Screen with Flowing Wind Lines -->
+  <!-- Minimalist cinematic SXU winter landing screen -->
   <div id="title-screen" class="landing-screen">
     <svg class="campus-art-bg" viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
       <defs>
         <linearGradient id="skyGrad" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stop-color="#0b172e" />
-          <stop offset="48%" stop-color="#1e3c6e" />
-          <stop offset="82%" stop-color="#76a1d4" />
-          <stop offset="100%" stop-color="#dcebfb" />
+          <stop offset="0%" stop-color="#07101f" />
+          <stop offset="30%" stop-color="#0e203b" />
+          <stop offset="55%" stop-color="#1e3b60" />
+          <stop offset="74%" stop-color="#4d739b" />
+          <stop offset="90%" stop-color="#9fbcd6" />
+          <stop offset="100%" stop-color="#d9e6f2" />
         </linearGradient>
-        <linearGradient id="auroraLine" x1="0" y1="0" x2="1" y2="0">
-          <stop offset="0%" stop-color="#38bdf8" stop-opacity="0" />
-          <stop offset="35%" stop-color="#7dd3fc" stop-opacity="0.75" />
-          <stop offset="70%" stop-color="#fef08a" stop-opacity="0.65" />
-          <stop offset="100%" stop-color="#ffffff" stop-opacity="0" />
+        <linearGradient id="frostLine" x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0%" stop-color="#e6f1fb" stop-opacity="0" />
+          <stop offset="50%" stop-color="#e6f1fb" stop-opacity="0.9" />
+          <stop offset="100%" stop-color="#e6f1fb" stop-opacity="0" />
         </linearGradient>
-        <radialGradient id="lampGlow" cx="50%" cy="50%" r="50%">
-          <stop offset="0%" stop-color="#fef08a" stop-opacity="0.78" />
-          <stop offset="100%" stop-color="#fef08a" stop-opacity="0" />
-        </radialGradient>
         <radialGradient id="moonGlow" cx="50%" cy="50%" r="50%">
-          <stop offset="0%" stop-color="#fffbeb" stop-opacity="0.92" />
-          <stop offset="45%" stop-color="#bae6fd" stop-opacity="0.3" />
-          <stop offset="100%" stop-color="#bae6fd" stop-opacity="0" />
+          <stop offset="0%" stop-color="#eef6ff" stop-opacity="0.55" />
+          <stop offset="45%" stop-color="#cfe2f5" stop-opacity="0.16" />
+          <stop offset="100%" stop-color="#cfe2f5" stop-opacity="0" />
         </radialGradient>
+        <radialGradient id="lampGlow" cx="50%" cy="50%" r="50%">
+          <stop offset="0%" stop-color="#f6e7c1" stop-opacity="0.5" />
+          <stop offset="100%" stop-color="#f6e7c1" stop-opacity="0" />
+        </radialGradient>
+        <linearGradient id="horizonMist" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#cfe0f0" stop-opacity="0" />
+          <stop offset="100%" stop-color="#cfe0f0" stop-opacity="0.34" />
+        </linearGradient>
+        <linearGradient id="groundFade" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#8aa6c3" />
+          <stop offset="45%" stop-color="#4b6a8c" />
+          <stop offset="100%" stop-color="#233a58" />
+        </linearGradient>
       </defs>
 
       <rect width="1440" height="900" fill="url(#skyGrad)" />
+      <circle cx="1090" cy="250" r="190" fill="url(#moonGlow)" />
+      <circle cx="1090" cy="250" r="22" fill="#eef6ff" opacity="0.8" />
 
-      <!-- Animated Flowing Aurora & Winter Wind Silk Lines -->
-      <path class="wind-flow-path path-1" d="M-80 240 C 280 120, 620 340, 1020 190 S 1360 110, 1520 220" fill="none" stroke="url(#auroraLine)" stroke-width="3" />
-      <path class="wind-flow-path path-2" d="M-60 350 C 340 240, 710 430, 1120 290 S 1390 240, 1520 330" fill="none" stroke="url(#auroraLine)" stroke-width="2" />
-      <path class="wind-flow-path path-3" d="M120 150 C 480 60, 860 220, 1340 120" fill="none" stroke="url(#auroraLine)" stroke-width="1.6" />
+      <!-- Faint frost wind silk -->
+      <path class="wind-flow-path path-1" d="M-80 330 C 280 250, 620 410, 1020 300 S 1360 250, 1520 310" fill="none" stroke="url(#frostLine)" stroke-width="1.3" opacity="0.4" />
+      <path class="wind-flow-path path-2" d="M-60 420 C 340 350, 710 480, 1120 390 S 1390 350, 1520 410" fill="none" stroke="url(#frostLine)" stroke-width="1" opacity="0.3" />
+      <path class="wind-flow-path path-3" d="M120 270 C 480 210, 860 320, 1340 240" fill="none" stroke="url(#frostLine)" stroke-width="0.9" opacity="0.24" />
 
-      <circle cx="1140" cy="170" r="95" fill="url(#moonGlow)" />
-      <circle cx="1140" cy="170" r="32" fill="#fffbeb" opacity="0.92" />
+      <!-- Distant snow mountains -->
+      <path d="M0 640 Q240 520 520 600 T1040 560 T1440 590 L1440 900 L0 900 Z" fill="#172a45" opacity="0.55" />
+      <path d="M0 690 Q320 600 700 660 T1440 640 L1440 900 L0 900 Z" fill="#6c8fb4" opacity="0.38" />
+      <rect x="0" y="560" width="1440" height="200" fill="url(#horizonMist)" />
 
-      <!-- Rolling Curved Snow Mountains -->
-      <path d="M0 625 Q320 510 720 595 T1440 555 L1440 900 L0 900 Z" fill="#bfd5ee" opacity="0.72" />
+      <!-- Far-edge snow pines -->
+      <g fill="#122238" opacity="0.62">
+        <path d="M120 700 L150 610 L180 700 Z M130 670 L150 590 L170 670 Z" />
+        <path d="M200 705 L226 630 L252 705 Z" />
+        <path d="M1230 705 L1262 612 L1294 705 Z M1240 672 L1262 592 L1284 672 Z" />
+        <path d="M1305 708 L1330 636 L1355 708 Z" />
+      </g>
 
-      <!-- Curved Dome Campus Library & Clock Tower Silhouette -->
-      <g transform="translate(880, 320)">
-        <path d="M30 140 Q150 118 270 140 L270 300 L30 300 Z" fill="#2c3e5a" />
-        <rect x="115" y="54" width="70" height="246" rx="12" fill="#364c6e" />
-        <!-- Classical Dome Cupola instead of sharp box -->
-        <path d="M112 58 Q150 -4 188 58 Z" fill="#991b1b" />
-        <path d="M110 58 Q150 48 190 58" fill="none" stroke="#f8fafc" stroke-width="7" stroke-linecap="round" />
-        <circle cx="150" cy="92" r="16" fill="#fef9c3" />
-        <path d="M150 92 L150 82 M150 92 L158 92" stroke="#1e293b" stroke-width="2.5" stroke-linecap="round" />
-        <!-- Arched Cathedral Windows -->
-        <g fill="#fde68a" opacity="0.86">
-          <rect x="56" y="165" width="22" height="36" rx="11" />
-          <rect x="92" y="165" width="22" height="36" rx="11" />
-          <rect x="186" y="165" width="22" height="36" rx="11" />
-          <rect x="222" y="165" width="22" height="36" rx="11" />
+      <!-- Right mid-ground: library & clock tower silhouette -->
+      <g transform="translate(980, 440)">
+        <path d="M0 210 Q110 190 220 210 L220 330 L0 330 Z" fill="#1b2e49" />
+        <rect x="84" y="86" width="52" height="244" rx="4" fill="#243b5c" />
+        <path d="M80 90 Q110 40 140 90 Z" fill="#2a4468" />
+        <circle cx="110" cy="124" r="12" fill="#f6e7c1" opacity="0.5" />
+        <g fill="#f6e7c1" opacity="0.52">
+          <rect x="22" y="236" width="14" height="28" rx="7" />
+          <rect x="52" y="236" width="14" height="28" rx="7" />
+          <rect x="154" y="236" width="14" height="28" rx="7" />
+          <rect x="184" y="236" width="14" height="28" rx="7" />
         </g>
       </g>
 
-      <!-- Sweeping Curved-Eave SXU Campus Archway -->
-      <g transform="translate(205, 415)">
-        <rect x="82" y="48" width="38" height="182" rx="12" fill="#f1f5f9" />
-        <rect x="240" y="48" width="38" height="182" rx="12" fill="#f1f5f9" />
-        <!-- Sweeping upturned Bezier Arch Beam -->
-        <path d="M46 32 Q180 62 314 32 Q296 58 180 64 Q64 58 46 32 Z" fill="#cbd5e1" />
-        <path d="M42 27 Q180 56 318 27" fill="none" stroke="#ffffff" stroke-width="9" stroke-linecap="round" />
-        <rect x="130" y="42" width="100" height="24" rx="12" fill="#991b1b" />
-        <text x="180" y="58" fill="#fef08a" font-size="13" font-weight="800" text-anchor="middle" letter-spacing="3">山西大学</text>
+      <!-- Central 山西大学 archway (牌坊) -->
+      <g transform="translate(720, 470)">
+        <!-- snow base -->
+        <ellipse cx="0" cy="208" rx="190" ry="14" fill="#c7d8ea" opacity="0.55" />
+        <!-- columns -->
+        <rect x="-122" y="46" width="30" height="162" fill="#cdd9e6" />
+        <rect x="92" y="46" width="30" height="162" fill="#cdd9e6" />
+        <rect x="-18" y="50" width="36" height="158" fill="#bccadb" />
+        <rect x="-128" y="196" width="42" height="12" fill="#aebfd2" />
+        <rect x="86" y="196" width="42" height="12" fill="#aebfd2" />
+        <!-- lower eave -->
+        <path d="M-166 56 Q0 78 166 56 Q150 74 0 84 Q-150 74 -166 56 Z" fill="#aebfd2" />
+        <path d="M-170 52 Q0 74 170 52" fill="none" stroke="#f4f9ff" stroke-width="5" stroke-linecap="round" />
+        <!-- plaque -->
+        <rect x="-62" y="2" width="124" height="38" rx="2" fill="#5b232a" />
+        <rect x="-62" y="2" width="124" height="38" rx="2" fill="none" stroke="#e8d7b8" stroke-width="0.8" opacity="0.6" />
+        <text x="0" y="28" fill="#f3e6d0" font-size="19" font-family="Songti SC, STSong, serif" text-anchor="middle" letter-spacing="5">山西大学</text>
+        <!-- upper eave -->
+        <path d="M-110 2 Q0 -24 110 2 Q96 14 0 8 Q-96 14 -110 2 Z" fill="#b6c6d8" />
+        <path d="M-114 -2 Q0 -28 114 -2" fill="none" stroke="#f4f9ff" stroke-width="4.5" stroke-linecap="round" />
+        <path d="M-18 -20 Q0 -36 18 -20 Z" fill="#c5d3e2" />
       </g>
 
-      <!-- Sinuous S-Curve Snowy Campus Path -->
-      <path d="M0 645 Q460 585 920 640 T1440 620 L1440 900 L0 900 Z" fill="#eef6ff" />
-      <path d="M620 632 C 740 700, 490 790, 560 900 L850 900 C 760 785, 860 695, 730 636 Z" fill="#cbd5e1" opacity="0.5" />
+      <!-- Foreground snow field & path -->
+      <path d="M0 720 Q420 665 820 705 T1440 690 L1440 900 L0 900 Z" fill="url(#groundFade)" />
+      <path d="M640 690 C 760 752, 560 820, 620 900 L860 900 C 800 822, 900 752, 790 692 Z" fill="#9db6cf" opacity="0.28" />
 
-      <!-- Swan-Neck Curved Streetlamp -->
-      <g transform="translate(615, 465)">
-        <path d="M20 210 L20 65 Q20 18 56 26" fill="none" stroke="#334155" stroke-width="5.5" stroke-linecap="round" />
-        <circle cx="58" cy="32" r="56" fill="url(#lampGlow)" />
-        <circle cx="58" cy="32" r="10" fill="#fef9c3" />
+      <!-- Slender streetlamp -->
+      <g transform="translate(470, 590)">
+        <path d="M0 140 L0 22 Q0 -6 26 -2" fill="none" stroke="#1a2c46" stroke-width="3" stroke-linecap="round" />
+        <circle cx="28" cy="0" r="44" fill="url(#lampGlow)" />
+        <circle cx="28" cy="0" r="4.5" fill="#f6e7c1" opacity="0.9" />
       </g>
     </svg>
 
     <div class="landing-snow" aria-hidden="true"></div>
 
-    <div class="landing-center">
-      <div class="campus-crest">❄️ SHANXI UNIVERSITY · WINTER FLOW</div>
-      <h1 class="landing-title">山大 · 冬日的一天</h1>
-      <p class="landing-poetic">风雪化作流线，钟声掠过林荫，开启属于你的校园清晨</p>
+    <!-- University crest outline -->
+    <div class="landing-crest-mark" aria-hidden="true">
+      <svg width="40" height="40" viewBox="0 0 40 40" fill="none" stroke="#e6f1fb" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="20" cy="20" r="18" />
+        <circle cx="20" cy="20" r="14.2" opacity="0.55" />
+        <path d="M11 27 L11 18 Q20 11.5 29 18 L29 27" />
+        <path d="M8.5 18.5 Q20 9 31.5 18.5" />
+        <path d="M17 27 L17 21.5 Q20 19.5 23 21.5 L23 27" />
+        <path d="M9 27 L31 27" />
+        <text x="20" y="34.4" font-size="3.2" fill="#e6f1fb" stroke="none" text-anchor="middle" letter-spacing="0.8" font-family="Georgia, serif">1902</text>
+      </svg>
+    </div>
 
-      <div class="cat-dialog-stage">
-        <div class="campus-cat-wrap" title="摸摸山大校园小猫~">
-          <svg class="campus-cat-svg" viewBox="0 0 220 220">
-            <ellipse cx="110" cy="194" rx="74" ry="16" fill="#dbeafe" />
-            <path class="cat-tail" d="M154 172 Q196 158 190 124 Q186 108 172 118 Q174 142 148 156" fill="#f59e0b" />
-            <ellipse cx="110" cy="152" rx="48" ry="42" fill="#fb923c" />
-            <ellipse cx="110" cy="158" rx="30" ry="30" fill="#ffffff" />
-            <ellipse cx="92" cy="188" rx="13" ry="9" fill="#ffffff" />
-            <ellipse cx="128" cy="188" rx="13" ry="9" fill="#ffffff" />
-            <g class="cat-head-group">
-              <polygon points="68,78 58,34 96,58" fill="#fb923c" />
-              <polygon points="71,72 64,43 90,59" fill="#fda4af" />
-              <polygon points="152,78 162,34 124,58" fill="#fb923c" />
-              <polygon points="149,72 156,43 130,59" fill="#fda4af" />
-              <ellipse cx="110" cy="92" rx="48" ry="41" fill="#fb923c" />
-              <path d="M110 54 L110 68 M98 56 L101 67 M122 56 L119 67" stroke="#c2410c" stroke-width="4" stroke-linecap="round" />
-              <ellipse cx="110" cy="105" rx="32" ry="22" fill="#ffffff" />
-              <g class="cat-eyes">
-                <circle cx="89" cy="89" r="8.5" fill="#1e293b" />
-                <circle cx="86" cy="86" r="3" fill="#ffffff" />
-                <circle cx="131" cy="89" r="8.5" fill="#1e293b" />
-                <circle cx="128" cy="86" r="3" fill="#ffffff" />
-              </g>
-              <ellipse cx="74" cy="101" rx="8" ry="4.5" fill="#fda4af" opacity="0.75" />
-              <ellipse cx="146" cy="101" rx="8" ry="4.5" fill="#fda4af" opacity="0.75" />
-              <polygon points="106,99 114,99 110,104" fill="#fb7185" />
-              <path d="M101 108 Q106 114 110 107 Q114 114 119 108" fill="none" stroke="#475569" stroke-width="2.4" stroke-linecap="round" />
-              <path d="M52 96 L74 99 M50 105 L73 105 M168 96 L146 99 M170 105 L147 105" stroke="#94a3b8" stroke-width="1.8" stroke-linecap="round" />
-            </g>
-            <path d="M72 122 Q110 138 148 122 Q152 134 144 139 Q110 151 76 139 Z" fill="#b91c1c" />
-            <path d="M124 134 L136 168 L120 170 L114 137 Z" fill="#dc2626" />
+    <div class="landing-shell">
+      <div class="landing-header">
+        <div class="campus-crest">
+          <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="0.9" stroke-linecap="round" aria-hidden="true">
+            <path d="M7 1 V13 M1.8 4 L12.2 10 M12.2 4 L1.8 10" />
+            <path d="M5.6 2.2 L7 3.4 L8.4 2.2 M5.6 11.8 L7 10.6 L8.4 11.8" />
           </svg>
+          <span>SHANXI UNIVERSITY · WINTER FLOW</span>
         </div>
+        <h1 class="landing-title">山大·冬日的一天</h1>
+        <p class="landing-poetic">风雪化作流线，钟声掠过林荫，开启属于你的校园清晨</p>
+      </div>
 
-        <!-- Organic Cloud-Wave Bubble (No rigid square box!) -->
-        <div class="cat-speech-cloud">
-          <div class="cat-bubble-text" id="cat-bubble-msg">
-            喵~ 选择你想体验的<strong>山大人的一天</strong>吧！目前开放了超充实的 <strong>CS专业</strong> 哦~
-          </div>
-
-          <div class="gender-pill-row" id="landing-gender-row">
-            <button type="button" class="gender-pill selected" data-gender="male">👦 男大学生</button>
-            <button type="button" class="gender-pill" data-gender="female">👧 女大学生</button>
-          </div>
-
-          <div class="major-pill-row">
-            <button type="button" class="major-pill selected" data-major="cs">💻 CS专业</button>
-            <button type="button" class="major-pill locked-pill" data-major="lit">📖 文学院</button>
-            <button type="button" class="major-pill locked-pill" data-major="med">🩺 临床医学</button>
-          </div>
-
-          <button id="btn-become-cs" class="become-cs-btn">
-            <span>✨ Become CS人</span>
-          </button>
+      <div class="landing-footer">
+        <button id="btn-become-cs" class="become-cs-btn"><span>开启体验</span></button>
+        <div class="landing-role-bar">
+          <button type="button" id="btn-role-prev" class="role-arrow-btn" aria-label="切换体验角色">‹</button>
+          <span id="landing-role-label" class="landing-role-label">CS专业 · 男生角色</span>
+          <button type="button" id="btn-role-next" class="role-arrow-btn" aria-label="切换体验角色">›</button>
+          <span class="role-sep">·</span>
+          <button type="button" id="btn-spot-prev" class="role-arrow-btn" aria-label="切换降落地点">‹</button>
+          <span id="landing-spot-label" class="landing-role-label">降落：智能匹配</span>
+          <button type="button" id="btn-spot-next" class="role-arrow-btn" aria-label="切换降落地点">›</button>
+          <span class="role-sep">·</span>
+          <button type="button" id="btn-time-sync" class="role-time-btn" title="点击切换现实时间同步 / 07:00 早八模式">现实同步 <span id="landing-live-clock">07:00</span></button>
         </div>
       </div>
     </div>
   </div>
 
-  <!-- Cosmic Outer-Space to Dorm 07:00 Cinematic Transition Overlay -->
+  <!-- Cinematic Orbital Drop Overlay -->
   <div id="cosmic-overlay" class="cosmic-overlay hidden">
-    <div class="warp-streaks"></div>
+    <div class="cosmic-vignette" id="cosmic-vignette"></div>
+    <svg class="cosmic-reticle" id="cosmic-reticle" viewBox="0 0 220 220" aria-hidden="true" fill="none" stroke="#bae6fd" stroke-width="1">
+      <circle class="reticle-ring" cx="110" cy="110" r="96" stroke-dasharray="3 7" />
+      <circle cx="110" cy="110" r="62" opacity="0.5" />
+      <path d="M110 6 V30 M110 190 V214 M6 110 H30 M190 110 H214" stroke="#f8fbff" />
+      <path d="M20 44 V20 H44 M176 20 H200 V44 M200 176 V200 H176 M44 200 H20 V176" stroke="#f8fbff" />
+      <circle cx="110" cy="110" r="2.4" fill="#f8fbff" stroke="none" />
+    </svg>
     <div class="cosmic-caption-box">
-      <div class="cosmic-sub" id="cosmic-sub">🪐 正在从外太空锁定地球 · 山西大学 1号公寓</div>
-      <div class="cosmic-time" id="cosmic-time">07:00 AM</div>
-      <div class="cosmic-title" id="cosmic-title">开启 CS人 的一天</div>
+      <div class="cosmic-telemetry" id="cosmic-telemetry">37.80°N · 112.59°E · ALT 420 KM · ORBIT LOCK</div>
+      <div class="cosmic-time" id="cosmic-time">07:00</div>
+      <div class="cosmic-sub" id="cosmic-sub">正在锁定山西大学</div>
+      <div class="cosmic-progress-track"><div class="cosmic-progress-bar" id="cosmic-progress-bar"></div></div>
     </div>
     <div id="cosmic-flash" class="cosmic-flash"></div>
   </div>

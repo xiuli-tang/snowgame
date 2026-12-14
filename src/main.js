@@ -85,7 +85,16 @@ const state = {
   snowFlurryTimer: 0,
   nextRandomEventIn: 34,
 
-  gameMinutes: 420, // 07:00 AM!
+  syncRealTime: true,
+  selectedSpotKey: 'auto',
+  activeLandingSpot: null,
+  touchdownFxTimer: 0,
+  touchdownFired: false,
+  introZoneInit: false,
+  introSkyColor: null,
+  introFogColor: null,
+
+  gameMinutes: 420, // overwritten at landing (real clock or 07:00)
   timeMultiplier: 1.0,
   elapsed: 0,
   rollCallActive: false
@@ -129,7 +138,7 @@ const player = {
 
 // ==================== DOM ELEMENTS ====================
 const elTitleScreen = document.getElementById('title-screen');
-const elCatBubbleMsg = document.getElementById('cat-bubble-msg');
+const elLandingRoleLabel = document.getElementById('landing-role-label');
 const elCosmicOverlay = document.getElementById('cosmic-overlay');
 const elCosmicSub = document.getElementById('cosmic-sub');
 const elCosmicFlash = document.getElementById('cosmic-flash');
@@ -399,9 +408,11 @@ let activeWardrobeFilter = 'all';
 
 function syncGenderWardrobeUI() {
   const isFemale = state.playerGender === 'female';
-  document.querySelectorAll('.gender-pill[data-gender]').forEach((b) => {
-    b.classList.toggle('selected', b.dataset.gender === state.playerGender);
-  });
+  if (elLandingRoleLabel) {
+    elLandingRoleLabel.textContent = isFemale
+      ? 'CS专业 · 女生角色'
+      : 'CS专业 · 男生角色';
+  }
   document.querySelectorAll('.gender-wardrobe-btn[data-wgender]').forEach((b) => {
     b.classList.toggle('active', b.dataset.wgender === state.playerGender);
   });
@@ -462,17 +473,14 @@ function renderWardrobeItems() {
   });
 }
 
-document.querySelectorAll('.gender-pill[data-gender]').forEach((pill) => {
-  pill.addEventListener('click', () => {
+['btn-role-prev', 'btn-role-next'].forEach((id) => {
+  document.getElementById(id)?.addEventListener('click', () => {
     sound.ensure();
     sound.playClick();
-    setPlayerGender(pill.dataset.gender, { showThirdPerson: false, silent: true });
-    if (elCatBubbleMsg) {
-      elCatBubbleMsg.innerHTML =
-        state.playerGender === 'female'
-          ? '喵~ 已选择 <strong>女大学生主角</strong>！101寝室为你准备了专属的连衣裙、风衣、牛角扣大衣等 9 套四季女装衣橱哦~'
-          : '喵~ 已选择 <strong>男大学生主角</strong>！101寝室为你准备了专属的短袖衬衫、风衣、派克羽绒等 11 套四季男装衣橱哦~';
-    }
+    setPlayerGender(state.playerGender === 'male' ? 'female' : 'male', {
+      showThirdPerson: false,
+      silent: true
+    });
   });
 });
 
@@ -1117,7 +1125,12 @@ function mountScooter(scooterRec) {
   state.vehicleTurnBank = 0;
   state.prevPlayerYaw = player.yaw;
   scooterRec.collider.enabled = false;
-  player.pos.set(scooterRec.mesh.position.x, 0, scooterRec.mesh.position.z);
+  // Mount at the vehicle's actual surface height (important for bikes parked on an arch bridge).
+  player.pos.set(
+    scooterRec.mesh.position.x,
+    scooterRec.mesh.position.y - (scooterRec.meshY ?? 0.04),
+    scooterRec.mesh.position.z
+  );
 
   // Switch automatically to 3rd-person view so the player sees the character's dedicated riding posture & banking!
   state.thirdPerson = true;
@@ -1144,6 +1157,38 @@ function mountScooter(scooterRec) {
   showToast(`${vIcon} 已骑上【${vName}】！${hint}，按 [F] 随时停车~`, 'success');
 }
 
+function isVehicleParkingFree(px, pz, py, sc) {
+  const halfLen = ((sc.hitBox?.[0] || 1.4) * (sc.scale || 1)) / 2;
+  const halfWid = ((sc.hitBox?.[2] || 0.68) * (sc.scale || 1)) / 2;
+  const rotY = sc.mesh.rotation.y;
+  const cosV = Math.abs(Math.cos(rotY));
+  const sinV = Math.abs(Math.sin(rotY));
+  const halfX = halfLen * cosV + halfWid * sinV;
+  const halfZ = halfLen * sinV + halfWid * cosV;
+  const clearance = player.radius + 0.08;
+  // Never park where the player's capsule overlaps the vehicle's collider (that used to lock movement).
+  if (
+    Math.abs(player.pos.x - px) < halfX + clearance &&
+    Math.abs(player.pos.z - pz) < halfZ + clearance
+  ) {
+    return false;
+  }
+  // Keep the vehicle on the same floor/surface (no floating off the arch bridges/steps).
+  const floorY = world.resolveFloorY(px, pz, py);
+  if (!Number.isFinite(floorY) || Math.abs(floorY - py) > 0.35) return false;
+  for (const c of world.colliders) {
+    if (!c.enabled) continue;
+    if (
+      px - halfX < c.maxX && px + halfX > c.minX &&
+      pz - halfZ < c.maxZ && pz + halfZ > c.minZ &&
+      py < c.maxY && py + 1.15 > c.minY
+    ) {
+      return false;
+    }
+  }
+  return true;
+}
+
 function dismountScooter(silent = false) {
   const sc = state.ridingScooter;
   if (!sc) return;
@@ -1156,15 +1201,50 @@ function dismountScooter(silent = false) {
   playerAvatar.rotation.z = 0;
   playerAvatar.userData.playAnim?.(state.hasLuckinCup ? 'Phone' : 'Idle', 0.18, 1.0);
 
-  // Park vehicle neatly beside player so player doesn't get stuck inside its collider
-  const parkX = player.pos.x + Math.cos(player.yaw) * 0.88;
-  const parkZ = player.pos.z - Math.sin(player.yaw) * 0.88;
-  sc.mesh.position.set(parkX, player.pos.y + (sc.meshY ?? 0.04), parkZ);
-  sc.collider.minX = parkX - 0.65;
-  sc.collider.maxX = parkX + 0.65;
-  sc.collider.minZ = parkZ - 0.35;
-  sc.collider.maxZ = parkZ + 0.35;
-  sc.collider.enabled = true;
+  // Park the vehicle to the side/behind in a collision-free spot instead of always
+  // dropping it 0.88 m to the right (which could intersect walls or trap the player).
+  const rightX = Math.cos(player.yaw);
+  const rightZ = -Math.sin(player.yaw);
+  const fwdX = -Math.sin(player.yaw);
+  const fwdZ = -Math.cos(player.yaw);
+  let parkX = player.pos.x + rightX * 1.25;
+  let parkZ = player.pos.z + rightZ * 1.25;
+  let parkSafe = false;
+  const distances = [1.25, 1.6];
+  outer: for (const d of distances) {
+    const spots = [
+      [player.pos.x + rightX * d, player.pos.z + rightZ * d],
+      [player.pos.x - rightX * d, player.pos.z - rightZ * d],
+      [player.pos.x - fwdX * d, player.pos.z - fwdZ * d],
+      [player.pos.x + fwdX * d, player.pos.z + fwdZ * d]
+    ];
+    for (const [sx, sz] of spots) {
+      if (isVehicleParkingFree(sx, sz, player.pos.y, sc)) {
+        parkX = sx;
+        parkZ = sz;
+        parkSafe = true;
+        break outer;
+      }
+    }
+  }
+  const parkFloorY = world.resolveFloorY(parkX, parkZ, player.pos.y);
+  const vehicleBaseY = Number.isFinite(parkFloorY) ? parkFloorY : player.pos.y;
+  sc.mesh.position.set(parkX, vehicleBaseY + (sc.meshY ?? 0.04), parkZ);
+  const halfLen = ((sc.hitBox?.[0] || 1.4) * (sc.scale || 1)) / 2;
+  const halfWid = ((sc.hitBox?.[2] || 0.68) * (sc.scale || 1)) / 2;
+  const cosV = Math.abs(Math.cos(sc.mesh.rotation.y));
+  const sinV = Math.abs(Math.sin(sc.mesh.rotation.y));
+  const ex = halfLen * cosV + halfWid * sinV;
+  const ez = halfLen * sinV + halfWid * cosV;
+  sc.collider.minX = parkX - ex;
+  sc.collider.maxX = parkX + ex;
+  sc.collider.minZ = parkZ - ez;
+  sc.collider.maxZ = parkZ + ez;
+  // Match the collider's vertical band to the surface it is parked on (bridge/elevated path).
+  sc.collider.minY = vehicleBaseY;
+  sc.collider.maxY = vehicleBaseY + (sc.hitBox?.[1] || 1.2) * (sc.scale || 1);
+  // If every side is blocked, keep the collider off rather than trapping the player.
+  sc.collider.enabled = parkSafe;
   elBtnDismountScooter?.classList.add('hidden');
   if (!silent) {
     sound.playLock();
@@ -1300,103 +1380,337 @@ function triggerRandomCampusEvent() {
   fn();
 }
 
-// ==================== LANDING SCREEN & COSMIC DIVE ====================
-document.querySelector('.campus-cat-wrap').addEventListener('click', () => {
+// ==================== LANDING SCREEN, SPOT SELECTION & CINEMATIC ORBITAL DROP ====================
+const LANDING_SPOTS = [
+  { key: 'auto', name: '智能匹配' },
+  { key: 'dorm', name: '1号公寓 101寝室', pos: new THREE.Vector3(-32.5, 0.0, 98.8), yaw: 0.05, pitch: -0.08, isIndoor: true },
+  { key: 'library', name: '山西大学图书馆广场', pos: new THREE.Vector3(132.5, 0.0, -126.0), yaw: -Math.PI / 2, pitch: -0.04, isIndoor: false },
+  { key: 'playground', name: '综合运动操场', pos: new THREE.Vector3(98.5, 0.0, 24.5), yaw: -0.25, pitch: -0.04, isIndoor: false },
+  { key: 'bridge', name: '听雪拱桥', pos: new THREE.Vector3(38.0, 1.46, -19.0), yaw: 0.0, pitch: -0.04, isIndoor: false },
+  { key: 'canteen', name: '至单餐厅门前', pos: new THREE.Vector3(-3.2, 0.0, -2.0), yaw: Math.PI / 2, pitch: -0.04, isIndoor: false },
+  { key: 'science', name: '理科楼前广场', pos: new THREE.Vector3(133.5, 0.0, -44.0), yaw: -Math.PI / 2, pitch: -0.04, isIndoor: false },
+  { key: 'random', name: '随机地点' }
+];
+
+function resolveLandingSpot(key, mins) {
+  const concrete = LANDING_SPOTS.filter((s) => s.pos);
+  if (key === 'random') return concrete[Math.floor(Math.random() * concrete.length)];
+  if (key === 'auto') {
+    let k = 'dorm';
+    if (mins >= 510 && mins < 705) k = 'science';
+    else if (mins >= 705 && mins < 810) k = 'canteen';
+    else if (mins >= 810 && mins < 990) k = 'library';
+    else if (mins >= 990 && mins < 1140) k = 'playground';
+    else if (mins >= 1140 && mins < 1320) k = 'bridge';
+    return concrete.find((s) => s.key === k);
+  }
+  return concrete.find((s) => s.key === key) || concrete[0];
+}
+
+function formatClockHM(mins) {
+  const m = Math.floor(mins) % 1440;
+  return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+}
+function realNowMinutes() {
+  const d = new Date();
+  return d.getHours() * 60 + d.getMinutes();
+}
+
+const elLandingSpotLabel = document.getElementById('landing-spot-label');
+const elTimeSyncBtn = document.getElementById('btn-time-sync');
+const elCosmicTime = document.getElementById('cosmic-time');
+const elCosmicTelemetry = document.getElementById('cosmic-telemetry');
+const elCosmicProgress = document.getElementById('cosmic-progress-bar');
+const elCosmicReticle = document.getElementById('cosmic-reticle');
+const elCosmicVignette = document.getElementById('cosmic-vignette');
+
+function refreshLandingControls() {
+  const spot = LANDING_SPOTS.find((s) => s.key === state.selectedSpotKey) || LANDING_SPOTS[0];
+  if (elLandingSpotLabel) elLandingSpotLabel.textContent = `降落：${spot.name}`;
+  if (elTimeSyncBtn) {
+    elTimeSyncBtn.innerHTML = state.syncRealTime
+      ? `现实同步 <span id="landing-live-clock">${formatClockHM(realNowMinutes())}</span>`
+      : '早八模式 <span id="landing-live-clock">07:00</span>';
+  }
+}
+function cycleSpot(dir) {
+  const idx = LANDING_SPOTS.findIndex((s) => s.key === state.selectedSpotKey);
+  state.selectedSpotKey = LANDING_SPOTS[(idx + dir + LANDING_SPOTS.length) % LANDING_SPOTS.length].key;
   sound.ensure();
   sound.playClick();
-  elCatBubbleMsg.innerHTML =
-    '喵呜~ 呼噜呼噜~ 全天早中晚 10 节专业课 + 图书馆 + 操场篮球/乒乓/羽毛球 + 柴犬柯基都在等你啦！';
+  refreshLandingControls();
+}
+document.getElementById('btn-spot-prev')?.addEventListener('click', () => cycleSpot(-1));
+document.getElementById('btn-spot-next')?.addEventListener('click', () => cycleSpot(1));
+elTimeSyncBtn?.addEventListener('click', () => {
+  state.syncRealTime = !state.syncRealTime;
+  sound.ensure();
+  sound.playClick();
+  refreshLandingControls();
 });
+refreshLandingControls();
+const landingClockTimer = setInterval(() => {
+  if (state.started || state.introPlaying) {
+    clearInterval(landingClockTimer);
+    return;
+  }
+  refreshLandingControls();
+}, 30000);
 
-document.querySelectorAll('.major-pill').forEach((pill) => {
-  pill.addEventListener('click', () => {
-    sound.ensure();
-    if (pill.dataset.major === 'cs') {
-      sound.playClick();
-      elCatBubbleMsg.innerHTML =
-        '喵~ 已选定 <strong>CS专业</strong>！早八C语言、Python、下午数据结构与离散数学、晚课Linux/Git全天开放~';
-    } else {
-      sound.playCardBeep(false);
-      const name = pill.textContent.trim();
-      elCatBubbleMsg.innerHTML = `喵呜~ <strong>${name}</strong> 的课表程序猿还在建设中，先体验高自由度的 <strong>CS专业</strong> 吧！`;
-    }
+// Touchdown aurora beam, shockwave rings & frost sparks (hidden when idle -> zero draw calls)
+const touchdownFx = new THREE.Group();
+touchdownFx.visible = false;
+const tdBeamMat = new THREE.MeshBasicMaterial({
+  color: 0x7dd3fc,
+  transparent: true,
+  opacity: 0,
+  side: THREE.DoubleSide,
+  depthWrite: false
+});
+const tdBeam = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 1.35, 36, 16, 1, true), tdBeamMat);
+tdBeam.position.y = 18;
+touchdownFx.add(tdBeam);
+const tdRings = [0, 1, 2].map((i) => {
+  const m = new THREE.Mesh(
+    new THREE.RingGeometry(0.9, 1.0, 48),
+    new THREE.MeshBasicMaterial({
+      color: i === 1 ? 0xffffff : 0xbae6fd,
+      transparent: true,
+      opacity: 0,
+      side: THREE.DoubleSide,
+      depthWrite: false
+    })
+  );
+  m.rotation.x = -Math.PI / 2;
+  m.position.y = 0.04 + i * 0.01;
+  touchdownFx.add(m);
+  return m;
+});
+const TD_SPARKS = 60;
+const tdSparkVel = new Float32Array(TD_SPARKS * 3);
+const tdSparkGeo = new THREE.BufferGeometry();
+tdSparkGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(TD_SPARKS * 3), 3));
+for (let i = 0; i < TD_SPARKS; i++) {
+  const a = Math.random() * Math.PI * 2;
+  const sp = 1.5 + Math.random() * 3.6;
+  tdSparkVel[i * 3] = Math.cos(a) * sp;
+  tdSparkVel[i * 3 + 1] = 1.8 + Math.random() * 3.2;
+  tdSparkVel[i * 3 + 2] = Math.sin(a) * sp;
+}
+const tdSparkMat = new THREE.PointsMaterial({
+  color: 0xe0f2fe,
+  size: 0.16,
+  transparent: true,
+  opacity: 0,
+  depthWrite: false
+});
+const tdSparks = new THREE.Points(tdSparkGeo, tdSparkMat);
+tdSparks.frustumCulled = false;
+touchdownFx.add(tdSparks);
+scene.add(touchdownFx);
+
+function updateTouchdownFx(dt) {
+  if (state.touchdownFxTimer <= 0) return;
+  state.touchdownFxTimer -= dt;
+  const u = Math.max(0, 2.4 - state.touchdownFxTimer);
+  tdBeamMat.opacity = Math.max(0, 0.55 * (1 - u / 0.8));
+  tdRings.forEach((ring, i) => {
+    const q = Math.max(0, u - i * 0.25);
+    const s = 1 + q * 6.5;
+    ring.scale.set(s, s, 1);
+    ring.material.opacity = Math.max(0, 0.9 * (1 - q / 1.6));
   });
-});
+  const pos = tdSparkGeo.attributes.position.array;
+  for (let i = 0; i < TD_SPARKS; i++) {
+    pos[i * 3] = tdSparkVel[i * 3] * u;
+    pos[i * 3 + 1] = 0.1 + tdSparkVel[i * 3 + 1] * u - 2.2 * u * u;
+    pos[i * 3 + 2] = tdSparkVel[i * 3 + 2] * u;
+  }
+  tdSparkGeo.attributes.position.needsUpdate = true;
+  tdSparkMat.opacity = Math.max(0, 0.9 * (1 - u / 2.2));
+  if (state.touchdownFxTimer <= 0) {
+    touchdownFx.visible = false;
+    tdBeamMat.opacity = 0;
+  }
+}
 
-document.getElementById('btn-become-cs').addEventListener('click', () => {
+document.getElementById('btn-become-cs')?.addEventListener('click', () => {
   if (state.introPlaying || state.started) return;
   sound.ensure();
   sound.playCosmicDrop();
 
+  state.gameMinutes = state.syncRealTime ? realNowMinutes() : 420;
+  const spot = resolveLandingSpot(state.selectedSpotKey, state.gameMinutes);
+  state.activeLandingSpot = spot;
+  player.pos.copy(spot.pos);
+  player.yaw = spot.yaw;
+  player.pitch = spot.pitch;
+  player.avatarYaw = Math.atan2(-Math.sin(spot.yaw), -Math.cos(spot.yaw));
+  if (!spot.isIndoor) ensureDormExitUnlocked();
+
+  touchdownFx.position.set(spot.pos.x, spot.pos.y + 0.06, spot.pos.z);
+  touchdownFx.visible = true;
+  tdBeamMat.opacity = 0;
+  tdRings.forEach((r) => (r.material.opacity = 0));
+  tdSparkMat.opacity = 0;
+  state.touchdownFxTimer = 0;
+  state.introZoneInit = false;
+
+  updateDayNightLighting(state.gameMinutes, 0.016);
+  state.introSkyColor = scene.background.clone();
+  state.introFogColor = scene.fog.color.clone();
+
+  if (elCosmicTime) elCosmicTime.textContent = formatClockHM(state.gameMinutes);
+  elCosmicSub.textContent = `正在锁定山西大学 · ${spot.name}`;
+
   state.introPlaying = true;
   state.introTimer = 0;
   world.refs.spaceStage.stage.visible = true;
-  world.refs.portalGroup.visible = true;
+  world.refs.portalGroup.visible = false;
 
   elTitleScreen.classList.add('fade-out');
   elCosmicOverlay.classList.remove('hidden');
   setTimeout(() => elTitleScreen.classList.add('hidden'), 650);
 });
 
+const _introDir = new THREE.Vector3();
+const _introCam = new THREE.Vector3();
+const _introLook = new THREE.Vector3();
+const _spaceBg = new THREE.Color(0x030712);
+
 function updateCosmicIntro(dt) {
   state.introTimer += dt;
   const t = state.introTimer;
   const sp = world.refs.spaceStage;
+  const spot = state.activeLandingSpot;
+  const stageCenter = sp.stage.position;
+  const smooth = (p) => p * p * (3 - 2 * p);
+  const TOTAL = 4.5;
 
-  if (t < 1.85) {
-    const p = t / 1.85;
-    const ease = p * p * (3 - 2 * p);
-    scene.background.setHex(0x030712);
+  if (elCosmicProgress) elCosmicProgress.style.width = `${Math.min(100, (t / TOTAL) * 100)}%`;
+
+  if (t < 2.65) {
+    scene.background.copy(_spaceBg);
     scene.fog.density = 0;
+    sp.earthMesh.rotation.y += dt * 0.05;
+    sp.orbitRingA.rotation.z += dt * 0.35;
+    sp.orbitRingB.rotation.z -= dt * 0.22;
+    sp.beacon.scale.setScalar(1 + Math.sin(t * 9) * 0.18);
 
-    sp.earthMesh.rotation.y = -0.35 + p * 0.45;
-    sp.beacon.scale.setScalar(1 + Math.sin(t * 14) * 0.25);
+    let r;
+    let ang;
+    let fov;
+    if (t < 1.45) {
+      const p = t / 1.45;
+      const e = smooth(p);
+      r = THREE.MathUtils.lerp(64, 44, e);
+      ang = THREE.MathUtils.lerp(1.0, 0.3, e);
+      fov = THREE.MathUtils.lerp(56, 46, e);
+      sp.warpStreakMat.opacity = 0.12;
+      sp.cloudVeilMat.opacity = 0;
+      elCosmicTelemetry.textContent = `37.80°N · 112.59°E · ALT ${Math.round(THREE.MathUtils.lerp(420, 180, e))} KM · ORBIT LOCK`;
+      if (elCosmicVignette) elCosmicVignette.style.opacity = '0.35';
+    } else {
+      const p = (t - 1.45) / 1.2;
+      const e = p * p;
+      r = THREE.MathUtils.lerp(44, 26.2, e);
+      ang = THREE.MathUtils.lerp(0.3, 0, e);
+      fov = THREE.MathUtils.lerp(46, 92, e);
+      sp.warpStreakMat.opacity = THREE.MathUtils.lerp(0.12, 0.85, e);
+      sp.cloudVeilMat.opacity = 0.85 * smooth(THREE.MathUtils.clamp((p - 0.35) / 0.45, 0, 1));
+      elCosmicTelemetry.textContent = `ALT ${Math.round(THREE.MathUtils.lerp(180, 12, e))} KM · MACH ${(THREE.MathUtils.lerp(2.1, 6.4, e)).toFixed(1)} · RE-ENTRY`;
+      if (elCosmicVignette) elCosmicVignette.style.opacity = String(THREE.MathUtils.lerp(0.35, 1, e));
+    }
+    _introDir.copy(sp.beaconDir).applyAxisAngle(THREE.Object3D.DEFAULT_UP, ang);
+    _introCam.copy(stageCenter).addScaledVector(_introDir, r);
+    const shake = t > 1.45 ? 0.05 * ((t - 1.45) / 1.2) : 0;
+    _introCam.x += (Math.random() - 0.5) * shake;
+    _introCam.y += (Math.random() - 0.5) * shake;
+    camera.position.copy(_introCam);
+    _introLook.copy(stageCenter).addScaledVector(sp.beaconDir, 24);
+    camera.lookAt(_introLook);
+    camera.fov = fov;
+    camera.updateProjectionMatrix();
 
-    const camX = THREE.MathUtils.lerp(18, 6.8, ease);
-    const camY = THREE.MathUtils.lerp(1428, 1411.5, ease);
-    const camZ = THREE.MathUtils.lerp(66, 23.2, ease);
-    camera.position.set(camX, camY, camZ);
-    camera.lookAt(5.5, 1408, 16);
-
-    elCosmicSub.textContent = '🪐 正在从外太空锁定地球 · 东经 112° 北纬 38° 山西大学';
-  } else if (t < 3.55) {
-    const p = (t - 1.85) / 1.7;
-    const ease = 1 - Math.pow(1 - p, 3);
-
-    sp.stage.visible = false;
-    const skyCol = new THREE.Color(0x0f2547).lerp(new THREE.Color(0xd6e6f7), ease);
-    scene.background.copy(skyCol);
-    scene.fog.density = THREE.MathUtils.lerp(0.001, 0.0042, ease);
-
-    const camX = THREE.MathUtils.lerp(42, player.pos.x, ease);
-    const camY = THREE.MathUtils.lerp(145, player.eyeHeight + 0.6, ease);
-    const camZ = THREE.MathUtils.lerp(18, player.pos.z, ease);
-    camera.position.set(camX, camY, camZ);
-    camera.lookAt(-33.6, THREE.MathUtils.lerp(6, 1.1, ease), 94.6);
-
-    elCosmicSub.textContent = '🌠 穿越冬日云层 · 降落山大 1号学生公寓 101室...';
-    if (t > 3.25) elCosmicFlash.style.opacity = '0.92';
-  } else {
-    elCosmicFlash.style.opacity = '0';
-    sp.stage.visible = false;
-    scene.background.setHex(0xd6e6f7);
-    scene.fog.density = 0.0042;
-
-    camera.position.set(player.pos.x, player.eyeHeight, player.pos.z);
-    camera.rotation.set(player.pitch, player.yaw, 0, 'YXZ');
-
-    if (t >= 4.0) {
-      state.introPlaying = false;
-      state.started = true;
-      state.portalFadeTimer = 3.2;
+    elCosmicFlash.style.opacity = t > 2.55 ? '0.95' : '0';
+  } else if (t < 3.85) {
+    if (!state.introZoneInit) {
+      state.introZoneInit = true;
+      sp.stage.visible = false;
+      sp.warpStreakMat.opacity = 0.12;
+      sp.cloudVeilMat.opacity = 0;
       world.updateZoneVisibility(player.pos);
       if (renderer.shadowMap.enabled) renderer.shadowMap.needsUpdate = true;
+    }
+    const p = (t - 2.65) / 1.2;
+    const e = 1 - Math.pow(1 - p, 3);
+    scene.background.copy(_spaceBg).lerp(state.introSkyColor, THREE.MathUtils.clamp(p * 2.2, 0, 1));
+    scene.fog.color.copy(state.introFogColor);
+    scene.fog.density = THREE.MathUtils.lerp(0.001, 0.0042, e);
+
+    const eyeY = spot.pos.y + player.eyeHeight;
+    camera.position.set(
+      THREE.MathUtils.lerp(spot.pos.x + 28, spot.pos.x, e),
+      THREE.MathUtils.lerp(spot.pos.y + 115, eyeY, e),
+      THREE.MathUtils.lerp(spot.pos.z + 32, spot.pos.z, e)
+    );
+    const fwdX = -Math.sin(spot.yaw) * Math.cos(spot.pitch);
+    const fwdY = Math.sin(spot.pitch);
+    const fwdZ = -Math.cos(spot.yaw) * Math.cos(spot.pitch);
+    _introLook.set(
+      THREE.MathUtils.lerp(spot.pos.x, spot.pos.x + fwdX, e),
+      THREE.MathUtils.lerp(spot.pos.y + 1, eyeY + fwdY, e),
+      THREE.MathUtils.lerp(spot.pos.z, spot.pos.z + fwdZ, e)
+    );
+    camera.lookAt(_introLook);
+    camera.fov = THREE.MathUtils.lerp(92, 68, e);
+    camera.updateProjectionMatrix();
+
+    tdBeamMat.opacity = 0.55 * smooth(THREE.MathUtils.clamp(p * 1.6, 0, 1));
+    elCosmicTelemetry.textContent = `ALT ${Math.max(0, 12 - 12 * e).toFixed(1)} KM · TOUCHDOWN LOCK`;
+    elCosmicSub.textContent = `锁定降落点 · ${spot.name}`;
+    if (elCosmicReticle) {
+      elCosmicReticle.style.opacity = String(0.85 * (1 - p));
+      elCosmicReticle.style.transform = `scale(${1 + p * 1.6})`;
+    }
+    if (elCosmicVignette) elCosmicVignette.style.opacity = String(1 - p);
+    if (t < 2.95) elCosmicFlash.style.opacity = '0.95';
+    else if (t > 3.72) elCosmicFlash.style.opacity = '0.9';
+    else elCosmicFlash.style.opacity = '0';
+  } else {
+    const q = THREE.MathUtils.clamp((t - 3.85) / 0.65, 0, 1);
+    if (!state.touchdownFired) {
+      state.touchdownFired = true;
+      state.touchdownFxTimer = 2.4;
+    }
+    scene.background.copy(state.introSkyColor);
+    scene.fog.color.copy(state.introFogColor);
+    scene.fog.density = 0.0042;
+    camera.fov = 68;
+    camera.updateProjectionMatrix();
+    if (elCosmicReticle) elCosmicReticle.style.opacity = '0';
+    if (elCosmicVignette) elCosmicVignette.style.opacity = '0';
+    elCosmicFlash.style.opacity = q < 0.2 ? '0.6' : '0';
+    elCosmicTelemetry.textContent = 'TOUCHDOWN CONFIRMED';
+
+    const bob = -0.16 * Math.pow(1 - q, 2);
+    camera.position.set(player.pos.x, player.pos.y + player.eyeHeight + bob, player.pos.z);
+    camera.rotation.set(player.pitch, player.yaw, 0, 'YXZ');
+
+    if (t >= TOTAL) {
+      state.introPlaying = false;
+      state.started = true;
+      state.touchdownFired = false;
+      elCosmicFlash.style.opacity = '0';
+      if (elCosmicReticle) elCosmicReticle.style.transform = '';
       elCosmicOverlay.classList.add('hidden');
       elHud.classList.remove('hidden');
+      world.updateZoneVisibility(player.pos);
+      if (renderer.shadowMap.enabled) renderer.shadowMap.needsUpdate = true;
       updateQuestUI();
       updateCardHUD();
       showToast(
-        '🌅 欢迎来到高自由度山大校园！寝室衣柜可换夏/秋/冬装，沿理科楼往前就是四层主图书馆（刷脸进门·1F瑞幸·电梯·打印）~',
+        `✨ 已于 ${formatClockHM(state.gameMinutes)} 降落至【${spot.name}】！寝室衣柜可换夏/秋/冬装，沿理科楼往前就是四层主图书馆~`,
         'info'
       );
       setTimeout(() => {
@@ -2010,6 +2324,19 @@ function triggerInteraction(target) {
     case 'classroomDoor': {
       const door = target.doorData;
       if (!door) break;
+      // Refuse to close a door on top of the player, otherwise the re-enabled collider can trap them.
+      if (door.isOpen && door.collider) {
+        const r = player.radius + 0.06;
+        const c = door.collider;
+        if (
+          player.pos.x + r > c.minX && player.pos.x - r < c.maxX &&
+          player.pos.z + r > c.minZ && player.pos.z - r < c.maxZ &&
+          player.pos.y + 1.65 > c.minY && player.pos.y + 0.15 < c.maxY
+        ) {
+          showToast('🚪 你正站在门框中间，先挪一步再关门吧~', 'warn');
+          break;
+        }
+      }
       door.isOpen = !door.isOpen;
       door.collider.enabled = !door.isOpen;
       sound.playDoorOpen();
@@ -2362,8 +2689,7 @@ function updateHoverInteractable() {
 }
 
 // ==================== MOVEMENT (NATURAL HUMAN STRIDE + RIDEABLE SCOOTER!) ====================
-function collidesAt(nx, ny, nz) {
-  const r = state.ridingScooter ? 0.44 : player.radius;
+function pointCollidesAt(nx, ny, nz, r) {
   for (const c of world.colliders) {
     if (!c.enabled) continue;
     if (ny + 1.65 < c.minY || ny + 0.15 > c.maxY) continue;
@@ -2374,6 +2700,120 @@ function collidesAt(nx, ny, nz) {
   return false;
 }
 
+function collidesAt(nx, ny, nz) {
+  const sc = state.ridingScooter;
+  if (!sc) return pointCollidesAt(nx, ny, nz, player.radius);
+
+  // Vehicles are much longer than they are wide: probe nose, centre and tail so the
+  // 3D body cannot poke through walls/railings while riding alongside them.
+  const scale = sc.scale || 1;
+  const halfLen = Math.max(0.3, ((sc.hitBox?.[0] || 1.4) * scale) * 0.5 - 0.24);
+  const radius = Math.max(0.28, (sc.hitBox?.[2] || 0.68) * scale * 0.5);
+  const fx = -Math.sin(player.yaw);
+  const fz = -Math.cos(player.yaw);
+  return (
+    pointCollidesAt(nx - fx * halfLen, ny, nz - fz * halfLen, radius) ||
+    pointCollidesAt(nx, ny, nz, radius) ||
+    pointCollidesAt(nx + fx * halfLen, ny, nz + fz * halfLen, radius)
+  );
+}
+
+// Segment-vs-AABB slab test; returns the nearest entry t in [0, 1] (Infinity if no hit).
+function segmentAabbHit(ox, oy, oz, dx, dy, dz, minX, maxX, minY, maxY, minZ, maxZ) {
+  let tMin = 0;
+  let tMax = 1;
+  const slabs = [
+    [ox, dx, minX, maxX],
+    [oy, dy, minY, maxY],
+    [oz, dz, minZ, maxZ]
+  ];
+  for (let i = 0; i < 3; i++) {
+    const o = slabs[i][0];
+    const d = slabs[i][1];
+    const lo = slabs[i][2];
+    const hi = slabs[i][3];
+    if (Math.abs(d) < 1e-8) {
+      if (o < lo || o > hi) return Infinity;
+      continue;
+    }
+    let t1 = (lo - o) / d;
+    let t2 = (hi - o) / d;
+    if (t1 > t2) {
+      const tmp = t1;
+      t1 = t2;
+      t2 = tmp;
+    }
+    if (t1 > tMin) tMin = t1;
+    if (t2 < tMax) tMax = t2;
+    if (tMin > tMax) return Infinity;
+  }
+  return tMin;
+}
+
+function resolveThirdPersonCamera(lookX, lookY, lookZ, desiredX, desiredY, desiredZ) {
+  const dx = desiredX - lookX;
+  const dy = desiredY - lookY;
+  const dz = desiredZ - lookZ;
+  const dist = Math.max(0.001, Math.hypot(dx, dy, dz));
+  const margin = 0.22;
+  let nearestT = Infinity;
+
+  for (const c of world.colliders) {
+    if (!c.enabled) continue;
+    // Only tall geometry (walls, doors, shelves, trunks, rails) should pull the camera in.
+    if (c.maxY < lookY - 0.2) continue;
+    const t = segmentAabbHit(
+      lookX, lookY, lookZ,
+      dx, dy, dz,
+      c.minX - margin, c.maxX + margin,
+      c.minY - margin, c.maxY + margin,
+      c.minZ - margin, c.maxZ + margin
+    );
+    if (t < nearestT) nearestT = t;
+  }
+
+  const safeDist = Number.isFinite(nearestT)
+    ? Math.max(0.3, nearestT * dist - 0.16)
+    : dist;
+  // Hide the avatar when the camera is forced inside it by a wall behind the player.
+  playerAvatar.visible = safeDist > 0.65;
+  let camX = lookX + (dx / dist) * safeDist;
+  let camY = lookY + (dy / dist) * safeDist;
+  let camZ = lookZ + (dz / dist) * safeDist;
+
+  // Never let the follow camera sink through a floor/slab or rise through an indoor ceiling.
+  const floorY = world.resolveFloorY(camX, camZ, player.pos.y);
+  if (Number.isFinite(floorY)) camY = Math.max(camY, floorY + 0.3);
+  const roofY = world.getIndoorRoofY(camX, camZ);
+  if (roofY > 0) {
+    const ceilingY = Math.min(roofY - 0.22, player.pos.y + 3.4);
+    camY = Math.min(camY, ceilingY);
+  }
+
+  camera.position.set(camX, camY, camZ);
+  camera.lookAt(lookX, lookY, lookZ);
+}
+
+function resolvePlayerPenetration() {
+  if (!collidesAt(player.pos.x, player.pos.y, player.pos.z)) return;
+  // Rotating a long vehicle in place (or an unlucky teleport) can leave the body
+  // intersecting geometry. Nudge out to the nearest collision-free spot instead of
+  // letting the mesh stay embedded in a wall and locking movement.
+  for (const dist of [0.08, 0.16, 0.24, 0.32, 0.46]) {
+    for (let a = 0; a < 8; a++) {
+      const ang = (a * Math.PI) / 4;
+      const nx = player.pos.x + Math.cos(ang) * dist;
+      const nz = player.pos.z + Math.sin(ang) * dist;
+      if (collidesAt(nx, player.pos.y, nz)) continue;
+      const floorY = world.resolveFloorY(nx, nz, player.pos.y);
+      if (Number.isFinite(floorY) && Math.abs(floorY - player.pos.y) > 0.5) continue;
+      player.pos.x = nx;
+      player.pos.z = nz;
+      return;
+    }
+  }
+}
+
 function updatePlayerMovement(dt) {
   if (state.isSeated) {
     const eyeY = player.pos.y + 1.26;
@@ -2381,6 +2821,8 @@ function updatePlayerMovement(dt) {
     camera.rotation.set(player.pitch, player.yaw, 0, 'YXZ');
     return;
   }
+
+  resolvePlayerPenetration();
 
   if (state.speedBuffTimer > 0) state.speedBuffTimer -= dt;
 
@@ -2418,13 +2860,21 @@ function updatePlayerMovement(dt) {
     const vx = (fx * moveForward + rx * moveRight) * speed * dt;
     const vz = (fz * moveForward + rz * moveRight) * speed * dt;
 
-    const tryX = player.pos.x + vx;
-    if (!collidesAt(tryX, player.pos.y, player.pos.z)) {
-      player.pos.x = tryX;
-    }
-    const tryZ = player.pos.z + vz;
-    if (!collidesAt(player.pos.x, player.pos.y, tryZ)) {
-      player.pos.z = tryZ;
+    // Sub-step the move: a 14.6 m/s scooter on a long frame would otherwise tunnel
+    // straight through thin glass/rail colliders (0.1 m) in a single 0.08 s tick.
+    const moveDist = Math.hypot(vx, vz);
+    const subSteps = Math.max(1, Math.ceil(moveDist / 0.16));
+    const stepX = vx / subSteps;
+    const stepZ = vz / subSteps;
+    for (let s = 0; s < subSteps; s++) {
+      const tryX = player.pos.x + stepX;
+      if (!collidesAt(tryX, player.pos.y, player.pos.z)) {
+        player.pos.x = tryX;
+      }
+      const tryZ = player.pos.z + stepZ;
+      if (!collidesAt(player.pos.x, player.pos.y, tryZ)) {
+        player.pos.z = tryZ;
+      }
     }
 
     const targetY = world.resolveFloorY(player.pos.x, player.pos.z, player.pos.y);
@@ -2437,7 +2887,7 @@ function updatePlayerMovement(dt) {
         (player.pos.x >= 145.6 && player.pos.z >= -151.6 && player.pos.z <= -100.4) ||
         (player.pos.x <= -11.2 && player.pos.z >= -13.8 && player.pos.z <= 7.8) ||
         (player.pos.x <= -5.8 && player.pos.z >= 100.6 && player.pos.z <= 111.4);
-      if (enteredBuilding || player.pos.y > 0.45) {
+      if (enteredBuilding) {
         const vName = state.ridingScooter.name || '载具';
         dismountScooter(true);
         sound.playCardBeep(false);
@@ -2580,8 +3030,10 @@ function updatePlayerMovement(dt) {
     const offsetX = Math.sin(player.yaw) * Math.cos(player.pitch) * camDist;
     const offsetZ = Math.cos(player.yaw) * Math.cos(player.pitch) * camDist;
     const offsetY = Math.max(0.4, -Math.sin(player.pitch) * camDist + 1.5);
-    camera.position.set(lookX + offsetX, player.pos.y + offsetY + jumpOffset, lookZ + offsetZ);
-    camera.lookAt(lookX, lookY, lookZ);
+    resolveThirdPersonCamera(
+      lookX, lookY, lookZ,
+      lookX + offsetX, player.pos.y + offsetY + jumpOffset, lookZ + offsetZ
+    );
   }
 }
 
@@ -2674,6 +3126,7 @@ function updateDayNightLighting(mins, dt = 0.016) {
 
 // ==================== WORLD, SNOW & SOCCER ANIMATIONS ====================
 function updateWorldAnimations(dt) {
+  updateTouchdownFx(dt);
   world.refs.dormDoorPivot.rotation.y = THREE.MathUtils.lerp(
     world.refs.dormDoorPivot.rotation.y,
     state.dormDoorOpen ? Math.PI * 0.55 : 0,

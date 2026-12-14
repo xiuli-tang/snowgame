@@ -914,6 +914,7 @@ export function buildCampusWorld(scene) {
     const post = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.11, 2.62, 12), mats.metal);
     post.position.set(9.5 + px, 1.31, 102 + pz);
     scene.add(post);
+    addCollider(9.5 + px - 0.12, 9.5 + px + 0.12, 102 + pz - 0.12, 102 + pz + 0.12, 0, 2.62);
   });
   const parkingSign = createSignMesh({
     text: '🚲 载具停放区',
@@ -1020,7 +1021,14 @@ export function buildCampusWorld(scene) {
       isExterior: true
     });
     scene.add(vGroup);
-    const scCollider = addCollider(vp.x - 0.62, vp.x + 0.62, vp.z - 0.34, vp.z + 0.34, 0, 1.15);
+    // Rotation-aware footprint: a bike parked sideways needs a long Z collider, not a long X one.
+    const halfLen = (spec.hitBox[0] * spec.scale) / 2;
+    const halfWid = (spec.hitBox[2] * spec.scale) / 2;
+    const cosV = Math.abs(Math.cos(vp.rotY));
+    const sinV = Math.abs(Math.sin(vp.rotY));
+    const ex = halfLen * cosV + halfWid * sinV;
+    const ez = halfLen * sinV + halfWid * cosV;
+    const scCollider = addCollider(vp.x - ex, vp.x + ex, vp.z - ez, vp.z + ez, 0, spec.hitBox[1] * spec.scale);
     const vehicleRec = {
       index: i + 1,
       vehicleType: vp.type,
@@ -1029,6 +1037,8 @@ export function buildCampusWorld(scene) {
       rideClip: spec.rideClip,
       speedNormal: spec.speedNormal,
       speedBoost: spec.speedBoost,
+      hitBox: spec.hitBox,
+      scale: spec.scale,
       meshY: spec.meshY,
       avatarYOffset: spec.avatarYOffset,
       avatarForwardOffset: spec.avatarForwardOffset,
@@ -1340,6 +1350,10 @@ export function buildCampusWorld(scene) {
   addBox(26.5, 0.72, 0.7, mats.stone, 21.25, 0.36, -12.6, scene, true);
   addBox(37.0, 0.72, 0.7, mats.stone, 60.0, 0.36, -12.6, scene, true);
   addBox(28.5, 0.72, 0.7, mats.stone, 99.75, 0.36, -12.6, scene, true);
+  // Matching north-bank parapets (same bridge openings) so the player cannot walk onto the river surface.
+  addBox(26.5, 0.72, 0.7, mats.stone, 21.25, 0.36, -25.4, scene, true);
+  addBox(37.0, 0.72, 0.7, mats.stone, 60.0, 0.36, -25.4, scene, true);
+  addBox(28.5, 0.72, 0.7, mats.stone, 99.75, 0.36, -25.4, scene, true);
   addBox(0.7, 0.72, 13.0, mats.stone, 8.0, 0.36, -19.0, scene, true);
   addBox(0.7, 0.72, 13.0, mats.stone, 114.0, 0.36, -19.0, scene, true);
 
@@ -1961,6 +1975,10 @@ export function buildCampusWorld(scene) {
         );
       }
 
+      // Invisible safety rail over the 0.7 m open slot between the two flights.
+      // Without it the hollow floor resolver has no candidate there and used to drop the player to y=0.
+      addCollider(152.8, 159.95, -44.45, -43.25, baseY, baseY + FLOOR_H);
+
       // Flowing Continuous Tubular Staircase Handrail (TubeGeometry sweeping Flight A -> Half Landing -> Flight B!)
       const handrailCurve = new THREE.CatmullRomCurve3([
         new THREE.Vector3(153.0, baseY + 0.95, -43.25),
@@ -2463,6 +2481,10 @@ export function buildCampusWorld(scene) {
     [137.4, -136.5], [137.4, -115.5], [138.2, -157.5], [152.0, -157.5], [166.0, -157.5]
   ];
   buildInstancedSnowPines(scene, treeCoords);
+  // Solid trunk colliders so the player cannot walk straight through the winter pines.
+  treeCoords.forEach(([tx, tz]) => {
+    addCollider(tx - 0.24, tx + 0.24, tz - 0.24, tz + 0.24, 0, 5.4);
+  });
 
   // 39 Symmetrical Dual-Side Classical Cast-Iron Swan-Neck Streetlamps (campus_street_lamp.glb) + All Building Porch Lanterns!
   const lampSpecs = [
@@ -2510,6 +2532,10 @@ export function buildCampusWorld(scene) {
     [135.5, -90.0, -Math.PI / 2],
     [135.5, -112.0, -Math.PI / 2]
   ];
+  // Slim cast-iron post colliders so the player cannot walk through streetlamp poles.
+  lampSpecs.forEach(([lx, lz]) => {
+    addCollider(lx - 0.16, lx + 0.16, lz - 0.16, lz + 0.16, 0, 6.4);
+  });
   const streetLamps = [];
   buildInstancedLightFixtures(
     zoneGroups.outdoor,
@@ -2638,6 +2664,8 @@ export function buildCampusWorld(scene) {
       }
 
       if (minDiff < 999) return bestY;
+      // Never teleport a player standing in an uncovered stair slot down to y=0; stay on the current level.
+      return currentY;
     }
 
     // Cambered Stone Arch River Bridges smooth parabolic elevation!

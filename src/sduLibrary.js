@@ -520,6 +520,10 @@ export function buildSDUMainLibrary(
         addBox(3.24, 0.04, 0.08, matAntiqueBrass, 159.85, sy + 0.10, sz - stepRun * 0.45);
       }
 
+      // Invisible centre-rail collider over the open strip between both flights.
+      // Without it the floor resolver has no candidate at x ≈ 158 and can drop the player to 1F.
+      addCollider(157.9, 158.1, -138.5, -129.8, baseY, baseY + LIB_FLOOR_H);
+
       // Sweeping Antique-Brass Center Stair Balustrade Rail
       const railCurve = new THREE.CatmullRomCurve3([
         new THREE.Vector3(157.85, baseY + 0.95, -130.0),
@@ -861,7 +865,9 @@ export function buildSDUMainLibrary(
       }
     }
 
-    return minDiff < 999 ? bestY : 0;
+    // If the player is in an uncovered slot, keep the current height instead of
+    // teleporting them through the floor to y=0.
+    return minDiff < 999 ? bestY : currentY;
   }
 
   return {

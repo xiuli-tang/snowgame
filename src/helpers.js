@@ -1176,12 +1176,13 @@ export function createLaptopMesh({ screenTitle = 'SXU-CS IDE · main.c / app.py'
 }
 
 /**
- * Outer Space 3D Earth + Starfield + Flowing Spiral Hyperspace Ribbons
+ * Outer Space 3D Earth + atmosphere + holographic orbit rings + hyperspace streaks + cloud veils
  */
 export function createOuterSpaceStage() {
   const stage = new THREE.Group();
   stage.position.set(0, 1400, 0);
 
+  // Starfield
   const starCount = 1800;
   const starPos = new Float32Array(starCount * 3);
   for (let i = 0; i < starCount; i++) {
@@ -1197,103 +1198,187 @@ export function createOuterSpaceStage() {
   stage.add(
     new THREE.Points(
       starGeo,
-      new THREE.PointsMaterial({ color: 0xffffff, size: 0.9, transparent: true, opacity: 0.95 })
+      new THREE.PointsMaterial({ color: 0xdbeafe, size: 0.8, transparent: true, opacity: 0.9 })
     )
   );
 
+  // Earth texture: sapphire ocean, slate-emerald land, snowy north, cloud bands, warm city lights
   const eCanvas = document.createElement('canvas');
   eCanvas.width = 1024;
   eCanvas.height = 512;
   const ectx = eCanvas.getContext('2d');
   const oceanGrad = ectx.createLinearGradient(0, 0, 0, 512);
-  oceanGrad.addColorStop(0, '#e0f2fe');
-  oceanGrad.addColorStop(0.18, '#0369a1');
-  oceanGrad.addColorStop(0.5, '#0284c7');
-  oceanGrad.addColorStop(0.85, '#1e3a8a');
-  oceanGrad.addColorStop(1, '#f0f9ff');
+  oceanGrad.addColorStop(0, '#dbe8f4');
+  oceanGrad.addColorStop(0.16, '#1b4a78');
+  oceanGrad.addColorStop(0.5, '#0b2f5c');
+  oceanGrad.addColorStop(0.84, '#0a2548');
+  oceanGrad.addColorStop(1, '#cfdceb');
   ectx.fillStyle = oceanGrad;
   ectx.fillRect(0, 0, 1024, 512);
 
-  ectx.fillStyle = '#15803d';
-  [
+  const lands = [
     [540, 110, 260, 140],
     [470, 220, 115, 160],
     [180, 120, 130, 130],
     [250, 260, 95, 155],
     [760, 310, 95, 75]
-  ].forEach(([x, y, w, h]) => {
+  ];
+  ectx.fillStyle = '#35564f';
+  lands.forEach(([x, y, w, h]) => {
     ectx.beginPath();
     ectx.ellipse(x + w / 2, y + h / 2, w / 2, h / 2, 0.2, 0, Math.PI * 2);
     ectx.fill();
   });
-  ectx.fillStyle = 'rgba(241, 245, 249, 0.78)';
-  ectx.beginPath();
-  ectx.ellipse(670, 145, 135, 48, 0.1, 0, Math.PI * 2);
-  ectx.fill();
-
-  ectx.fillStyle = 'rgba(255, 255, 255, 0.36)';
-  for (let i = 0; i < 28; i++) {
+  ectx.fillStyle = 'rgba(226, 236, 246, 0.55)';
+  lands.forEach(([x, y, w, h]) => {
     ectx.beginPath();
-    ectx.ellipse((i * 97) % 1000, 60 + ((i * 53) % 390), 55 + (i % 4) * 20, 14, 0.15, 0, Math.PI * 2);
+    ectx.ellipse(x + w / 2, y + h * 0.3, w * 0.42, h * 0.26, 0.2, 0, Math.PI * 2);
     ectx.fill();
+  });
+
+  ectx.fillStyle = 'rgba(255, 255, 255, 0.3)';
+  for (let i = 0; i < 34; i++) {
+    ectx.save();
+    ectx.translate((i * 97) % 1000, 50 + ((i * 53) % 400));
+    ectx.rotate(((i % 5) - 2) * 0.09);
+    ectx.beginPath();
+    ectx.ellipse(0, 0, 60 + (i % 4) * 22, 11 + (i % 3) * 4, 0, 0, Math.PI * 2);
+    ectx.fill();
+    ectx.restore();
+  }
+
+  ectx.fillStyle = 'rgba(255, 214, 140, 0.9)';
+  for (let i = 0; i < 70; i++) {
+    const cx = 600 + ((i * 37) % 140);
+    const cy = 150 + ((i * 29) % 90);
+    ectx.fillRect(cx, cy, 1.8, 1.8);
   }
 
   const earthTex = new THREE.CanvasTexture(eCanvas);
   earthTex.colorSpace = THREE.SRGBColorSpace;
   const earthMesh = new THREE.Mesh(
-    new THREE.SphereGeometry(24, 40, 32),
+    new THREE.SphereGeometry(24, 48, 36),
     new THREE.MeshBasicMaterial({ map: earthTex })
   );
   stage.add(earthMesh);
 
+  // Dual atmosphere halos
   stage.add(
     new THREE.Mesh(
-      new THREE.SphereGeometry(26.2, 32, 24),
-      new THREE.MeshBasicMaterial({
-        color: 0x38bdf8,
-        transparent: true,
-        opacity: 0.24,
-        side: THREE.BackSide
-      })
+      new THREE.SphereGeometry(25.3, 40, 28),
+      new THREE.MeshBasicMaterial({ color: 0x7dd3fc, transparent: true, opacity: 0.34, side: THREE.BackSide })
+    )
+  );
+  stage.add(
+    new THREE.Mesh(
+      new THREE.SphereGeometry(27.4, 36, 24),
+      new THREE.MeshBasicMaterial({ color: 0x4f46e5, transparent: true, opacity: 0.14, side: THREE.BackSide })
     )
   );
 
-  const beacon = new THREE.Mesh(
-    new THREE.RingGeometry(0.9, 1.45, 24),
-    new THREE.MeshBasicMaterial({ color: 0xfde047, side: THREE.DoubleSide })
+  // Holographic orbit rings
+  const orbitRingA = new THREE.Mesh(
+    new THREE.TorusGeometry(29.5, 0.06, 8, 96),
+    new THREE.MeshBasicMaterial({ color: 0x7dd3fc, transparent: true, opacity: 0.38 })
   );
-  beacon.position.set(6.5, 10.5, 21.0);
-  beacon.lookAt(14, 22, 48);
+  orbitRingA.rotation.set(Math.PI / 2.6, 0.2, 0);
+  stage.add(orbitRingA);
+  const orbitRingB = new THREE.Mesh(
+    new THREE.TorusGeometry(31.2, 0.04, 8, 96),
+    new THREE.MeshBasicMaterial({ color: 0xbae6fd, transparent: true, opacity: 0.22 })
+  );
+  orbitRingB.rotation.set(Math.PI / 2.1, -0.5, 0.3);
+  stage.add(orbitRingB);
+
+  // Target beacon on Earth surface (double concentric rings)
+  const beaconDir = new THREE.Vector3(6.5, 10.5, 21.0).normalize();
+  const beacon = new THREE.Group();
+  const beaconInner = new THREE.Mesh(
+    new THREE.RingGeometry(0.7, 0.85, 40),
+    new THREE.MeshBasicMaterial({ color: 0x7dd3fc, side: THREE.DoubleSide, transparent: true, opacity: 0.95 })
+  );
+  const beaconOuter = new THREE.Mesh(
+    new THREE.RingGeometry(1.35, 1.45, 40),
+    new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide, transparent: true, opacity: 0.8 })
+  );
+  beacon.add(beaconInner, beaconOuter);
+  beacon.position.copy(beaconDir).multiplyScalar(24.12);
+  beacon.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), beaconDir);
   stage.add(beacon);
 
-  // Spiral Helical Hyperspace Streamer Tubes!
-  const warpRings = new THREE.Group();
-  for (let s = 0; s < 4; s++) {
-    const spiralPts = [];
-    for (let k = 0; k <= 24; k++) {
-      const t = k / 24;
-      const ang = t * Math.PI * 4 + (s * Math.PI) / 2;
-      const rad = 2.6 + (1 - t) * 2.2;
-      spiralPts.push(
-        new THREE.Vector3(
-          THREE.MathUtils.lerp(18, 6.8, t) + Math.cos(ang) * rad,
-          THREE.MathUtils.lerp(28, 11.5, t) + Math.sin(ang) * rad,
-          THREE.MathUtils.lerp(64, 23, t)
-        )
-      );
-    }
-    const tube = new THREE.Mesh(
-      new THREE.TubeGeometry(new THREE.CatmullRomCurve3(spiralPts), 48, 0.08, 8, false),
-      new THREE.MeshBasicMaterial({
-        color: s % 2 === 0 ? 0x38bdf8 : 0xfde047,
-        transparent: true,
-        opacity: 0.65
-      })
-    );
-    warpRings.add(tube);
+  // Axis group: local +Z points along the dive vector (Earth center -> beacon)
+  const axis = new THREE.Group();
+  axis.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), beaconDir);
+  stage.add(axis);
+
+  // Hyperspace star-streaks: 240 radial lines in a tunnel along the dive axis
+  const streakCount = 240;
+  const streakPos = new Float32Array(streakCount * 6);
+  for (let i = 0; i < streakCount; i++) {
+    const ang = Math.random() * Math.PI * 2;
+    const rad = 2.2 + Math.random() * 13;
+    const z0 = 27 + Math.random() * 46;
+    const len = 2.5 + Math.random() * 7;
+    const x = Math.cos(ang) * rad;
+    const y = Math.sin(ang) * rad;
+    streakPos[i * 6] = x;
+    streakPos[i * 6 + 1] = y;
+    streakPos[i * 6 + 2] = z0;
+    streakPos[i * 6 + 3] = x;
+    streakPos[i * 6 + 4] = y;
+    streakPos[i * 6 + 5] = z0 + len;
   }
-  stage.add(warpRings);
+  const streakGeo = new THREE.BufferGeometry();
+  streakGeo.setAttribute('position', new THREE.BufferAttribute(streakPos, 3));
+  const warpStreakMat = new THREE.LineBasicMaterial({
+    color: 0xcfeaff,
+    transparent: true,
+    opacity: 0.12,
+    depthWrite: false
+  });
+  const warpStreaks = new THREE.LineSegments(streakGeo, warpStreakMat);
+  axis.add(warpStreaks);
+
+  // Cloud veils: 3 soft translucent discs the camera punches through on re-entry
+  const cCanvas = document.createElement('canvas');
+  cCanvas.width = 256;
+  cCanvas.height = 256;
+  const cctx = cCanvas.getContext('2d');
+  const cg = cctx.createRadialGradient(128, 128, 8, 128, 128, 128);
+  cg.addColorStop(0, 'rgba(235, 244, 252, 0.95)');
+  cg.addColorStop(0.5, 'rgba(210, 228, 244, 0.5)');
+  cg.addColorStop(1, 'rgba(200, 220, 240, 0)');
+  cctx.fillStyle = cg;
+  cctx.fillRect(0, 0, 256, 256);
+  const cloudTex = new THREE.CanvasTexture(cCanvas);
+  cloudTex.colorSpace = THREE.SRGBColorSpace;
+  const cloudVeilMat = new THREE.MeshBasicMaterial({
+    map: cloudTex,
+    transparent: true,
+    opacity: 0,
+    depthWrite: false,
+    side: THREE.DoubleSide
+  });
+  const cloudVeil = new THREE.Group();
+  [27.6, 29.6, 32.0].forEach((z, i) => {
+    const disc = new THREE.Mesh(new THREE.CircleGeometry(15 + i * 4, 32), cloudVeilMat);
+    disc.position.z = z;
+    disc.rotation.z = i * 1.1;
+    cloudVeil.add(disc);
+  });
+  axis.add(cloudVeil);
 
   stage.visible = false;
-  return { stage, earthMesh, beacon, warpRings };
+  return {
+    stage,
+    earthMesh,
+    orbitRingA,
+    orbitRingB,
+    beacon,
+    beaconDir,
+    warpStreaks,
+    warpStreakMat,
+    cloudVeil,
+    cloudVeilMat
+  };
 }
