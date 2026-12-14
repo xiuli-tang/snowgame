@@ -219,7 +219,7 @@ export function buildSDUMainLibrary(
     interactables.push({
       id: 'libraryFaceGate',
       mesh: m,
-      label: '😊 智能门禁刷脸进入【山西大学图书馆】',
+      label: '进入图书馆',
       maxDist: 4.5
     });
   });
@@ -252,7 +252,7 @@ export function buildSDUMainLibrary(
     interactables.push({
       id: 'libraryExhibition',
       mesh: m,
-      label: '🏛️ 赏析【馆藏欧美古典艺术与善本古籍特展】(+学力与美学熏陶)',
+      label: '参观特展',
       maxDist: 4.8
     });
   });
@@ -319,7 +319,7 @@ export function buildSDUMainLibrary(
     interactables.push({
       id: 'luckinCoffee',
       mesh: m,
-      label: '☕ 在【瑞幸咖啡 · 欧式艺术沙龙店】点单现磨饮品',
+      label: '瑞幸咖啡',
       maxDist: 5.2
     });
   });
@@ -612,7 +612,7 @@ export function buildSDUMainLibrary(
       mesh: elevGroup,
       elevatorBuilding: 'library',
       currentFloor: floorNum,
-      label: `🛗 乘坐【图书馆电梯】（当前 ${floorNum}F · 可达 1F-4F）`,
+      label: `电梯 (${floorNum}F)`,
       maxDist: 4.6
     });
 
@@ -644,7 +644,7 @@ export function buildSDUMainLibrary(
         id: 'waterDispenser',
         mesh: m,
         locationName: `图书馆 ${floorNum}F 直饮水站`,
-        label: `💧 在【${floorNum}F 智能饮水机】接温水/热水（带上宿舍水杯可随身饮用）`,
+        label: `饮水机 (${floorNum}F)`,
         maxDist: 3.8
       });
     });
@@ -676,7 +676,7 @@ export function buildSDUMainLibrary(
         id: 'librarySeatKiosk',
         mesh: m,
         floorNum,
-        label: `💳 在【${floorNum}F 座位刷卡机】刷校园卡预约欧式阅览座位`,
+        label: `预约座位 (${floorNum}F)`,
         maxDist: 4.0
       });
     });
@@ -709,7 +709,7 @@ export function buildSDUMainLibrary(
         floorNum,
         shelfIndex: sIdx + 1,
         shelfTitle: `${floorNum}F · ${shSpec.zone}`,
-        label: `📚 浏览【${floorNum}F · ${shSpec.zone}】并挑选书籍拿在手中阅读`,
+        label: `书架 (${floorNum}F)`,
         maxDist: 4.2
       });
     });
@@ -783,7 +783,7 @@ export function buildSDUMainLibrary(
         id: 'librarySeat',
         mesh: cushion,
         libSeatData: libSeatInfo,
-        label: `🪑 入座欧式绿罩台灯阅览席（图书馆 ${floorNum}F · ${seatNo}号座）`,
+        label: `入座自习 (${floorNum}F)`,
         maxDist: 3.6
       });
     });
@@ -817,7 +817,7 @@ export function buildSDUMainLibrary(
           id: 'libraryPrinter',
           mesh: m,
           floorNum,
-          label: `🖨️ 使用【${floorNum}F 自助打印机】打印资料/真题`,
+          label: `自助打印 (${floorNum}F)`,
           maxDist: 4.0
         });
       });

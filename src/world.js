@@ -371,7 +371,7 @@ export function buildCampusWorld(scene) {
         interactables.push({
           id: 'dormBed',
           mesh: m,
-          label: '🛏️ 在 1号床铺 小憩 / 晚间入睡',
+          label: '床铺',
           maxDist: 4.0
         });
       });
@@ -421,7 +421,7 @@ export function buildCampusWorld(scene) {
   interactables.push({
     id: 'timetable',
     mesh: phoneGroup,
-    label: '📱 查看手机（自由切换时间 / 课表参考）',
+    label: '查看课表',
     maxDist: 3.8
   });
 
@@ -431,7 +431,7 @@ export function buildCampusWorld(scene) {
   interactables.push({
     id: 'laptop',
     mesh: dormLaptop,
-    label: '💻 收起笔记本电脑装入书包',
+    label: '收起笔记本',
     maxDist: 3.8
   });
 
@@ -458,7 +458,7 @@ export function buildCampusWorld(scene) {
   interactables.push({
     id: 'books',
     mesh: booksGroup,
-    label: '📚 将专业教材装入书包',
+    label: '带上教材',
     maxDist: 3.8
   });
 
@@ -473,7 +473,7 @@ export function buildCampusWorld(scene) {
   interactables.push({
     id: 'thermosCup',
     mesh: dormThermos,
-    label: '🥤 带上宿舍保温随行水杯（可在教学楼/图书馆/走廊饮水机接水喝！）',
+    label: '带上水杯',
     maxDist: 3.8
   });
 
@@ -508,7 +508,7 @@ export function buildCampusWorld(scene) {
     interactables.push({
       id: 'dormWardrobe',
       mesh: m,
-      label: '👕 打开【四季衣柜】更换夏装 / 秋装 / 冬装',
+      label: '打开衣橱',
       maxDist: 4.2
     });
   });
@@ -519,7 +519,7 @@ export function buildCampusWorld(scene) {
   interactables.push({
     id: 'wash',
     mesh: washBasin,
-    label: '🪥 洗漱清爽一下',
+    label: '洗漱',
     maxDist: 3.8
   });
 
@@ -538,7 +538,7 @@ export function buildCampusWorld(scene) {
   interactables.push({
     id: 'dormRoomDoor',
     mesh: dormDoorMesh,
-    label: '🚪 打开 101 寝室门走入宽敞走廊',
+    label: '寝室门',
     maxDist: 3.8
   });
 
@@ -646,7 +646,7 @@ export function buildCampusWorld(scene) {
       id: 'neighborDorm',
       mesh: doorMesh,
       dormInfo: nd,
-      label: `🚪 敲敲【${nd.num} 寝室 · ${nd.tag}】的门`,
+      label: `敲门 · ${nd.num}`,
       maxDist: 3.6
     });
   });
@@ -664,7 +664,7 @@ export function buildCampusWorld(scene) {
     id: 'waterDispenser',
     mesh: dormWaterDispenser,
     locationName: '1栋公寓走廊饮水站',
-    label: '💧 在【公寓智能饮水机】接热水/温水（支持宿舍水杯接水）',
+    label: '饮水机',
     maxDist: 3.8
   });
 
@@ -704,7 +704,7 @@ export function buildCampusWorld(scene) {
     interactables.push({
       id: 'faceVending',
       mesh: m,
-      label: '😊 使用【智能自动售货机】刷脸买食物',
+      label: '自助售货机',
       maxDist: 4.0
     });
   });
@@ -781,7 +781,7 @@ export function buildCampusWorld(scene) {
     interactables.push({
       id: 'gateReader',
       mesh: m,
-      label: '😊 智能门禁刷脸/刷卡出楼',
+      label: '通过门禁',
       maxDist: 4.2
     });
   });
@@ -805,7 +805,7 @@ export function buildCampusWorld(scene) {
     interactables.push({
       id: 'dormMainDoor',
       mesh: m,
-      label: '🙌 推门走出宿舍楼',
+      label: '推门出楼',
       maxDist: 3.8
     });
   });
@@ -1051,7 +1051,7 @@ export function buildCampusWorld(scene) {
       id: 'vehicle',
       mesh: vGroup,
       scooterData: vehicleRec,
-      label: `${spec.icon} 使用【${spec.name}】（${spec.desc} · 按 F 下车）`,
+      label: `${spec.name} (F)`,
       maxDist: 4.2
     });
   });
@@ -1210,28 +1210,28 @@ export function buildCampusWorld(scene) {
       id: 'canteenWindow',
       mesh: wSign,
       windowData: win,
-      label: `🍲 点餐【${win.title}】${win.dish} (¥${win.price.toFixed(1)})`,
+      label: `${win.dish} · ¥${win.price.toFixed(1)}`,
       maxDist: 4.8
     });
     interactables.push({
       id: 'canteenWindow',
       mesh: tray,
       windowData: win,
-      label: `🍲 点餐【${win.title}】${win.dish} (¥${win.price.toFixed(1)})`,
+      label: `${win.dish} · ¥${win.price.toFixed(1)}`,
       maxDist: 4.2
     });
     interactables.push({
       id: 'canteenPOS',
       mesh: posTerminal,
       windowData: win,
-      label: `💳 在 POS刷卡机 刷校园卡买单`,
+      label: '刷卡买单',
       maxDist: 4.0
     });
     interactables.push({
       id: 'canteenPOS',
       mesh: posScreen,
       windowData: win,
-      label: `💳 在 POS刷卡机 刷校园卡买单`,
+      label: '刷卡买单',
       maxDist: 4.0
     });
   });
@@ -1408,7 +1408,7 @@ export function buildCampusWorld(scene) {
     interactables.push({
       id: 'libraryStudy',
       mesh: m,
-      label: '📖 进入【山大知新图书馆】沉浸自习 / 借阅专业典籍',
+      label: '进入图书馆',
       maxDist: 7.5
     });
   });
@@ -1446,7 +1446,7 @@ export function buildCampusWorld(scene) {
     interactables.push({
       id: 'campusKiosk',
       mesh: m,
-      label: '☕ 光顾【暖冬便利店 · 蓝鹿热饮站】（买热拿铁 / 关东煮 / 猫狗零食）',
+      label: '校园便利店',
       maxDist: 5.5
     });
   });
@@ -1517,7 +1517,7 @@ export function buildCampusWorld(scene) {
   interactables.push({
     id: 'trackCheckin',
     mesh: runKiosk,
-    label: '🏃 点击进行操场运动打卡',
+    label: '操场打卡',
     maxDist: 4.0
   });
 
@@ -1540,7 +1540,7 @@ export function buildCampusWorld(scene) {
   interactables.push({
     id: 'soccerBall',
     mesh: soccerBall,
-    label: '⚽ 点击大力抽射足球攻门！',
+    label: '踢足球',
     maxDist: 4.2
   });
 
@@ -1598,7 +1598,7 @@ export function buildCampusWorld(scene) {
     interactables.push({
       id: 'sportBasketball',
       mesh: m,
-      label: '🏀 进入【篮球自由投篮模式】（按钮调节抛物线仰角/蓄力/三分挑战）',
+      label: '打篮球',
       maxDist: 7.5
     });
   });
@@ -1637,7 +1637,7 @@ export function buildCampusWorld(scene) {
     interactables.push({
       id: 'sportPingPong',
       mesh: m,
-      label: '🏓 进入【乒乓球对打模式】（按钮控制发球/上旋抽球/下旋削球/扣杀）',
+      label: '打乒乓球',
       maxDist: 6.5
     });
   });
@@ -1703,7 +1703,7 @@ export function buildCampusWorld(scene) {
     interactables.push({
       id: 'sportBadminton',
       mesh: m,
-      label: '🏸 进入【羽毛球对拉模式】（按钮控制发球/高远球/吊球/跳杀 + 场地自由移动）',
+      label: '打羽毛球',
       maxDist: 7.5
     });
   });
@@ -1750,7 +1750,7 @@ export function buildCampusWorld(scene) {
   constructSign.position.set(136.6, 2.35, 0);
   constructSign.rotation.y = -Math.PI / 2;
   scene.add(constructSign);
-  interactables.push({ id: 'construction', mesh: constructSign, label: '🚧 还在施工，请左转', maxDist: 6.0 });
+  interactables.push({ id: 'construction', mesh: constructSign, label: '前方施工，请左转', maxDist: 6.0 });
 
   // ==================== 10. 理科楼 (ALL FLOORS 1F-5F OPEN & DEVELOPED + NO CLIPPING!) ====================
   const FLOOR_H = 4.0;
@@ -1914,7 +1914,7 @@ export function buildCampusWorld(scene) {
       mesh: sciElevGroup,
       elevatorBuilding: 'science',
       currentFloor: floorNum,
-      label: `🛗 乘坐【理科楼电梯】（当前 ${floorNum}F · 直达 1F-5F）`,
+      label: `电梯 (${floorNum}F)`,
       maxDist: 4.4
     });
 
@@ -2030,7 +2030,7 @@ export function buildCampusWorld(scene) {
         interactables.push({
           id: 'vending',
           mesh: vending,
-          label: '☕ 刷校园卡买杯热咖啡提神 (¥3.5)',
+          label: '买热咖啡 · ¥3.5',
           maxDist: 3.8
         });
 
@@ -2075,7 +2075,7 @@ export function buildCampusWorld(scene) {
             interactables.push({
               id: 'labPhysics',
               mesh: bench,
-              label: '🔬 查看【201 物理光学实验台】折射与简谐振动演示',
+              label: '物理光学实验台',
               maxDist: 4.2
             });
           }
@@ -2097,7 +2097,7 @@ export function buildCampusWorld(scene) {
         interactables.push({
           id: 'labRobot',
           mesh: arena,
-          label: '🤖 查看【301 嵌入式巡线小车】STM32 与 PID 控制原理',
+          label: '嵌入式巡线小车',
           maxDist: 4.5
         });
       } else if (floorNum === 4) {
@@ -2123,7 +2123,7 @@ export function buildCampusWorld(scene) {
               interactables.push({
                 id: 'labAI',
                 mesh: rack,
-                label: '🖥️ 查看【401 AI算力集群】GPU矩阵并行加速指标',
+                label: '算力机房',
                 maxDist: 4.2
               });
             }
@@ -2149,7 +2149,7 @@ export function buildCampusWorld(scene) {
       id: 'waterDispenser',
       mesh: sciWater,
       locationName: `理科楼 ${idx === 0 ? '1F' : '5F'} 直饮水站`,
-      label: `💧 在【理科楼 ${idx === 0 ? '1F' : '5F'} 智能饮水机】接温水/热水`,
+      label: `饮水机 (${idx === 0 ? '1F' : '5F'})`,
       maxDist: 3.8
     });
   });
@@ -2238,14 +2238,14 @@ export function buildCampusWorld(scene) {
       id: 'classroomDoor',
       mesh: frontDoorLeaf,
       doorData: frontDoorRec,
-      label: `🚪 开关【${roomId}教室 · 前门】（通常保持开启）`,
+      label: `${roomId} 前门`,
       maxDist: 3.6
     });
     interactables.push({
       id: 'classroomDoor',
       mesh: backDoorLeaf,
       doorData: backDoorRec,
-      label: `🚪 悄悄推开/关上【${roomId}教室 · 后门】（后门默认关闭）`,
+      label: `${roomId} 后门`,
       maxDist: 3.6
     });
 
@@ -2379,7 +2379,7 @@ export function buildCampusWorld(scene) {
             id: 'seat',
             mesh: cushion,
             seatData: seatInfo,
-            label: `🪑 坐下听课（${roomId}教室 第${rIdx + 1}排${cIdx + 1}座 · 学号1号）`,
+            label: `入座听课 (${roomId})`,
             maxDist: 3.5
           });
         } else if (lateIndices.has(idx)) {

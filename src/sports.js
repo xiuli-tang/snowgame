@@ -202,9 +202,9 @@ export function buildPlaygroundSports(scene, world, { player, showToast, onRewar
 
   // ==================== 3. BALANCED HUMAN-LIKE AI PROFILES & SPORT STATE ====================
   const AI_LEVELS = [
-    { id: 'casual', label: '🌱 陪练', reaction: 0.24, ppSpeed: 2.45, ppReach: 0.62, bmSpeed: 3.45, bmReach: 1.24, errBase: 0.14 },
-    { id: 'balanced', label: '⚖️ 适中', reaction: 0.15, ppSpeed: 3.15, ppReach: 0.72, bmSpeed: 4.25, bmReach: 1.38, errBase: 0.07 },
-    { id: 'pro', label: '🔥 高手', reaction: 0.08, ppSpeed: 3.95, ppReach: 0.82, bmSpeed: 5.05, bmReach: 1.52, errBase: 0.03 }
+    { id: 'casual', label: '陪练', reaction: 0.24, ppSpeed: 2.45, ppReach: 0.62, bmSpeed: 3.45, bmReach: 1.24, errBase: 0.14 },
+    { id: 'balanced', label: '适中', reaction: 0.15, ppSpeed: 3.15, ppReach: 0.72, bmSpeed: 4.25, bmReach: 1.38, errBase: 0.07 },
+    { id: 'pro', label: '高手', reaction: 0.08, ppSpeed: 3.95, ppReach: 0.82, bmSpeed: 5.05, bmReach: 1.52, errBase: 0.03 }
   ];
 
   const sportState = {

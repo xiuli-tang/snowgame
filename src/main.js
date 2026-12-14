@@ -161,12 +161,16 @@ const elNotesModal = document.getElementById('notes-modal');
 const elNotesContent = document.getElementById('notes-content');
 const elDismissalModal = document.getElementById('dismissal-modal');
 const elVictoryStats = document.getElementById('victory-stats');
-const elBtnWashQuick = document.getElementById('btn-wash-quick');
 const elBtnViewSchedule = document.getElementById('btn-view-schedule');
-const elBtnOpenNotes = document.getElementById('btn-open-notes');
-const elBtnThrowSnowball = document.getElementById('btn-throw-snowball');
-const elBtnQuickSports = document.getElementById('btn-quick-sports');
-const elBtnToggleView = document.getElementById('btn-toggle-view');
+const elBtnOpenSettings = document.getElementById('btn-open-settings');
+const elSettingsModal = document.getElementById('settings-modal');
+const elSettingsTimeStatus = document.getElementById('settings-time-status');
+const elOnboardingCard = document.getElementById('onboarding-card');
+const elOnboardingBadge = document.getElementById('onboarding-step-badge');
+const elOnboardingTitle = document.getElementById('onboarding-title');
+const elOnboardingBody = document.getElementById('onboarding-body');
+const elBtnOnboardingNext = document.getElementById('btn-onboarding-next');
+const elBtnOnboardingSkip = document.getElementById('btn-onboarding-skip');
 const elBtnDismountScooter = document.getElementById('btn-dismount-scooter');
 const elBtnStandUp = document.getElementById('btn-stand-up');
 const elClassControls = document.getElementById('class-time-controls');
@@ -346,7 +350,7 @@ function swapPlayerOutfit(outfit, { showThirdPerson = true } = {}) {
   if (!state.isSeated && state.started && showThirdPerson) {
     state.thirdPerson = true;
     playerAvatar.visible = true;
-    elBtnToggleView.textContent = '👁️ 第三人称';
+    syncSettingsUI();
   } else {
     playerAvatar.visible = state.started && state.thirdPerson && !state.isSeated;
   }
@@ -457,17 +461,17 @@ function renderWardrobeItems() {
     btn.className = `vending-item-card ${state.currentOutfitId === outfit.id ? 'active-outfit' : ''}`.trim();
     btn.innerHTML = `
       <div class="outfit-season-badge">${outfit.seasonLabel}</div>
-      <div class="vending-item-icon">${outfit.icon}</div>
       <div class="vending-item-name">${outfit.name}</div>
       <div class="outfit-desc-sub">${outfit.desc}</div>
-      <div class="vending-item-price">${state.currentOutfitId === outfit.id ? '✅ 当前穿着' : '点击立即换穿'}</div>
+      <div class="vending-item-price">${state.currentOutfitId === outfit.id ? '当前穿着' : '更换'}</div>
     `;
     btn.addEventListener('click', () => {
       sound.playBookPack();
       swapPlayerOutfit(outfit, { showThirdPerson: true });
+      syncSettingsUI();
       renderWardrobeItems();
-      elWardrobeStatus.textContent = `✅ 已换上【${outfit.seasonLabel} · ${outfit.name}】（${outfit.desc}）！`;
-      showToast(`👕 已换装：【${outfit.name}】！`, 'success');
+      elWardrobeStatus.textContent = `已更换：${outfit.name}`;
+      showToast(`已换装：${outfit.name}`, 'success');
     });
     elWardrobeGrid.appendChild(btn);
   });
@@ -490,9 +494,7 @@ document.querySelectorAll('.gender-wardrobe-btn[data-wgender]').forEach((btn) =>
     setPlayerGender(btn.dataset.wgender, { showThirdPerson: true, silent: false });
     if (elWardrobeStatus) {
       elWardrobeStatus.textContent =
-        state.playerGender === 'female'
-          ? '👗 当前展示【女大学生专属衣橱】（含法式连衣裙、英伦卡其风衣、樱花粉开衫、牛角扣大衣等 9 套穿搭）'
-          : '👕 当前展示【男大学生专属衣橱】（含日系叠穿衬衫、深炭灰长风衣、焦糖开衫、极地派克羽绒等 11 套穿搭）';
+        state.playerGender === 'female' ? '女装衣橱' : '男装衣橱';
     }
   });
 });
@@ -527,31 +529,31 @@ document.getElementById('btn-open-wardrobe-hud')?.addEventListener('click', () =
 // Building Elevator System (理科楼 1F-5F & 山西大学图书馆 1F-4F)
 const ELEVATOR_SPECS = {
   science: {
-    title: '🛗 理科楼电梯控制面板 (1F - 5F)',
+    title: '理科楼电梯',
     floors: [
-      { f: 1, desc: '公共自习室 & 出口大厅', y: 0.0 },
-      { f: 2, desc: '大学物理与光学实验室', y: 4.0 },
-      { f: 3, desc: '嵌入式与机器人实验室', y: 8.0 },
-      { f: 4, desc: 'AI算力集群服务器机房', y: 12.0 },
-      { f: 5, desc: '501 / 502 专业课教室', y: 16.0 }
+      { f: 1, desc: '一楼大厅', y: 0.0 },
+      { f: 2, desc: '物理实验室', y: 4.0 },
+      { f: 3, desc: '机器人实验室', y: 8.0 },
+      { f: 4, desc: '机房', y: 12.0 },
+      { f: 5, desc: '专业课教室', y: 16.0 }
     ],
     arrive: (fy) => {
       player.pos.set(144.9, fy, -41.4);
-      player.yaw = Math.PI; // Face South (+Z) into corridor!
+      player.yaw = Math.PI;
       player.pitch = -0.04;
     }
   },
   library: {
-    title: '🛗 山西大学图书馆 · 艺廊中央电梯 (1F - 4F)',
+    title: '图书馆电梯',
     floors: [
-      { f: 1, desc: '艺术特展大厅 · 屏风瑞幸沙龙 · 人文馆', y: 0.0 },
-      { f: 2, desc: '自然科学阅览馆 · 自助打印机', y: LIB_FLOOR_H * 1 },
-      { f: 3, desc: '计算机与人工智能典藏馆', y: LIB_FLOOR_H * 2 },
-      { f: 4, desc: '欧式静音研讨厅 · 自助打印机', y: LIB_FLOOR_H * 3 }
+      { f: 1, desc: '一楼大厅 · 瑞幸咖啡', y: 0.0 },
+      { f: 2, desc: '阅览区 · 打印机', y: LIB_FLOOR_H * 1 },
+      { f: 3, desc: '计算机典藏区', y: LIB_FLOOR_H * 2 },
+      { f: 4, desc: '静音研讨区 · 打印机', y: LIB_FLOOR_H * 3 }
     ],
     arrive: (fy) => {
       player.pos.set(165.4, fy, -146.4);
-      player.yaw = Math.PI; // Face South (+Z) down the L-turn walnut gallery elevator corridor!
+      player.yaw = Math.PI;
       player.pitch = -0.04;
     }
   }
@@ -563,14 +565,14 @@ function openElevatorModal(buildingKey, curFloor) {
   state.pausedModal = true;
   if (document.pointerLockElement) document.exitPointerLock();
   elElevatorTitle.textContent = spec.title;
-  elElevatorLed.textContent = `LED FLOOR · ${curFloor}F`;
+  elElevatorLed.textContent = `当前 ${curFloor}F`;
   elElevatorGrid.innerHTML = '';
 
   spec.floors.forEach((fl) => {
     const b = document.createElement('button');
     b.type = 'button';
     b.className = `elevator-floor-btn ${fl.f === curFloor ? 'current-floor' : ''}`.trim();
-    b.innerHTML = `<span>${fl.f}F</span><small style="font-weight:600;opacity:0.78">${fl.desc}</small>`;
+    b.innerHTML = `<span>${fl.f}F</span><small style="font-weight:500;opacity:0.72">${fl.desc}</small>`;
     b.addEventListener('click', () => {
       if (state.isSeated) standUpFromSeat();
       if (state.ridingScooter) dismountScooter(true);
@@ -579,7 +581,7 @@ function openElevatorModal(buildingKey, curFloor) {
       if (renderer.shadowMap.enabled) renderer.shadowMap.needsUpdate = true;
       closeElevatorModal();
       sound.playBell();
-      showToast(`🛗 叮~ 电梯已平稳抵达 ${fl.f}F（${fl.desc}）`, 'success');
+      showToast(`已抵达 ${fl.f}F · ${fl.desc}`, 'success');
     });
     elElevatorGrid.appendChild(b);
   });
@@ -610,14 +612,13 @@ function initLuckinUI() {
     btn.type = 'button';
     btn.className = 'vending-item-card';
     btn.innerHTML = `
-      <div class="vending-item-icon">${item.icon}</div>
       <div class="vending-item-name">${item.name}</div>
-      <div class="vending-item-price">🦌 券后 ¥${item.price.toFixed(1)}</div>
+      <div class="vending-item-price">¥${item.price.toFixed(1)}</div>
     `;
     btn.addEventListener('click', () => {
       if (state.cardBalance < item.price) {
         sound.playCardBeep(false);
-        elLuckinStatus.textContent = '⚠️ 校园卡余额不足！';
+        elLuckinStatus.textContent = '校园卡余额不足';
         return;
       }
       state.cardBalance -= item.price;
@@ -627,8 +628,8 @@ function initLuckinUI() {
       attachPlayerLuckinCup();
       sound.playCardBeep(true);
       updateCardHUD();
-      elLuckinStatus.textContent = `✅ 取餐成功：【${item.name}】(-¥${item.price.toFixed(1)})！已握持瑞幸小蓝杯~`;
-      showToast(`🦌 瑞幸取餐：【${item.name}】！${item.desc}`, 'success');
+      elLuckinStatus.textContent = `已取餐：${item.name}（-¥${item.price.toFixed(1)}）`;
+      showToast(`瑞幸取餐：${item.name}`, 'success');
     });
     elLuckinGrid.appendChild(btn);
   });
@@ -662,22 +663,21 @@ function initPrinterUI() {
     btn.type = 'button';
     btn.className = 'vending-item-card';
     btn.innerHTML = `
-      <div class="vending-item-icon">${job.icon}</div>
       <div class="vending-item-name">${job.name}</div>
-      <div class="vending-item-price">🖨️ 刷卡打印 ¥${job.price.toFixed(1)}</div>
+      <div class="vending-item-price">¥${job.price.toFixed(1)}</div>
     `;
     btn.addEventListener('click', () => {
       if (state.cardBalance < job.price) {
         sound.playCardBeep(false);
-        elPrinterStatus.textContent = '⚠️ 校园卡余额不足！';
+        elPrinterStatus.textContent = '校园卡余额不足';
         return;
       }
       state.cardBalance -= job.price;
       state.knowledgePoints += job.kp;
       sound.playBookPack();
       updateCardHUD();
-      elPrinterStatus.textContent = `✅ 激光打印完成：【${job.name}】(-¥${job.price.toFixed(1)})，温热的 A4 纸张已出纸！`;
-      showToast(`🖨️ 打印完成：拿到了【${job.name}】！`, 'success');
+      elPrinterStatus.textContent = `已打印：${job.name}（-¥${job.price.toFixed(1)}）`;
+      showToast(`打印完成：${job.name}`, 'success');
     });
     elPrinterGrid.appendChild(btn);
   });
@@ -687,7 +687,7 @@ initPrinterUI();
 function openPrinterModal(floorNum = 2) {
   state.pausedModal = true;
   if (document.pointerLockElement) document.exitPointerLock();
-  if (elPrinterTitle) elPrinterTitle.textContent = `🖨️ 山西大学图书馆 ${floorNum}F · 自助刷卡文印一体机`;
+  if (elPrinterTitle) elPrinterTitle.textContent = `自助打印 · ${floorNum}F`;
   elPrinterModal?.classList.remove('hidden');
   sound.playClick();
 }
@@ -787,10 +787,9 @@ function renderBookshelfItems() {
     btn.className = `vending-item-card ${isHeld ? 'active-outfit' : ''}`.trim();
     btn.innerHTML = `
       <div class="outfit-season-badge">${bk.badge}</div>
-      <div class="vending-item-icon">${bk.icon}</div>
       <div class="vending-item-name">${bk.title}</div>
       <div class="outfit-desc-sub">${bk.excerpt}</div>
-      <div class="vending-item-price">${isHeld ? '📖 当前正拿在手中' : '✋ 点击从书架取下拿在手中'}</div>
+      <div class="vending-item-price">${isHeld ? '手持中' : '取阅'}</div>
     `;
     btn.addEventListener('click', () => {
       state.heldBookSpec = bk;
@@ -799,7 +798,7 @@ function renderBookshelfItems() {
       if (!state.isSeated) {
         state.thirdPerson = true;
         playerAvatar.visible = true;
-        elBtnToggleView.textContent = '👁️ 第三人称';
+        syncSettingsUI();
       }
       let gain = 2;
       if (!readShelfBookIds.has(bk.id)) {
@@ -812,18 +811,18 @@ function renderBookshelfItems() {
       updateCardHUD();
       renderBookshelfItems();
       if (elBookshelfStatus) {
-        elBookshelfStatus.textContent = `✅ 已取下${bk.title}握在右手研读（学力 +${gain}）：${bk.excerpt}`;
+        elBookshelfStatus.textContent = `正在阅读：${bk.title}`;
       }
-      showToast(`📚 已从书架取下${bk.title}拿在手中！（学力 +${gain}）`, 'success');
+      showToast(`已取下《${bk.title}》`, 'success');
     });
     elBookshelfGrid.appendChild(btn);
   });
 }
 
-function openBookshelfModal(shelfTitle = '欧式胡桃木典藏书架') {
+function openBookshelfModal(shelfTitle = '书架') {
   state.pausedModal = true;
   if (document.pointerLockElement) document.exitPointerLock();
-  if (elBookshelfTitle) elBookshelfTitle.textContent = `📚 山西大学图书馆 · ${shelfTitle}`;
+  if (elBookshelfTitle) elBookshelfTitle.textContent = shelfTitle;
   renderBookshelfItems();
   elBookshelfModal?.classList.remove('hidden');
   sound.playClick();
@@ -840,8 +839,8 @@ elBtnPutbackBook?.addEventListener('click', () => {
   reattachPlayerHandProps();
   sound.playBookPack();
   renderBookshelfItems();
-  if (elBookshelfStatus) elBookshelfStatus.textContent = `📥 已将${oldTitle}整齐归还回胡桃木书架。`;
-  showToast(`📥 已将${oldTitle}放回书架`, 'info');
+  if (elBookshelfStatus) elBookshelfStatus.textContent = `已归还：${oldTitle}`;
+  showToast(`已归还：${oldTitle}`, 'info');
 });
 
 // High-Freedom Classroom Interactions (Raise Hand Question [H] & Whisper/Pass Note)
@@ -974,14 +973,13 @@ function initFaceVendingUI() {
     const btn = document.createElement('button');
     btn.className = 'vending-item-card';
     btn.innerHTML = `
-      <div class="vending-item-icon">${food.icon}</div>
       <div class="vending-item-name">${food.name}</div>
-      <div class="vending-item-price">😊 刷脸价 ¥${food.price.toFixed(1)}</div>
+      <div class="vending-item-price">¥${food.price.toFixed(1)}</div>
     `;
     btn.addEventListener('click', () => {
       if (state.cardBalance < food.price) {
         sound.playCardBeep(false);
-        elFaceScanStatus.innerHTML = '⚠️ 校园账户余额不足！';
+        elFaceScanStatus.textContent = '校园卡余额不足';
         return;
       }
       state.cardBalance -= food.price;
@@ -989,8 +987,8 @@ function initFaceVendingUI() {
       sound.playFaceScan();
       updateCardHUD();
       updateQuestUI();
-      elFaceScanStatus.innerHTML = `✅ 刷脸支付成功 (-¥${food.price.toFixed(1)})！<br/><span>已出货：${food.icon} ${food.name}，余额 ¥${state.cardBalance.toFixed(2)}</span>`;
-      showToast(`😊 滴！刷脸买到了热乎的【${food.name}】(-¥${food.price.toFixed(1)})！`, 'success');
+      elFaceScanStatus.textContent = `已购买：${food.name}（余额 ¥${state.cardBalance.toFixed(2)}）`;
+      showToast(`已购买：${food.name}（-¥${food.price.toFixed(1)}）`, 'success');
     });
     elVendingGrid.appendChild(btn);
   });
@@ -1004,14 +1002,13 @@ function initKioskUI() {
     const btn = document.createElement('button');
     btn.className = 'vending-item-card';
     btn.innerHTML = `
-      <div class="vending-item-icon">${item.icon}</div>
       <div class="vending-item-name">${item.name}</div>
-      <div class="vending-item-price">💳 校园卡 ¥${item.price.toFixed(1)}</div>
+      <div class="vending-item-price">¥${item.price.toFixed(1)}</div>
     `;
     btn.addEventListener('click', () => {
       if (state.cardBalance < item.price) {
         sound.playCardBeep(false);
-        elKioskStatus.textContent = '⚠️ 校园卡余额不足啦！去操场连中投篮或触发校园奇遇可赢奖励哦~';
+        elKioskStatus.textContent = '校园卡余额不足';
         return;
       }
       state.cardBalance -= item.price;
@@ -1028,8 +1025,8 @@ function initKioskUI() {
       }
       updateCardHUD();
       updateQuestUI();
-      elKioskStatus.textContent = `✅ 已购买【${item.name}】(-¥${item.price.toFixed(1)})：${item.desc}（当前宠粮 ×${state.petTreats}）`;
-      showToast(`${item.icon} 购买成功：【${item.name}】！${item.desc}`, 'success');
+      elKioskStatus.textContent = `已购买：${item.name}（-¥${item.price.toFixed(1)}）`;
+      showToast(`已购买：${item.name}`, 'success');
     });
     elKioskGrid.appendChild(btn);
   });
@@ -1039,7 +1036,7 @@ initKioskUI();
 function openFaceVendingModal() {
   state.pausedModal = true;
   if (document.pointerLockElement) document.exitPointerLock();
-  elFaceScanStatus.innerHTML = `✅ AI面容已锁定：山大CS · 1号同学<br/><span>点击右侧食物即可直接【刷脸扣款取货】</span>`;
+  elFaceScanStatus.textContent = '点击商品即可购买';
   elFaceVendingModal.classList.remove('hidden');
   sound.playClick();
 }
@@ -1135,12 +1132,11 @@ function mountScooter(scooterRec) {
   // Switch automatically to 3rd-person view so the player sees the character's dedicated riding posture & banking!
   state.thirdPerson = true;
   playerAvatar.visible = true;
-  elBtnToggleView.textContent = '👁️ 第三人称';
+  syncSettingsUI();
 
-  const vName = scooterRec.name || '共享小电驴';
-  const vIcon = scooterRec.icon || '🛵';
+  const vName = scooterRec.name || '载具';
   if (elBtnDismountScooter) {
-    elBtnDismountScooter.textContent = `${vIcon} 下${vName.slice(-3)}(F)`;
+    elBtnDismountScooter.textContent = `下车 (F)`;
     elBtnDismountScooter.classList.remove('hidden');
   }
 
@@ -1292,7 +1288,6 @@ function throwParabolicSnowball() {
   state.snowballsThrown++;
   sound.playBookPack();
 }
-elBtnThrowSnowball?.addEventListener('click', throwParabolicSnowball);
 
 function spawnSnowBurst(pos) {
   for (let i = 0; i < 12; i++) {
@@ -1414,6 +1409,10 @@ function formatClockHM(mins) {
 function realNowMinutes() {
   const d = new Date();
   return d.getHours() * 60 + d.getMinutes();
+}
+function realNowMinutesExact() {
+  const d = new Date();
+  return d.getHours() * 60 + d.getMinutes() + d.getSeconds() / 60;
 }
 
 const elLandingSpotLabel = document.getElementById('landing-spot-label');
@@ -1709,10 +1708,8 @@ function updateCosmicIntro(dt) {
       if (renderer.shadowMap.enabled) renderer.shadowMap.needsUpdate = true;
       updateQuestUI();
       updateCardHUD();
-      showToast(
-        `✨ 已于 ${formatClockHM(state.gameMinutes)} 降落至【${spot.name}】！寝室衣柜可换夏/秋/冬装，沿理科楼往前就是四层主图书馆~`,
-        'info'
-      );
+      syncSettingsUI();
+      startOnboarding(false);
       setTimeout(() => {
         document.getElementById('bottom-key-hint')?.classList.add('faded-hint');
       }, 8500);
@@ -1720,58 +1717,149 @@ function updateCosmicIntro(dt) {
   }
 }
 
-// ==================== HUD MODALS, TIME JUMP & QUICK SPORTS ====================
-function ensureDormExitUnlocked() {
-  state.dormDoorOpen = true;
-  state.lockedDoor = true;
-  state.swipedGate = true;
-  state.pushedMainDoor = true;
-  world.refs.dormDoorCollider.enabled = false;
-  world.refs.gateCollider.enabled = false;
-  world.refs.mainDoorCollider.enabled = false;
-  world.refs.gateLedMat.color.setHex(0x22c55e);
-  elBtnWashQuick.classList.add('hidden');
-}
+// ==================== HUD MODALS, SETTINGS, ONBOARDING & TIME SYNC ====================
+const ONBOARDING_STORAGE_KEY = 'sxu_winter_onboarding_done';
+const ONBOARDING_STEPS = [
+  {
+    title: '移动与视角',
+    body: 'WASD 移动，拖动鼠标环顾四周，按 C 切换人称视角。'
+  },
+  {
+    title: '校园互动',
+    body: '靠近门、衣橱、咖啡店、书架或载具时，按 E 互动。'
+  },
+  {
+    title: '课程与自由时间',
+    body: '时间与现实同步；点击右上角「课表」可查看课程或切换时段。'
+  },
+  {
+    title: '随时调整',
+    body: '画质、视角、运动场与笔记都收在右上角「设置」中。'
+  }
+];
+let onboardingIdx = 0;
 
-function openTimetableModal() {
-  state.pausedModal = true;
-  if (document.pointerLockElement) document.exitPointerLock();
-  elTimetableModal.classList.remove('hidden');
-  if (!state.checkedSchedule) {
-    state.checkedSchedule = true;
-    sound.playClick();
-    updateQuestUI();
+function renderOnboardingStep() {
+  const step = ONBOARDING_STEPS[onboardingIdx];
+  if (!step || !elOnboardingCard) return;
+  if (elOnboardingBadge) elOnboardingBadge.textContent = `${onboardingIdx + 1} / ${ONBOARDING_STEPS.length}`;
+  if (elOnboardingTitle) elOnboardingTitle.textContent = step.title;
+  if (elOnboardingBody) elOnboardingBody.textContent = step.body;
+  if (elBtnOnboardingNext) {
+    elBtnOnboardingNext.textContent =
+      onboardingIdx >= ONBOARDING_STEPS.length - 1 ? '开始探索' : '下一步';
   }
 }
 
-function closeTimetableModal() {
-  state.pausedModal = false;
-  elTimetableModal.classList.add('hidden');
+function startOnboarding(force = false) {
+  if (!elOnboardingCard) return;
+  if (!force) {
+    try {
+      if (localStorage.getItem(ONBOARDING_STORAGE_KEY) === '1') return;
+    } catch (_) {}
+  }
+  onboardingIdx = 0;
+  renderOnboardingStep();
+  elOnboardingCard.classList.remove('hidden');
 }
 
-document.getElementById('btn-close-timetable').addEventListener('click', closeTimetableModal);
-document.getElementById('btn-confirm-timetable').addEventListener('click', closeTimetableModal);
-elBtnViewSchedule.addEventListener('click', openTimetableModal);
+function dismissOnboarding() {
+  if (!elOnboardingCard) return;
+  elOnboardingCard.classList.add('hidden');
+  try {
+    localStorage.setItem(ONBOARDING_STORAGE_KEY, '1');
+  } catch (_) {}
+}
 
-// Time-Jump buttons inside Smartphone Timetable Modal!
-document.querySelectorAll('.time-jump-btn[data-jump]').forEach((btn) => {
+elBtnOnboardingNext?.addEventListener('click', () => {
+  sound.playClick();
+  if (onboardingIdx < ONBOARDING_STEPS.length - 1) {
+    onboardingIdx++;
+    renderOnboardingStep();
+  } else {
+    dismissOnboarding();
+  }
+});
+
+elBtnOnboardingSkip?.addEventListener('click', () => {
+  sound.playClick();
+  dismissOnboarding();
+});
+
+function syncSettingsUI() {
+  document.querySelectorAll('#settings-thermal-group .seg-btn').forEach((btn) => {
+    btn.classList.toggle('active', Number(btn.dataset.thermal) === thermalProfileIdx);
+  });
+  document.querySelectorAll('#settings-view-group .seg-btn').forEach((btn) => {
+    const isThird = btn.dataset.view === 'third';
+    btn.classList.toggle('active', isThird === state.thirdPerson);
+  });
+  document.querySelectorAll('#settings-timesync-group .seg-btn').forEach((btn) => {
+    const isReal = btn.dataset.timesync === 'real';
+    btn.classList.toggle('active', isReal === state.syncRealTime);
+  });
+  if (elSettingsTimeStatus) {
+    elSettingsTimeStatus.textContent = `${state.syncRealTime ? '现实同步' : '自由时段'} · ${formatClockHM(state.gameMinutes)}`;
+  }
+}
+
+function openSettingsModal() {
+  if (!state.started || !elSettingsModal) return;
+  state.pausedModal = true;
+  if (document.pointerLockElement) document.exitPointerLock();
+  syncSettingsUI();
+  elSettingsModal.classList.remove('hidden');
+  sound.playClick();
+}
+
+function closeSettingsModal() {
+  state.pausedModal = false;
+  elSettingsModal?.classList.add('hidden');
+}
+
+elBtnOpenSettings?.addEventListener('click', openSettingsModal);
+document.getElementById('btn-close-settings')?.addEventListener('click', closeSettingsModal);
+
+document.querySelectorAll('#settings-thermal-group .seg-btn').forEach((btn) => {
   btn.addEventListener('click', () => {
-    const targetMin = parseFloat(btn.dataset.jump);
-    if (!Number.isFinite(targetMin)) return;
-    state.gameMinutes = targetMin;
-    state.checkedSchedule = true;
-    closeTimetableModal();
-    sound.playBell();
-    updateDayNightLighting(state.gameMinutes, 0.25);
-    updateQuestUI();
-    showToast(`⏩ 已穿越至 ${classroomSystem.formatClock(targetMin)}！高自由度校园任你探索~`, 'success');
+    const idx = Number(btn.dataset.thermal);
+    if (Number.isFinite(idx)) {
+      applyThermalProfile(idx, false);
+      syncSettingsUI();
+    }
   });
 });
 
-// Quick Playground Sports HUD Button!
-elBtnQuickSports?.addEventListener('click', () => {
+document.querySelectorAll('#settings-view-group .seg-btn').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    const wantThird = btn.dataset.view === 'third';
+    if (wantThird !== state.thirdPerson) {
+      toggleCameraMode();
+    }
+    syncSettingsUI();
+  });
+});
+
+document.querySelectorAll('#settings-timesync-group .seg-btn').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    const wantReal = btn.dataset.timesync === 'real';
+    state.syncRealTime = wantReal;
+    if (wantReal) {
+      state.gameMinutes = realNowMinutesExact();
+      updateDayNightLighting(state.gameMinutes, 0.25);
+      updateQuestUI();
+      showToast(`已恢复现实时间同步（${formatClockHM(state.gameMinutes)}）`, 'success');
+    } else {
+      showToast('已切换为自由时段模式', 'info');
+    }
+    syncSettingsUI();
+  });
+});
+
+function enterQuickSportsMode() {
   if (!state.started) return;
   if (state.pausedModal) {
+    closeSettingsModal();
     closeTimetableModal();
     closeNotesModal();
     closeKioskModal();
@@ -1793,6 +1881,75 @@ elBtnQuickSports?.addEventListener('click', () => {
   world.updateZoneVisibility(player.pos);
   if (renderer.shadowMap.enabled) renderer.shadowMap.needsUpdate = true;
   updateQuestUI();
+}
+
+document.getElementById('btn-settings-sports')?.addEventListener('click', enterQuickSportsMode);
+document.getElementById('btn-settings-notes')?.addEventListener('click', () => {
+  closeSettingsModal();
+  openNotesModal();
+});
+document.getElementById('btn-settings-replay-guide')?.addEventListener('click', () => {
+  closeSettingsModal();
+  startOnboarding(true);
+});
+
+function ensureDormExitUnlocked() {
+  state.dormDoorOpen = true;
+  state.lockedDoor = true;
+  state.swipedGate = true;
+  state.pushedMainDoor = true;
+  world.refs.dormDoorCollider.enabled = false;
+  world.refs.gateCollider.enabled = false;
+  world.refs.mainDoorCollider.enabled = false;
+  world.refs.gateLedMat.color.setHex(0x22c55e);
+}
+
+function openTimetableModal() {
+  state.pausedModal = true;
+  if (document.pointerLockElement) document.exitPointerLock();
+  elTimetableModal.classList.remove('hidden');
+  if (!state.checkedSchedule) {
+    state.checkedSchedule = true;
+    sound.playClick();
+    updateQuestUI();
+  }
+}
+
+function closeTimetableModal() {
+  state.pausedModal = false;
+  elTimetableModal.classList.add('hidden');
+}
+
+document.getElementById('btn-close-timetable').addEventListener('click', closeTimetableModal);
+document.getElementById('btn-confirm-timetable').addEventListener('click', closeTimetableModal);
+elBtnViewSchedule?.addEventListener('click', openTimetableModal);
+
+document.getElementById('btn-sync-realtime-now')?.addEventListener('click', () => {
+  state.syncRealTime = true;
+  state.gameMinutes = realNowMinutesExact();
+  closeTimetableModal();
+  sound.playBell();
+  updateDayNightLighting(state.gameMinutes, 0.25);
+  updateQuestUI();
+  syncSettingsUI();
+  showToast(`已同步现实时间：${formatClockHM(state.gameMinutes)}`, 'success');
+});
+
+// Time-Jump buttons inside Timetable Modal
+document.querySelectorAll('.time-jump-btn[data-jump]').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    const targetMin = parseFloat(btn.dataset.jump);
+    if (!Number.isFinite(targetMin)) return;
+    state.syncRealTime = false;
+    state.gameMinutes = targetMin;
+    state.checkedSchedule = true;
+    closeTimetableModal();
+    sound.playBell();
+    updateDayNightLighting(state.gameMinutes, 0.25);
+    updateQuestUI();
+    syncSettingsUI();
+    showToast(`时间已切换至 ${classroomSystem.formatClock(targetMin)}`, 'success');
+  });
 });
 
 function openNotesModal() {
@@ -1805,24 +1962,19 @@ function closeNotesModal() {
   state.pausedModal = false;
   elNotesModal.classList.add('hidden');
 }
-elBtnOpenNotes.addEventListener('click', openNotesModal);
-document.getElementById('btn-close-notes').addEventListener('click', closeNotesModal);
-document.getElementById('btn-done-notes').addEventListener('click', closeNotesModal);
+document.getElementById('btn-close-notes')?.addEventListener('click', closeNotesModal);
+document.getElementById('btn-done-notes')?.addEventListener('click', closeNotesModal);
 
 function performQuickWash() {
   if (state.washedUp) {
-    showToast('✨ 已经洗漱完毕啦，清爽满分！', 'info');
+    showToast('已经洗漱过了', 'info');
     return;
   }
   state.washedUp = true;
   sound.playWash();
-  elBtnWashQuick.textContent = '✅ 已洗漱';
-  elBtnWashQuick.classList.remove('highlight-btn', 'highlight-item');
-  elBtnWashQuick.classList.add('done-btn');
   updateQuestUI();
-  showToast('🪥 一键洗漱完成！精神饱满准备出门！', 'success');
+  showToast('洗漱完成', 'success');
 }
-elBtnWashQuick.addEventListener('click', performQuickWash);
 
 function handleRollCallAnswer() {
   if (!state.rollCallActive) return;
@@ -1844,14 +1996,13 @@ elBtnAnswerRollCall.addEventListener('click', handleRollCallAnswer);
 
 function toggleCameraMode() {
   if (state.isSeated) {
-    showToast('🪑 入座听课中固定为第一人称黑板视角，站起后可切换第三人称', 'info');
+    showToast('就座听课中，站起后可切换视角', 'info');
     return;
   }
   state.thirdPerson = !state.thirdPerson;
   playerAvatar.visible = state.thirdPerson;
-  elBtnToggleView.textContent = state.thirdPerson ? '👁️ 第三人称' : '👁️ 第一人称';
+  syncSettingsUI();
 }
-elBtnToggleView.addEventListener('click', toggleCameraMode);
 
 function standUpFromSeat() {
   if (!state.isSeated) return;
@@ -2166,10 +2317,9 @@ function triggerInteraction(target) {
       if (!state.pushedMainDoor) {
         state.pushedMainDoor = true;
         world.refs.mainDoorCollider.enabled = false;
-        elBtnWashQuick.classList.add('hidden');
         sound.playDoorOpen();
         updateQuestUI();
-        showToast('❄️ 走出1栋！右边载具棚可骑【共享小电驴】，前方可逛便利店、餐厅、图书馆与综合球场！', 'success');
+        showToast('已走出宿舍楼', 'success');
       }
       break;
     }
@@ -2439,6 +2589,26 @@ window.addEventListener('keydown', (e) => {
     }
   }
 
+  if (e.code === 'Escape') {
+    if (state.pausedModal) {
+      closeSettingsModal();
+      closeTimetableModal();
+      closeNotesModal();
+      closeKioskModal();
+      closeFaceVendingModal();
+      closeWardrobeModal();
+      closeBookshelfModal();
+      closeElevatorModal();
+      closeLuckinModal();
+      closePrinterModal();
+      return;
+    }
+    if (elOnboardingCard && !elOnboardingCard.classList.contains('hidden')) {
+      dismissOnboarding();
+      return;
+    }
+  }
+
   if (e.code === 'KeyG') {
     throwParabolicSnowball();
     return;
@@ -2655,32 +2825,28 @@ function updateHoverInteractable() {
     let labelText = target.label;
     if (target.id === 'dormRoomDoor') {
       if (player.pos.z >= 103.5) {
-        labelText = state.lockedDoor ? '🔒 101寝室门已锁好' : '🔒 点击锁上 101 寝室门';
+        labelText = state.lockedDoor ? '寝室门已锁' : '锁上寝室门';
       } else {
-        labelText = state.dormDoorOpen ? '🚪 走出 101 寝室' : '🚪 打开 101 寝室门';
+        labelText = state.dormDoorOpen ? '走出寝室' : '打开寝室门';
       }
     } else if (target.id === 'gateReader') {
-      labelText = state.swipedGate ? '✅ 门禁已刷开，请推门' : '💳 点击或按 [E] 刷门禁出楼';
+      labelText = state.swipedGate ? '推门出楼' : '通过门禁';
     } else if (target.id === 'canteenPOS' && state.pendingMeal) {
-      labelText = `💳 刷校园卡支付【${state.pendingMeal.dish}】¥${state.pendingMeal.effectivePrice.toFixed(1)}`;
+      labelText = `刷卡支付 ${state.pendingMeal.dish} · ¥${state.pendingMeal.effectivePrice.toFixed(1)}`;
     } else if (target.id === 'campusCat' && state.petTreats > 0 && !target.catData.following) {
-      labelText = `🍖 投喂宠粮并摸摸【${target.catData.name}】（让它跟着你！）`;
+      labelText = `喂食 ${target.catData.name}`;
     } else if (target.id === 'dormBed') {
-      labelText = state.gameMinutes >= 1110 ? '🌙 在 1号床铺 入睡并查看今日总结' : '🛏️ 在 1号床铺 午休小憩 (+25分钟)';
+      labelText = state.gameMinutes >= 1110 ? '入睡并结算今日' : '小憩 (+25分钟)';
     } else if (target.id === 'classroomDoor' && target.doorData) {
       const dd = target.doorData;
       const dTitle = dd.kind === 'front' ? '前门' : '后门';
-      labelText = dd.isOpen
-        ? `🚪 关上【${dd.roomId}教室 · ${dTitle}】`
-        : `🚪 推开【${dd.roomId}教室 · ${dTitle}】${dd.kind === 'back' ? '（从后排悄悄溜入）' : ''}`;
+      labelText = dd.isOpen ? `关上${dTitle}` : `推开${dTitle}`;
     } else if (target.id === 'waterDispenser') {
-      labelText = state.packedThermos
-        ? `💧 用随身保温水杯在【${target.locationName || '饮水机'}】接温水/热茶`
-        : `💧 在【${target.locationName || '饮水机'}】饮水（回101桌前可带上专属保温杯）`;
+      labelText = state.packedThermos ? '接温水' : '饮水';
     }
 
     activeHoverTarget = target;
-    elInteractPrompt.textContent = `[点击 / 按 E] ${labelText}`;
+    elInteractPrompt.innerHTML = `<kbd>E</kbd> ${labelText}`;
     elInteractPrompt.classList.remove('hidden');
   } else {
     activeHoverTarget = null;
@@ -2891,7 +3057,7 @@ function updatePlayerMovement(dt) {
         const vName = state.ridingScooter.name || '载具';
         dismountScooter(true);
         sound.playCardBeep(false);
-        showToast(`👮【环境反馈】门岗/周围同学惊呼：“同学！${vName}不能骑进室内大厅呀！”（已自动停靠门边）`, 'warn');
+        showToast(`${vName}已自动停靠在门外`, 'warn');
       }
     }
 
@@ -3357,7 +3523,9 @@ function updateTimeSystem(dt) {
   const slot = classroomSystem.getSlotForTime(state.gameMinutes);
   const currentSeatRoom = state.isSeated && state.activeSeat ? state.activeSeat.roomId : null;
 
-  if (state.gameMinutes < 480) {
+  if (state.syncRealTime) {
+    state.gameMinutes = realNowMinutesExact();
+  } else if (state.gameMinutes < 480) {
     if (currentSeatRoom === '501') {
       state.gameMinutes = Math.min(480, state.gameMinutes + dt * 4.5 * state.timeMultiplier);
     } else {
@@ -3397,11 +3565,11 @@ function updateTimeSystem(dt) {
         state.podiumWarnCooldown = 14;
         npcManager.triggerClassroomReaction(activeRoom, 'podium');
         showLectureSubtitle(
-          slot.teacher || '👨‍🏫 授课教师',
-          '😳 “哎？1号同学！上课时间大步走上讲台，是要替老师讲黑板这段代码吗？快回下面坐好！”',
+          slot.teacher || '授课教师',
+          '“1号同学，上课时间请先回座位坐好。”',
           true
         );
-        showToast('😳【反常行为环境反馈】你上课期间走上了讲台，全班同学哄堂大笑，老师点名催你回座！', 'warn');
+        showToast('上课期间请勿走上讲台', 'warn');
       }
     }
   } else {
@@ -3526,33 +3694,30 @@ function renderMinimap() {
 const THERMAL_PROFILES = [
   {
     id: 'cool',
-    label: '🧊 冰感省电',
+    label: '省电',
     activeFps: 36,
     idleFps: 15,
     dpr: 1.0,
     shadows: true,
-    shadowInterval: 0.11,
-    desc: '低温低功耗档（36帧动态 / 静止15帧 / DPR 1.0 / 节能光影）'
+    shadowInterval: 0.11
   },
   {
     id: 'ultracool',
-    label: '❄️ 极冷零影',
+    label: '极简',
     activeFps: 30,
     idleFps: 12,
     dpr: 0.9,
     shadows: false,
-    shadowInterval: 999,
-    desc: '极致降温静音档（30帧 / 关闭实时阴影渲染 / 超低发热）'
+    shadowInterval: 999
   },
   {
     id: 'smooth',
-    label: '⚡ 高帧流畅',
+    label: '流畅',
     activeFps: 60,
     idleFps: 24,
     dpr: Math.min(window.devicePixelRatio || 1, 1.2),
     shadows: true,
-    shadowInterval: 0.055,
-    desc: '高帧率流畅档（60帧 / 高清渲染）'
+    shadowInterval: 0.055
   }
 ];
 
@@ -3604,18 +3769,13 @@ function applyThermalProfile(idx, silent = false) {
     renderer.shadowMap.needsUpdate = true;
   }
 
-  const btn = document.getElementById('btn-thermal-mode');
-  if (btn) btn.textContent = prof.label;
   markUserActive();
   if (!silent) {
     sound.playClick();
-    showToast(`${prof.label}已启用：${prof.desc}`, 'success');
+    showToast(`画面已切换为「${prof.label}」模式`, 'success');
   }
 }
 
-document.getElementById('btn-thermal-mode')?.addEventListener('click', () => {
-  applyThermalProfile((thermalProfileIdx + 1) % THERMAL_PROFILES.length, false);
-});
 applyThermalProfile(0, true);
 world.updateZoneVisibility(player.pos);
 
@@ -3734,14 +3894,6 @@ function animate(nowMs = performance.now()) {
   }
 
   renderer.render(scene, camera);
-
-  // Update DOM tooltip telemetry at ~1Hz so live draw-call & shader savings are inspectable without overhead
-  if (zoneCullAccum >= 0.09) {
-    const tBtn = document.getElementById('btn-thermal-mode');
-    if (tBtn) {
-      tBtn.title = `点击切换降温档位 | DrawCalls:${renderer.info.render.calls} | Tris:${renderer.info.render.triangles} | Shaders:${renderer.info.programs ? renderer.info.programs.length : 0}`;
-    }
-  }
 }
 
 window.__SNOWGAME_RENDER_INFO__ = () => ({
