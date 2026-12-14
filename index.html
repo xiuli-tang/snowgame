@@ -4,8 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>山大 · 冬日的一天</title>
-  <script type="module" crossorigin src="./assets/index-DDyZR72G.js"></script>
-  <link rel="stylesheet" crossorigin href="./assets/index-DyyeXK_K.css">
+  <script type="module" crossorigin src="./assets/index-BXuINSNW.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-C9FxWqpz.css">
 </head>
 <body>
   <!-- 3D WebGL Canvas -->
@@ -275,43 +275,56 @@
       <div id="touch-look-zone" class="touch-look-zone"></div>
 
       <div class="touch-fan-cluster">
-        <!-- Secondary A: Context-Dynamic (View / Snowball Charge / Sports Hit) -->
+        <!-- Independent Floating Context Interaction Pill (100% Decoupled from Jump!) -->
+        <button type="button" id="touch-context-pill" class="touch-context-pill hidden" aria-label="场景互动">
+          <span class="touch-context-icon" id="touch-context-icon"></span>
+          <span class="touch-context-text" id="touch-context-text">互动</span>
+        </button>
+
+        <!-- Hold-and-Drag Aiming Slide-Up Cancel Zone -->
+        <div id="touch-cancel-zone" class="touch-cancel-zone hidden">✕ 上滑松手取消</div>
+
+        <!-- Secondary A: Context-Dynamic (View / Hold-Drag Snowball Aim / Sports Hit) -->
         <button type="button" id="touch-btn-sec-a" class="touch-sec-btn touch-sec-a" aria-label="情境动作">
           <span class="touch-btn-icon" id="touch-sec-a-icon"></span>
           <span class="touch-btn-sub" id="touch-sec-a-label">视角</span>
         </button>
-        <!-- Secondary B: Handheld Item & Long-Press Radial Menu -->
+        <!-- Secondary B: Handheld Item & Press-Slide-Release Radial Menu -->
         <button type="button" id="touch-btn-sec-b" class="touch-sec-btn touch-sec-b" aria-label="随身物品">
           <span class="touch-btn-icon" id="touch-sec-b-icon"></span>
-          <span class="touch-btn-sub" id="touch-sec-b-label">物品</span>
+          <span class="touch-btn-sub" id="touch-sec-b-label">相机</span>
         </button>
-        <!-- Primary Action: 68dp Morphing Context Button -->
-        <button type="button" id="touch-btn-primary" class="touch-primary-btn" aria-label="主动作">
+        <!-- Primary Action: Dedicated 68dp Jump Button (or Reel only inside Ice Fishing) -->
+        <button type="button" id="touch-btn-primary" class="touch-primary-btn" aria-label="跳跃">
           <span class="touch-btn-icon" id="touch-primary-icon"></span>
           <span class="touch-btn-arc-label" id="touch-primary-label">跳跃</span>
         </button>
 
-        <!-- 4-Slot Semi-Transparent Radial Wheel -->
+        <!-- 4-Slot Press-Slide-Release Radial Wheel -->
         <div id="touch-radial-menu" class="touch-radial-menu hidden">
-          <button type="button" class="radial-slot" data-item="coffee" data-idx="0"><span>咖啡</span></button>
-          <button type="button" class="radial-slot" data-item="treats" data-idx="1"><span>宠粮</span></button>
-          <button type="button" class="radial-slot" data-item="camera" data-idx="2"><span>相机</span></button>
-          <button type="button" class="radial-slot" data-item="snowball" data-idx="3"><span>雪球</span></button>
+          <div class="radial-slot" data-item="coffee" data-idx="0"><span>咖啡</span></div>
+          <div class="radial-slot" data-item="rover" data-idx="1"><span>跟宠车</span></div>
+          <div class="radial-slot" data-item="camera" data-idx="2"><span>相机</span></div>
+          <div class="radial-slot" data-item="snowball" data-idx="3"><span>雪球</span></div>
         </div>
       </div>
     </div>
 
-    <!-- Ice Fishing Curved Tension Gauge Overlay -->
+    <!-- Ice Fishing Curved Tension Gauge & Catch Decision Overlay -->
     <div id="fishing-hud" class="fishing-hud hidden">
-      <div class="fishing-status-line" id="fishing-status-text">长按主按钮或按住空格蓄力抛竿</div>
-      <svg class="fishing-arc-svg" viewBox="0 0 220 110" aria-hidden="true">
+      <div class="fishing-status-line" id="fishing-status-text">已抛竿，冰面水波微漾…</div>
+      <svg id="fishing-arc-svg" class="fishing-arc-svg" viewBox="0 0 220 110" aria-hidden="true">
         <path class="fishing-arc-track" d="M 24 92 A 86 86 0 0 1 196 92" />
-        <path class="fishing-arc-sweet" d="M 68 38 A 86 86 0 0 1 152 38" />
+        <path id="fishing-arc-sweet" class="fishing-arc-sweet" d="M 68 38 A 86 86 0 0 1 152 38" />
         <circle id="fishing-arc-dot" class="fishing-arc-dot" cx="110" cy="24" r="6" />
       </svg>
-      <div class="fishing-actions">
+      <div id="fishing-reel-bar" class="fishing-actions">
         <button type="button" id="btn-fishing-reel" class="fishing-ctrl-btn">按住收线</button>
         <button type="button" id="btn-fishing-exit" class="fishing-ctrl-btn subtle">收竿离开</button>
+      </div>
+      <div id="fishing-choice-bar" class="fishing-actions hidden">
+        <button type="button" id="btn-fish-release" class="fishing-ctrl-btn">科学放流 (+学分)</button>
+        <button type="button" id="btn-fish-keep" class="fishing-ctrl-btn subtle">养入 1F 生态箱</button>
       </div>
     </div>
 
@@ -326,6 +339,7 @@
         <div class="camera-filter-group">
           <button type="button" class="cam-filter-btn active" data-filter="warm">冬日暖阳</button>
           <button type="button" class="cam-filter-btn" data-filter="night">雪夜蓝调</button>
+          <button type="button" id="btn-cam-filter-prism" class="cam-filter-btn" data-filter="prism">丁达尔棱镜</button>
         </div>
       </div>
       <div class="camera-bottom-bar">
@@ -412,23 +426,10 @@
       </div>
       <div class="drawer-tabs" id="practice-tabs">
         <button type="button" class="drawer-tab active" data-ptab="atlas">生态图鉴</button>
-        <button type="button" class="drawer-tab" data-ptab="woodshop">创客木工</button>
         <button type="button" class="drawer-tab" data-ptab="labs">科研手札</button>
         <button type="button" class="drawer-tab" data-ptab="journal">光影手账</button>
       </div>
       <div class="drawer-body" id="practice-drawer-body"></div>
-    </div>
-  </div>
-
-  <!-- Maker Woodshop Modal -->
-  <div id="woodshop-modal" class="modal-overlay hidden">
-    <div class="modal-box woodshop-modal-box">
-      <div class="modal-header">
-        <h2>校园创客木工坊</h2>
-        <button id="btn-close-woodshop" class="close-btn">✕</button>
-      </div>
-      <div class="timetable-note" id="woodshop-materials-bar">银杏木段 0 · 油松枝 0 · 雪松果 0</div>
-      <div class="vending-items-grid" id="woodshop-recipes-grid"></div>
     </div>
   </div>
 
@@ -439,16 +440,28 @@
         <h2>301 嵌入式循迹调试台</h2>
         <button id="btn-close-pid-lab" class="close-btn">✕</button>
       </div>
-      <div class="timetable-note" id="pid-lab-status">调节 PID 参数与速度，在木质赛道完成稳定循迹计时</div>
-      <canvas id="pid-track-canvas" width="540" height="240" class="lab-sim-canvas"></canvas>
+      <div class="timetable-note" id="pid-lab-status">调节 PID 参数完成循迹计时，通关可召唤校园跟宠小车</div>
+      <div class="lab-track-tabs">
+        <button type="button" class="seg-btn active" data-pidtrack="gentle">新手缓弯</button>
+        <button type="button" class="seg-btn" data-pidtrack="hairpin">S 型急弯</button>
+      </div>
+      <canvas id="pid-track-canvas" width="540" height="220" class="lab-sim-canvas"></canvas>
       <div class="lab-sliders-grid">
-        <label class="lab-slider-item"><span>比例 Kp <strong id="pid-kp-val">1.6</strong></span><input type="range" id="pid-kp" min="0.4" max="4.0" step="0.1" value="1.6" /></label>
-        <label class="lab-slider-item"><span>积分 Ki <strong id="pid-ki-val">0.08</strong></span><input type="range" id="pid-ki" min="0.00" max="0.40" step="0.02" value="0.08" /></label>
-        <label class="lab-slider-item"><span>微分 Kd <strong id="pid-kd-val">0.65</strong></span><input type="range" id="pid-kd" min="0.0" max="2.0" step="0.05" value="0.65" /></label>
-        <label class="lab-slider-item"><span>目标速度 <strong id="pid-spd-val">2.4</strong></span><input type="range" id="pid-spd" min="1.2" max="4.0" step="0.2" value="2.4" /></label>
+        <div class="lab-slider-item">
+          <div class="lab-slider-head"><span>比例 Kp <strong id="pid-kp-val">1.6</strong></span><div class="step-pair"><button type="button" class="step-btn" data-step-target="pid-kp" data-step="-0.1">−</button><button type="button" class="step-btn" data-step-target="pid-kp" data-step="0.1">+</button></div></div>
+          <input type="range" id="pid-kp" min="0.4" max="4.0" step="0.1" value="1.6" />
+        </div>
+        <div class="lab-slider-item">
+          <div class="lab-slider-head"><span>微分 Kd <strong id="pid-kd-val">0.65</strong></span><div class="step-pair"><button type="button" class="step-btn" data-step-target="pid-kd" data-step="-0.05">−</button><button type="button" class="step-btn" data-step-target="pid-kd" data-step="0.05">+</button></div></div>
+          <input type="range" id="pid-kd" min="0.0" max="2.0" step="0.05" value="0.65" />
+        </div>
+        <div class="lab-slider-item">
+          <div class="lab-slider-head"><span>目标速度 <strong id="pid-spd-val">2.4</strong></span><div class="step-pair"><button type="button" class="step-btn" data-step-target="pid-spd" data-step="-0.2">−</button><button type="button" class="step-btn" data-step-target="pid-spd" data-step="0.2">+</button></div></div>
+          <input type="range" id="pid-spd" min="1.2" max="4.0" step="0.2" value="2.4" />
+        </div>
       </div>
       <div class="modal-footer">
-        <button type="button" id="btn-pid-start" class="primary-modal-btn">发车测试</button>
+        <button type="button" id="btn-pid-start" class="primary-modal-btn">发车计时</button>
       </div>
     </div>
   </div>
@@ -460,12 +473,21 @@
         <h2>201 物理光学实验台</h2>
         <button id="btn-close-optics-lab" class="close-btn">✕</button>
       </div>
-      <div class="timetable-note" id="optics-lab-status">旋转平面镜与三棱镜，引导激光束穿过分光镜命中接收器</div>
-      <canvas id="optics-bench-canvas" width="540" height="260" class="lab-sim-canvas"></canvas>
+      <div class="timetable-note" id="optics-lab-status">可直接在画布上拖动镜片或点 ±1° 微调，通关解锁相机「丁达尔棱镜」滤镜</div>
+      <canvas id="optics-bench-canvas" width="540" height="240" class="lab-sim-canvas"></canvas>
       <div class="lab-sliders-grid">
-        <label class="lab-slider-item"><span>平面镜 A <strong id="opt-m1-val">45°</strong></span><input type="range" id="opt-m1" min="0" max="180" step="1" value="32" /></label>
-        <label class="lab-slider-item"><span>三棱镜 B <strong id="opt-p1-val">15°</strong></span><input type="range" id="opt-p1" min="-45" max="45" step="1" value="0" /></label>
-        <label class="lab-slider-item"><span>平面镜 C <strong id="opt-m2-val">135°</strong></span><input type="range" id="opt-m2" min="0" max="180" step="1" value="120" /></label>
+        <div class="lab-slider-item">
+          <div class="lab-slider-head"><span>平面镜 A <strong id="opt-m1-val">32°</strong></span><div class="step-pair"><button type="button" class="step-btn" data-step-target="opt-m1" data-step="-1">−</button><button type="button" class="step-btn" data-step-target="opt-m1" data-step="1">+</button></div></div>
+          <input type="range" id="opt-m1" min="0" max="90" step="1" value="32" />
+        </div>
+        <div class="lab-slider-item">
+          <div class="lab-slider-head"><span>三棱镜 B <strong id="opt-p1-val">0°</strong></span><div class="step-pair"><button type="button" class="step-btn" data-step-target="opt-p1" data-step="-1">−</button><button type="button" class="step-btn" data-step-target="opt-p1" data-step="1">+</button></div></div>
+          <input type="range" id="opt-p1" min="-35" max="35" step="1" value="0" />
+        </div>
+        <div class="lab-slider-item">
+          <div class="lab-slider-head"><span>平面镜 C <strong id="opt-m2-val">120°</strong></span><div class="step-pair"><button type="button" class="step-btn" data-step-target="opt-m2" data-step="-1">−</button><button type="button" class="step-btn" data-step-target="opt-m2" data-step="1">+</button></div></div>
+          <input type="range" id="opt-m2" min="90" max="180" step="1" value="120" />
+        </div>
       </div>
       <div class="modal-footer">
         <button type="button" id="btn-optics-reset" class="secondary-modal-btn">复位光路</button>
