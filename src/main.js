@@ -206,6 +206,7 @@ function showToast(message, type = 'info') {
 }
 
 function updateCardHUD() {
+  if (!elCardBalance) return;
   if (state.pendingMeal) {
     elCardBalance.textContent = `¥${state.cardBalance.toFixed(1)} (待刷 ¥${state.pendingMeal.effectivePrice.toFixed(1)})`;
   } else {
@@ -1730,11 +1731,11 @@ const ONBOARDING_STEPS = [
   },
   {
     title: '课程与自由时间',
-    body: '时间与现实同步；点击右上角「课表」可查看课程或切换时段。'
+    body: '时间与现实同步；在右上角「设置」中可打开课表或切换时段。'
   },
   {
     title: '随时调整',
-    body: '画质、视角、运动场与笔记都收在右上角「设置」中。'
+    body: '校园卡、衣橱、画质、视角与运动场入口都收在右上角「设置」中。'
   }
 ];
 let onboardingIdx = 0;
@@ -1801,6 +1802,7 @@ function syncSettingsUI() {
   if (elSettingsTimeStatus) {
     elSettingsTimeStatus.textContent = `${state.syncRealTime ? '现实同步' : '自由时段'} · ${formatClockHM(state.gameMinutes)}`;
   }
+  updateCardHUD();
 }
 
 function openSettingsModal() {
@@ -1883,6 +1885,14 @@ function enterQuickSportsMode() {
   updateQuestUI();
 }
 
+document.getElementById('btn-settings-schedule')?.addEventListener('click', () => {
+  closeSettingsModal();
+  openTimetableModal();
+});
+document.getElementById('btn-settings-wardrobe')?.addEventListener('click', () => {
+  closeSettingsModal();
+  openWardrobeModal();
+});
 document.getElementById('btn-settings-sports')?.addEventListener('click', enterQuickSportsMode);
 document.getElementById('btn-settings-notes')?.addEventListener('click', () => {
   closeSettingsModal();

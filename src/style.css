@@ -1579,6 +1579,13 @@ kbd {
   color: #f1f5f9;
 }
 
+.settings-value {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: #93c5fd;
+  font-variant-numeric: tabular-nums;
+}
+
 .settings-sub {
   font-size: 11.5px;
   color: rgba(203, 213, 225, 0.62);
