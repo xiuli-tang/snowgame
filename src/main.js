@@ -1496,6 +1496,7 @@ const LANDING_SPOTS = [
   { key: 'bridge', name: '听雪拱桥', pos: new THREE.Vector3(38.0, 1.46, -19.0), yaw: 0.0, pitch: -0.04, isIndoor: false },
   { key: 'canteen', name: '至单餐厅门前', pos: new THREE.Vector3(-3.2, 0.0, -2.0), yaw: Math.PI / 2, pitch: -0.04, isIndoor: false },
   { key: 'science', name: '理科楼前广场', pos: new THREE.Vector3(133.5, 0.0, -44.0), yaw: -Math.PI / 2, pitch: -0.04, isIndoor: false },
+  { key: 'cscollege', name: '计算机学院', pos: new THREE.Vector3(129.5, 0.0, -177.0), yaw: -Math.PI / 2, pitch: 0.11, isIndoor: false },
   { key: 'random', name: '随机地点' }
 ];
 
@@ -2593,6 +2594,16 @@ function triggerInteraction(target) {
       sound.playCardBeep(false);
       showToast('前方管网维护，请左转前往理科楼', 'warn');
       break;
+
+    case 'csCollege': {
+      sound.playClick();
+      const hr = Math.floor(state.gameMinutes / 60) % 24;
+      const line = hr >= 18 || hr < 6
+        ? '夜色里的学院楼灯火通明，实验室里还有同学在调试代码'
+        : '学院大厅里展示着历届程序设计竞赛的奖杯';
+      showEncounter('计算机与信息技术学院', line);
+      break;
+    }
 
     case 'npcGreet': {
       sound.playClick();
@@ -3802,8 +3813,8 @@ function renderMinimap() {
   ctx.fillRect(0, 0, W, H);
 
   function toMap(wx, wz) {
-    const mx = ((wx + 52) / 256) * (W - 26) + 13;
-    const my = ((wz + 178) / 316) * (H - 26) + 13;
+    const mx = ((wx + 56) / 268) * (W - 34) + 17;
+    const my = ((wz + 228) / 380) * (H - 34) + 17;
     return [mx, my];
   }
 
@@ -3815,7 +3826,7 @@ function renderMinimap() {
   const [x0, y0] = toMap(0, 112);
   const [x1, y1] = toMap(0, 0);
   const [x2, y2] = toMap(130, 0);
-  const [x3, y3] = toMap(130, -152);
+  const [x3, y3] = toMap(130, -206);
   ctx.moveTo(x0, y0);
   ctx.lineTo(x1, y1);
   ctx.lineTo(x2, y2);
@@ -3847,7 +3858,8 @@ function renderMinimap() {
   drawNode(-22, -3, 3.8, '#ef4444', '餐厅', -6);
   drawNode(58, 30, 4.2, '#10b981', '操场', 11);
   drawNode(156, -60, 4.2, '#22c55e', '理科楼', 10);
-  drawNode(160, -126, 4.6, '#f59e0b', '图书馆', -6);
+  drawNode(158, -126, 4.5, '#f59e0b', '图书馆', 10);
+  drawNode(150, -182, 4.0, '#e5a95c', '计算机学院', 10);
 
   const [px, py] = toMap(player.pos.x, player.pos.z);
   ctx.save();
