@@ -1496,7 +1496,7 @@ const LANDING_SPOTS = [
   { key: 'bridge', name: '听雪拱桥', pos: new THREE.Vector3(38.0, 1.46, -19.0), yaw: 0.0, pitch: -0.04, isIndoor: false },
   { key: 'canteen', name: '至单餐厅门前', pos: new THREE.Vector3(-3.2, 0.0, -2.0), yaw: Math.PI / 2, pitch: -0.04, isIndoor: false },
   { key: 'science', name: '理科楼前广场', pos: new THREE.Vector3(133.5, 0.0, -44.0), yaw: -Math.PI / 2, pitch: -0.04, isIndoor: false },
-  { key: 'cscollege', name: '计算机学院', pos: new THREE.Vector3(129.5, 0.0, -177.0), yaw: -Math.PI / 2, pitch: 0.11, isIndoor: false },
+  { key: 'cscollege', name: '计算机学院', pos: new THREE.Vector3(163.5, 0.0, -160.5), yaw: 0.0, pitch: 0.11, isIndoor: false },
   { key: 'random', name: '随机地点' }
 ];
 
@@ -3813,8 +3813,8 @@ function renderMinimap() {
   ctx.fillRect(0, 0, W, H);
 
   function toMap(wx, wz) {
-    const mx = ((wx + 56) / 268) * (W - 34) + 17;
-    const my = ((wz + 228) / 380) * (H - 34) + 17;
+    const mx = ((wx + 42) / 264) * (W - 38) + 19;
+    const my = ((wz + 225) / 365) * (H - 38) + 19;
     return [mx, my];
   }
 
@@ -3826,11 +3826,13 @@ function renderMinimap() {
   const [x0, y0] = toMap(0, 112);
   const [x1, y1] = toMap(0, 0);
   const [x2, y2] = toMap(130, 0);
-  const [x3, y3] = toMap(130, -206);
+  const [x3, y3] = toMap(130, -163);
+  const [x4, y4] = toMap(188, -163);
   ctx.moveTo(x0, y0);
   ctx.lineTo(x1, y1);
   ctx.lineTo(x2, y2);
   ctx.lineTo(x3, y3);
+  ctx.lineTo(x4, y4);
   ctx.stroke();
 
   const [rx1, ry1] = toMap(10, -19);
@@ -3859,7 +3861,7 @@ function renderMinimap() {
   drawNode(58, 30, 4.2, '#10b981', '操场', 11);
   drawNode(156, -60, 4.2, '#22c55e', '理科楼', 10);
   drawNode(158, -126, 4.5, '#f59e0b', '图书馆', 10);
-  drawNode(150, -182, 4.0, '#e5a95c', '计算机学院', 10);
+  drawNode(156, -180, 4.0, '#e5a95c', '计算机学院', -6);
 
   const [px, py] = toMap(player.pos.x, player.pos.z);
   ctx.save();

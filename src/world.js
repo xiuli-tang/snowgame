@@ -195,8 +195,8 @@ export function buildCampusWorld(scene) {
     if (x >= 141.6 && x <= 170.4 && z >= -83.2 && z <= -38.3) return 20.8;
     // 4-Story 山西大学图书馆 (1F - 4F + Clock Tower)
     if (x >= 143.5 && x <= 178.5 && z >= -152.5 && z <= -99.5) return 17.8;
-    // 计算机与信息技术学院 (Left/North of SXU Library along the vertical avenue)
-    if (x >= 140.5 && x <= 163.5 && z >= -203.5 && z <= -159.8) return 21.2;
+    // 计算机与信息技术学院 (North of the ┏ inverted-L horizontal road, facing South +Z toward Library north side)
+    if (x >= 138.5 && x <= 182.5 && z >= -193.5 && z <= -170.5) return 21.2;
     // Parking Canopy
     if (x >= 5.8 && x <= 13.2 && z >= 97.4 && z <= 106.6) return 3.2;
     // 知新学术馆 Portico & Roof
@@ -253,28 +253,39 @@ export function buildCampusWorld(scene) {
   // Walkway into 至单餐厅 at corner (x: -10..-5, z = -2)
   addBox(5.5, 0.04, 5.2, mats.road, -7.5, 0.004, -2.0);
 
-  // Science, Library & CS College Avenue extended North past 理科楼 and 图书馆 to 计算机与信息技术学院 (x = 130, z: 5 .. -212)!
-  addBox(10, 0.036, 217, mats.road, 130, 0.0, -103.5);
-  addBox(0.62, 0.10, 210, mats.curb, 124.75, 0.05, -105);
-  addBox(0.44, 0.05, 210, mats.snowPure, 124.72, 0.11, -105);
+  // ┏ Inverted-L Avenue:
+  // 1) Vertical leg in front of 理科楼 & 山西大学图书馆 (x = 130, z: +5 .. -168)
+  addBox(10, 0.036, 173, mats.road, 130, 0.0, -81.5);
+  addBox(0.62, 0.10, 168.3, mats.curb, 124.75, 0.05, -84.15);
+  addBox(0.44, 0.05, 168.3, mats.snowPure, 124.72, 0.11, -84.15);
   addBox(0.62, 0.10, 34, mats.curb, 135.25, 0.05, -20);
   addBox(0.44, 0.05, 34, mats.snowPure, 135.28, 0.11, -20);
   addBox(0.62, 0.10, 18, mats.curb, 135.25, 0.05, -91);
   addBox(0.44, 0.05, 18, mats.snowPure, 135.28, 0.11, -91);
-  addBox(0.62, 0.10, 13, mats.curb, 135.25, 0.05, -158.5);
-  addBox(0.44, 0.05, 13, mats.snowPure, 135.28, 0.11, -158.5);
-  addBox(0.62, 0.10, 7, mats.curb, 135.25, 0.05, -208.5);
-  addBox(0.44, 0.05, 7, mats.snowPure, 135.28, 0.11, -208.5);
+  addBox(0.62, 0.10, 5.75, mats.curb, 135.25, 0.05, -154.875);
+  addBox(0.44, 0.05, 5.75, mats.snowPure, 135.28, 0.11, -154.875);
   addBox(8, 0.04, 11, mats.road, 138.5, 0.004, -44);
+
+  // 2) Top horizontal leg turning East (+X) along the North side of 山西大学图书馆 (z = -163, x: 135 .. 191)
+  addBox(56, 0.036, 10, mats.road, 163, 0.0, -163.0);
+  addBox(55.75, 0.10, 0.62, mats.curb, 163.125, 0.05, -157.75);
+  addBox(55.75, 0.05, 0.44, mats.snowPure, 163.125, 0.11, -157.72);
+  addBox(12.25, 0.10, 0.62, mats.curb, 130.875, 0.05, -168.25);
+  addBox(12.25, 0.05, 0.44, mats.snowPure, 130.875, 0.11, -168.28);
+  addBox(7.25, 0.10, 0.62, mats.curb, 187.625, 0.05, -168.25);
+  addBox(7.25, 0.05, 0.44, mats.snowPure, 187.625, 0.11, -168.28);
+  addBox(0.62, 0.10, 10.5, mats.curb, 191.25, 0.05, -163.0);
+  addBox(0.44, 0.05, 10.5, mats.snowPure, 191.28, 0.11, -163.0);
 
   // Decorative Sandstone/Terracotta Pedestrian Crosswalk Inlays & Median Paver Stripes (y = 0.012, flush & zero-clip!)
   [
-    [0, 102.0, 9.2, 3.2],   // Dorm 1 & Vehicle Plaza crossing
-    [0, 7.5, 9.2, 3.0],     // Canteen / Convenience Store crossing
-    [62, 0.0, 3.2, 9.2],    // Playground Main Gate crossing
-    [130, -44.0, 9.2, 3.6], // Science Building Portico crossing
-    [130, -126.0, 9.2, 4.4], // SXU Main Library Archway crossing
-    [130, -177.0, 9.2, 4.0]  // CS College Main Lobby crossing
+    [0, 102.0, 9.2, 3.2],     // Dorm 1 & Vehicle Plaza crossing
+    [0, 7.5, 9.2, 3.0],       // Canteen / Convenience Store crossing
+    [62, 0.0, 3.2, 9.2],      // Playground Main Gate crossing
+    [130, -44.0, 9.2, 3.6],   // Science Building Portico crossing
+    [130, -126.0, 9.2, 4.4],  // SXU Main Library Archway crossing
+    [137.2, -163.0, 3.4, 9.2], // ┏ Corner crossing into North-of-Library road
+    [165.0, -163.0, 4.0, 9.2]  // CS College Main Lobby crossing
   ].forEach(([cx, cz, cw, cd]) => {
     addBox(cw, 0.024, cd, mats.crosswalkBrick, cx, 0.011, cz);
     const horizontal = cw > cd;
@@ -1470,17 +1481,17 @@ export function buildCampusWorld(scene) {
   outdoorWallLanterns.push({ x: 127.0, y: 2.58, z: 7.68, rotY: Math.PI, scale: 0.85 });
   addVirtualLight(0xffe8b0, 1.05, 14, 127.0, 2.8, 7.0, 'night');
 
-  // 4) 计算机与信息技术学院 (Left-hand / North -Z side of 山西大学图书馆 along the x = 130 vertical road,
-  //    facade facing West -X onto the vertical road so standing on the road facing the Library puts CS College on your left)
-  //    Blender-modeled cs_college_building.glb with rotationY = -Math.PI/2 around world origin (148.0, 0, -182.0):
-  //    Model space -> world: X = 148.0 + by, Z = -182.0 + bx.
-  addBox(16.4, 0.045, 40.0, mats.road, 143.0, 0.007, -184.8); // Forecourt & sidewalk apron along the vertical road
+  // 4) 计算机与信息技术学院 (North side of the ┏ inverted-L horizontal road z = -163, facade facing South +Z
+  //    toward the horizontal road & Library north side; standing on x = 130 facing Library puts it on your left!)
+  //    Blender-modeled cs_college_building.glb with rotationY = 0 around world origin (160.0, 0, -178.0):
+  //    Model space -> world: X = 160.0 + bx, Z = -178.0 - by.
+  addBox(46.8, 0.045, 13.2, mats.road, 160.4, 0.007, -174.6); // Forecourt & sidewalk plaza North of horizontal road
   const csCollegeGroup = new THREE.Group();
-  csCollegeGroup.position.set(148.0, 0, -177.0);
+  csCollegeGroup.position.set(165.0, 0, -178.0);
   attachGlbToGroup(csCollegeGroup, 'cs_college_building.glb', {
-    rotationY: -Math.PI / 2,
-    offset: [0, 0, -5.0],
-    hitBox: [30.5, 22.0, 53.0],
+    rotationY: 0,
+    offset: [-5.0, 0, 0],
+    hitBox: [54.0, 22.0, 32.0],
     isExterior: true,
     onReady: (root) => {
       // Window & lobby glow follows the day/night lamp cycle (soft by day, bright at night)
@@ -1499,12 +1510,12 @@ export function buildCampusWorld(scene) {
   });
   scene.add(csCollegeGroup);
 
-  addCollider(148.0, 163.0, -203.0, -188.0, 0, 19.9); // North main wing (floors 1-5)
-  addCollider(151.0, 163.0, -188.0, -166.0, 0, 4.6); // Recessed lobby block behind glass curtain wall
-  addCollider(148.0, 163.0, -188.0, -166.0, 4.6, 19.9); // Upper floors overhanging the lobby
-  addCollider(146.0, 163.0, -166.0, -160.0, 0, 21.2); // South-West corner tower (adjacent to Library greenway)
-  addCollider(140.75, 148.0, -203.25, -190.75, 0, 8.2); // Projecting 2-story stone annex
-  [-183.0, -177.0, -171.0].forEach((cz) => addCollider(148.2, 148.8, cz - 0.3, cz + 0.3, 0, 4.6));
+  addCollider(139.0, 154.0, -193.0, -178.0, 0, 19.9); // West main wing (floors 1-5)
+  addCollider(154.0, 176.0, -193.0, -181.0, 0, 4.6); // Recessed lobby block behind glass curtain wall
+  addCollider(154.0, 176.0, -193.0, -178.0, 4.6, 19.9); // Upper floors overhanging the lobby
+  addCollider(176.0, 182.0, -193.0, -176.0, 0, 21.2); // East projecting corner tower
+  addCollider(138.75, 151.25, -178.0, -170.75, 0, 8.2); // West projecting 2-story stone annex
+  [159.0, 165.0, 171.0].forEach((cx) => addCollider(cx - 0.3, cx + 0.3, -178.8, -178.2, 0, 4.6));
 
   // Facade lettering on the dark fascia band: emblem + 计算机与信息技术学院 + English subtitle
   {
@@ -1546,22 +1557,22 @@ export function buildCampusWorld(scene) {
       new THREE.PlaneGeometry(21.0, 0.82),
       new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false })
     );
-    letterMesh.position.set(147.77, 5.05, -177.0);
-    letterMesh.rotation.y = -Math.PI / 2;
+    letterMesh.position.set(165.0, 5.05, -177.77);
+    letterMesh.rotation.y = 0;
     scene.add(letterMesh);
   }
 
-  // Stone bollard spheres along the forecourt facing the vertical avenue (as seen in front of the real building)
+  // Stone bollard spheres along the forecourt facing South onto the horizontal branch of the ┏ road
   const bollardGeo = new THREE.SphereGeometry(0.34, 14, 10);
-  [-187.0, -182.0, -177.0, -172.0, -167.0].forEach((bz) => {
+  [155.0, 160.0, 165.0, 170.0, 175.0].forEach((bx) => {
     const bol = new THREE.Mesh(bollardGeo, mats.stone || mats.metal);
-    bol.position.set(137.8, 0.36, bz);
+    bol.position.set(bx, 0.36, -169.4);
     bol.castShadow = true;
     scene.add(bol);
-    addCollider(137.45, 138.15, bz - 0.35, bz + 0.35, 0, 0.75);
+    addCollider(bx - 0.35, bx + 0.35, -169.75, -169.05, 0, 0.75);
   });
 
-  addVirtualLight(0xfff1d6, 1.3, 20, 149.2, 4.2, -177.0, 'night');
+  addVirtualLight(0xfff1d6, 1.3, 20, 165.0, 4.2, -179.2, 'night');
   interactables.push({
     id: 'csCollege',
     mesh: csCollegeGroup,
@@ -2568,17 +2579,17 @@ export function buildCampusWorld(scene) {
     [-6.5, -16.8], [16, -9], [28, -9], [52, -9], [68, -9], [96, -9], [116, -9],
     [24, 7.5], [30, 7.5], [96, 7.5], [110.5, 7.4],
     [46, -34], [74, -34],
-    // Dense tree-lined Science, Library & CS College Avenue (West side x = 121.0, z = -10 .. -200)
+    // Dense tree-lined vertical leg of ┏ Avenue (West side x = 121.0, z = -10 .. -164)
     [121.0, -10], [121.0, -20], [121.0, -30], [121.0, -40], [121.0, -50], [121.0, -60], [121.0, -70], [121.0, -80],
-    [121.0, -92], [121.0, -104], [121.0, -116], [121.0, -128], [121.0, -140], [121.0, -152],
-    [121.0, -164], [121.0, -176], [121.0, -188], [121.0, -200],
+    [121.0, -92], [121.0, -104], [121.0, -116], [121.0, -128], [121.0, -140], [121.0, -152], [121.0, -164],
     // Lush grove surrounding 理科楼 (South lawn, East side, and North greenway between 理科楼 & 图书馆!)
     [138.2, -12], [138.2, -22], [138.2, -32], [148.0, -34.2], [160.0, -34.2],
     [174.5, -48], [174.5, -62], [174.5, -76],
     [138.2, -87.5], [138.2, -94.5], [147.0, -88.0], [156.5, -88.0], [166.0, -88.0], [149.0, -95.0], [161.0, -95.0],
-    // Two signature trees right inside the Library Forecourt Stone Planters + greenway between Library & CS College + North lawn
-    [137.4, -136.5], [137.4, -115.5], [138.2, -156.2], [152.0, -156.2], [166.0, -156.2],
-    [138.2, -207.5], [152.0, -207.5], [168.5, -172.0], [168.5, -190.0]
+    // Two signature trees inside Library Forecourt Planters + greenway along Library North wall + CS College corner/East pines
+    [137.4, -136.5], [137.4, -115.5],
+    [139.5, -155.0], [153.0, -155.0], [167.0, -155.0], [180.5, -155.0],
+    [126.0, -173.5], [133.5, -173.5], [186.5, -173.5], [186.5, -185.0]
   ];
   buildInstancedSnowPines(scene, treeCoords);
   // Solid trunk colliders so the player cannot walk straight through the winter pines.
@@ -2632,10 +2643,12 @@ export function buildCampusWorld(scene) {
     [135.5, -90.0, -Math.PI / 2],
     [135.5, -112.0, -Math.PI / 2],
     [124.5, -158.0, Math.PI / 2],
-    [124.5, -182.0, Math.PI / 2],
-    [124.5, -204.0, Math.PI / 2],
-    [135.5, -158.5, -Math.PI / 2],
-    [135.5, -206.0, -Math.PI / 2]
+    [145.0, -157.5, Math.PI],
+    [165.0, -157.5, Math.PI],
+    [184.0, -157.5, Math.PI],
+    [134.0, -168.5, 0],
+    [152.5, -168.5, 0],
+    [178.5, -168.5, 0]
   ];
   // Slim cast-iron post colliders so the player cannot walk through streetlamp poles.
   lampSpecs.forEach(([lx, lz]) => {
@@ -2872,7 +2885,7 @@ export function buildCampusWorld(scene) {
     if (x >= -34.2 && x <= -9.8 && z >= -14.2 && z <= 8.2) return '至单餐厅';
     if (x >= 9.5 && x <= 19.5 && z >= 6.5 && z <= 14.8) return '暖冬便利店';
     if (x >= 46.5 && x <= 73.5 && z >= -52.5 && z <= -32.0) return '知新学术厅';
-    if (x >= 134.0 && x <= 165.0 && z >= -205.0 && z <= -158.0) return '计算机与信息技术学院';
+    if (x >= 137.0 && x <= 185.0 && z >= -195.0 && z <= -167.0) return '计算机与信息技术学院';
     if (x >= 143.8 && x <= 178.2 && z >= -152.2 && z <= -99.8) {
       const lf = Math.min(4, Math.max(1, Math.round(y / LIB_FLOOR_H) + 1));
       if (lf === 1 && z < -139.5 && x < 160) return '山西大学图书馆 1F · 瑞幸咖啡';
